@@ -158,6 +158,8 @@
   }
   function matchesCond(it, c) {
     if (!c) return false;
+    // 비상장주식·채권 같은 권리 물건은 맞춤 추천에서 빼요 (초보자에게 맞지 않아요)
+    if (isRight(it)) return false;
     if (c.purpose === 'live' && it.cat !== 'home') return false;
     if (c.purpose === 'invest' && ['home', 'shop', 'land'].indexOf(it.cat) === -1) return false;
     if (c.purpose === 'small' && (it.min == null || it.min > 1e8)) return false;
@@ -220,11 +222,12 @@
 
   function filtered() {
     var q = st.q.trim().toLowerCase();
-    var source = (st.tab === 'liked' || MODE === 'goods') ? allItems : data.items;
+    // 관심·맞춤은 화면(구경/부동산)과 상관없이 모든 물건에서 찾아요 ('내가 살 집'을 구경 화면에서 골라도 집이 나오게)
+    var source = (st.tab === 'liked' || st.tab === 'cond' || MODE === 'goods') ? allItems : data.items;
     var hideRights = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked';
     // 구경 화면의 '전체'는 동산·차량만. 부동산은 부동산 칩·부동산 진열 줄의 '전체'로만 보여요
     var RE_TABS = ['halfre', 'under1', 'metro', 'cheap'];
-    var goodsOnly = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked' && RE_TABS.indexOf(st.tab) === -1;
+    var goodsOnly = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked' && st.tab !== 'cond' && RE_TABS.indexOf(st.tab) === -1;
     var qv = q ? qVariants(q) : null;
     var list = source.filter(function (it) {
       if (hideRights && isRight(it)) return false;
