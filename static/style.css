@@ -714,10 +714,10 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}
 .re-hero #hot:empty{min-height:34px}
 .re-hero ~ .pick:empty{min-height:436px}
 /* 첫 화면 아래 붙는 칸들도 빈 자리를 미리 잡아 둬요 (내용이 들어오면 그 자리를 그대로 써서 아래가 밀리지 않아요) */
-body[data-mode="goods"] #pick:empty{min-height:420px}
-#results:empty{min-height:520px}
-#shelves:empty{min-height:360px}
-@media (min-width:960px){body[data-mode="goods"] #pick:empty{min-height:360px}#results:empty{min-height:400px}#shelves:empty{min-height:280px}}
+body[data-mode="goods"] #pick:empty{min-height:430px}
+#results:empty{min-height:620px}
+#shelves:empty{min-height:1000px}
+@media (min-width:960px){body[data-mode="goods"] #pick:empty{min-height:305px}#results:empty{min-height:620px}#shelves:empty{min-height:1000px}}
 /* 디자인 정리 (11.28): 제목 대비, 배지 1개, 카드 크기 리듬 */
 .rot{color:var(--orange)}
 .kicker{font-size:12px;font-weight:700;color:var(--muted)}
