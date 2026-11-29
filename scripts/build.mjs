@@ -1598,7 +1598,13 @@ async function main() {
     const walkHtml = async (d) => { for (const e of await fs.readdir(d, { withFileTypes: true })) {
       const f = path.join(d, e.name);
       if (e.isDirectory()) await walkHtml(f);
-      else if (e.name.endsWith('.html') && !/^google|^naver/.test(e.name)) { const h = await fs.readFile(f, 'utf8'); if (!h.includes('pages\\.dev$')) await fs.writeFile(f, h.replace(/<head>/i, '<head>\n' + tag)); }
+      else if (e.name.endsWith('.html') && !/^google|^naver/.test(e.name)) {
+        let h = await fs.readFile(f, 'utf8'); const h0 = h;
+        if (!h.includes('pages\\.dev$')) h = h.replace(/<head>/i, '<head>\n' + tag);
+        // 오른쪽 위 언어 바꾸기 버튼 (모든 페이지)
+        if (!h.includes('/lang.js')) h = h.replace(/<\/body>/i, `<script src="/lang.js?v=${ASSET_V}" defer></script>\n</body>`);
+        if (h !== h0) await fs.writeFile(f, h);
+      }
     } };
     await walkHtml(DIST);
   }
