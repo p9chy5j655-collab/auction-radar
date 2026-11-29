@@ -109,7 +109,8 @@
   }
   // 칸마다 따로 비교해요 (띄어쓰기를 지워 '인천광역시 계양구'가 '시계'로 잡히는 일 방지)
   function hay(it, short) {
-    var f = [it.t, CAT[it.cat] || '', it.sub === 'heavy' ? '' : (SUB[it.sub] || '')];
+    // 집은 '아파트·주택' 대신 실제 용도(아파트·다세대주택 등)로 찾아요: '서울 아파트'에 빌라가 섞이지 않게
+    var f = [it.t, it.cat === 'home' ? (it.use || '주택') : (CAT[it.cat] || ''), it.sub === 'heavy' ? '' : (SUB[it.sub] || '')];
     if (!short) f.push(it.sd || '', it.sgg || '', it.emd || '');
     return f.map(norm).join('|');
   }
@@ -121,6 +122,26 @@
       if (h.indexOf(vs[i]) !== -1) return true;
     }
     return false;
+  }
+  // 여러 낱말 검색('서울 아파트', '경기 반값 토지'): 통째로 맞거나, 낱말마다 모두 맞으면 찾아요.
+  // '반값'·'마감'은 이름이 아니라 조건으로 봐요 (감정가 50% 이하, 48시간 안에 마감)
+  var Q_FLAGS = { '반값': 'half', '반값이하': 'half', '마감': 'soon', '마감임박': 'soon', '곧마감': 'soon' };
+  function parseQ(q) {
+    var toks = String(q || '').trim().split(/\s+/).filter(Boolean), flags = {}, rest = [];
+    toks.forEach(function (t) { var f = Q_FLAGS[norm(t)]; if (f) flags[f] = 1; else rest.push(t); });
+    return { all: qVariants(q), toks: rest.map(qVariants), flags: flags, multi: toks.length > 1 || Object.keys(flags).length > 0 };
+  }
+  function matchQuery(it, pq) {
+    if (pq.flags.half && !isHalf(it)) return false;
+    if (pq.flags.soon && !(hoursLeft(it) <= 48 && hoursLeft(it) > 0)) return false;
+    if (!pq.toks.length) return true;
+    if (matchQ(it, pq.all)) return true;
+    return pq.multi && pq.toks.every(function (vs) { return matchQ(it, vs); });
+  }
+  function matchText(text, pq) {
+    var h = norm(text);
+    if (pq.all.some(function (v) { return h.indexOf(v) !== -1; })) return true;
+    return pq.multi && !pq.flags.half && !pq.flags.soon && pq.toks.length > 0 && pq.toks.every(function (vs) { return vs.some(function (v) { return h.indexOf(v) !== -1; }); });
   }
   function regionHit(it, vs) { var r = norm((it.sd || '') + (it.sgg || '') + (it.emd || '')); return vs.some(function (v) { return r.indexOf(v) !== -1; }) ? 1 : 0; }
   function eulReul(w) {
@@ -169,6 +190,8 @@
     if (it.min == null) return c.price === 'any';
     return it.min >= p.lo && it.min < p.hi;
   }
+  // 화면에 보이는 지역 이름 (데이터 값은 그대로 두고 글자만 다듬어요)
+  function sdLabel(s) { return s === '전남광주통합' ? '전남·광주' : s; }
   function shortSido(sd) {
     return String(sd || '').replace(/특별자치시|특별자치도|특별시|광역시|도$/g, '').replace(/^충청북$/, '충북').replace(/^충청남$/, '충남').replace(/^전라북$|^전북$/, '전북').replace(/^전라남$/, '전남').replace(/^경상북$/, '경북').replace(/^경상남$/, '경남') || '기타';
   }
@@ -209,6 +232,8 @@
       ];
     }
     if (!data.items.some(function (i) { return i.rank; })) t = t.filter(function (x) { return x.id !== 'rank'; });
+    // 실거래가 자료가 없는 날에는 '시세보다 싼' 탭을 숨겨요 (0건 탭이 보이지 않게)
+    if (!data.items.some(isCheap)) t = t.filter(function (x) { return x.id !== 'cheap'; });
     // 진열 줄의 '전체'에서만 여는 숨은 목록 (탭 줄에는 열렸을 때만 보여요)
     t.push({ id: 'halfre', label: '반값 부동산', head: '반값까지 내려온 부동산', sub: '감정가 50% 이하인 집·땅·상가예요. 위험 신호가 있는 물건은 뺐어요.', hidden: true });
     t.push({ id: 'under1', label: '1억 이하 집', head: '1억 이하로 시작하는 집', sub: '최저 입찰가가 1억 원 이하인 아파트·주택이에요.', hidden: true });
@@ -228,13 +253,13 @@
     // 구경 화면의 '전체'는 동산·차량만. 부동산은 부동산 칩·부동산 진열 줄의 '전체'로만 보여요
     var RE_TABS = ['halfre', 'under1', 'metro', 'cheap'];
     var goodsOnly = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked' && st.tab !== 'cond' && RE_TABS.indexOf(st.tab) === -1;
-    var qv = q ? qVariants(q) : null;
+    var qv = q ? qVariants(q) : null, pq = q ? parseQ(st.q) : null;
     var list = source.filter(function (it) {
       if (hideRights && isRight(it)) return false;
       if (goodsOnly && !isGd(it)) return false;
       if (st.cat !== 'all' && grp(it) !== st.cat) return false;
       if (st.sido && shortSido(it.sd) !== st.sido) return false;
-      if (qv && !matchQ(it, qv)) return false;
+      if (pq && !matchQuery(it, pq)) return false;
       switch (st.tab) {
         case 'half': return isHalf(it);
         case 'rank': return !!it.rank;
@@ -253,7 +278,7 @@
     });
     // 검색어가 종류 이름(금·명품 등)이면 그 종류를, 지역 이름이면 그 지역 물건을 먼저 보여줘요
     var labelHit = function (it) { var l = norm((SUB[it.sub] || '') + '|' + (CAT[it.cat] || '')); return qv.some(function (v) { return l.indexOf(v) !== -1; }) ? 1 : 0; };
-    if (qv) list.sort(function (a, b) { return (labelHit(b) - labelHit(a)) || (regionHit(b, qv) - regionHit(a, qv)); });
+    if (qv) { qv = [].concat.apply(pq.all, pq.toks); list.sort(function (a, b) { return (labelHit(b) - labelHit(a)) || (regionHit(b, qv) - regionHit(a, qv)); }); }
     var sort = st.sort;
     if (sort === 'auto') sort = st.tab === 'cheapodd' ? 'low' : st.tab === 'rank' ? 'rank' : st.tab === 'half' ? 'rate' : st.tab === 'closing' ? 'end' : st.tab === 'cheap' ? 'mkt' : st.tab === 'cond' ? 'fit' : 'score';
     var cmp = {
@@ -363,11 +388,12 @@
     if (!q || st.tab === 'liked') return '';
     if (!sIndex) { loadIndex(); return ''; }
     var have = {}; allItems.forEach(function (i) { have[i.id] = 1; });
-    var qv = qVariants(q);
+    var pq = parseQ(q);
     var more = sIndex.filter(function (r) {
       if (have[r[0]]) return false;
       if (MODE === 're' && (r[4] === 'goods' || r[4] === 'car')) return false;
-      return norm(r[1] + ' ' + r[2] + ' ' + r[3]).split('').length && qv.some(function (v) { return norm(r[1] + ' ' + r[2] + ' ' + r[3]).indexOf(v) !== -1; });
+      if (pq.flags.half && !(r[6] && r[6] <= 50 && r[6] >= 30)) return false;
+      return matchText(r[1] + ' ' + r[2] + ' ' + r[3] + ' ' + (CAT[r[4]] || ''), pq);
     }).slice(0, 30);
     if (!more.length) return '';
     return '<div class="section-head" style="padding-top:12px"><h2 style="font-size:16px">다른 공매 물건 ' + more.length + (more.length === 30 ? '건+' : '건') + '</h2></div>' + more.map(function (r) {
@@ -775,7 +801,7 @@
     items.forEach(function (i) { var s = shortSido(i.sd); counts[s] = (counts[s] || 0) + 1; });
     var sidos = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
     $('sido').innerHTML = '<option value="">전국 (' + items.length.toLocaleString('ko-KR') + ')</option>' + sidos.map(function (s) {
-      return '<option value="' + esc(s) + '">' + esc(s) + ' (' + counts[s].toLocaleString('ko-KR') + ')</option>';
+      return '<option value="' + esc(s) + '">' + esc(sdLabel(s)) + ' (' + counts[s].toLocaleString('ko-KR') + ')</option>';
     }).join('');
 
     var sgg = {};
@@ -800,14 +826,15 @@
   function condText(c) {
     var p = PRICES.filter(function (x) { return x.id === c.price; })[0] || PRICES[0];
     var pu = PURPOSES.filter(function (x) { return x.id === c.purpose; })[0];
-    return (pu ? pu.label + ' · ' : '') + (c.sidos.length ? c.sidos.join('·') : '전국') + ' · 예산 ' + p.label;
+    return (pu ? pu.label + ' · ' : '') + (c.sidos.length ? c.sidos.map(sdLabel).join('·') : '전국') + ' · 예산 ' + p.label;
   }
   function renderCond() {
     var counts = {};
-    data.items.forEach(function (i) { var s = shortSido(i.sd); counts[s] = (counts[s] || 0) + 1; });
+    // 맞춤은 모든 물건에서 찾으니 지역도 전체 기준으로 (주소 없는 '기타'는 고를 이유가 없어 빼요)
+    allItems.forEach(function (i) { var s = shortSido(i.sd); if (s !== '기타') counts[s] = (counts[s] || 0) + 1; });
     var sidos = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
     $('condSido').innerHTML = sidos.map(function (s) {
-      return '<button class="chip" data-csido="' + esc(s) + '" aria-pressed="' + (draft.sidos.indexOf(s) !== -1) + '">' + esc(s) + '</button>';
+      return '<button class="chip" data-csido="' + esc(s) + '" aria-pressed="' + (draft.sidos.indexOf(s) !== -1) + '">' + esc(sdLabel(s)) + '</button>';
     }).join('');
     $('condPurpose').innerHTML = PURPOSES.map(function (p) {
       return '<button class="chip" data-cpurpose="' + p.id + '" aria-pressed="' + (draft.purpose === p.id) + '">' + p.label + '</button>';

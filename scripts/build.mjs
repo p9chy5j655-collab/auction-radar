@@ -355,36 +355,55 @@ function normTrade(r) {
   };
 }
 
+// 실거래가: 지역·월별로 받아 오래 쓰는 캐시 (trades.json)
+// 이번 달은 하루, 지난달들은 7일마다 새로 받아요. 받기에 실패하거나 하루 호출 한도(429)에 걸리면
+// 예전 자료를 그대로 써서 '시세 비교'가 통째로 사라지지 않게 해요.
 async function loadTrades(lawdCodes) {
-  const today = kstNow().toISOString().slice(0, 10).replace(/-/g, '');
-  const file = path.join(CACHE, `trades-${today}.json`);
-  let cache = {};
-  try { cache = JSON.parse(await fs.readFile(file, 'utf8')); } catch { /* 새로 받음 */ }
+  const file = path.join(CACHE, 'trades.json');
+  let store = {};
+  try { store = JSON.parse(await fs.readFile(file, 'utf8')); } catch {
+    // 예전 방식(날짜별 파일)이 남아 있으면 가장 최근 것을 씨앗으로 써요
+    const olds = (await fs.readdir(CACHE).catch(() => [])).filter((f) => /^trades-\d{8}\.json$/.test(f)).sort();
+    if (olds.length) { try { const o = JSON.parse(await fs.readFile(path.join(CACHE, olds.at(-1)), 'utf8')); for (const [k, d] of Object.entries(o)) store[k] = { t: 0, d }; } catch { /* 무시 */ } }
+  }
   const months = recentMonths(3);
+  const now = Date.now();
+  const ttl = (ym) => (ym === months[0] ? 864e5 : 7 * 864e5);
   const jobs = [];
-  for (const code of lawdCodes) for (const ym of months) if (!cache[`${code}:${ym}`]) jobs.push([code, ym]);
-  log(`실거래가: 필요한 호출 ${jobs.length}건 (오늘 캐시 ${Object.keys(cache).length}건)`);
-  const MAX_CALLS = Number(process.env.TRADE_MAX_CALLS || 900);
-  let i = 0;
+  for (const code of lawdCodes) for (const ym of months) { const e = store[`${code}:${ym}`]; if (!e || now - e.t > ttl(ym)) jobs.push([code, ym, !!e]); }
+  // 자료가 아예 없는 것부터 받아요
+  jobs.sort((a, b) => a[2] - b[2]);
+  log(`실거래가: 새로 받을 것 ${jobs.length}건 (보관 중 ${Object.keys(store).length}건)`);
+  const MAX_CALLS = Number(process.env.TRADE_MAX_CALLS || 400);
+  let i = 0, ok = 0, fail = 0, limited = false;
   async function worker() {
-    while (i < Math.min(jobs.length, MAX_CALLS)) {
+    while (!limited && i < Math.min(jobs.length, MAX_CALLS)) {
       const [code, ym] = jobs[i++];
       try {
         const all = [];
         for (let page = 1; page <= 5; page++) {
-          const { items, total } = await callApi(TRADE_URL, { LAWD_CD: code, DEAL_YMD: ym, pageNo: page, numOfRows: 1000 });
+          const { items, total } = await callApi(TRADE_URL, { LAWD_CD: code, DEAL_YMD: ym, pageNo: page, numOfRows: 1000 }, { tries: 1 });
           all.push(...items.map(normTrade));
           if (page * 1000 >= total) break;
         }
-        cache[`${code}:${ym}`] = all.filter((t) => t.price && !t.cancel);
+        store[`${code}:${ym}`] = { t: Date.now(), d: all.filter((t) => t.price && !t.cancel) };
+        ok++;
       } catch (e) {
-        log('실거래가 실패', code, ym, e.message);
+        fail++;
+        if (/429|LIMITED_NUMBER|22\s/.test(e.message)) { limited = true; log('실거래가: 오늘 호출 한도에 걸려 남은 호출을 멈추고 보관 자료를 써요'); }
+        else if (fail <= 3) log('실거래가 실패', code, ym, e.message.slice(0, 100));
       }
     }
   }
   await Promise.all([worker(), worker(), worker(), worker()]);
+  // 6개월 넘게 안 쓰인 지역·월은 정리
+  for (const [k, e] of Object.entries(store)) if (now - e.t > 180 * 864e5 && e.t) delete store[k];
   await fs.mkdir(CACHE, { recursive: true });
-  await fs.writeFile(file, JSON.stringify(cache));
+  await fs.writeFile(file, JSON.stringify(store));
+  for (const f of await fs.readdir(CACHE).catch(() => [])) if (/^trades-\d{8}\.json$/.test(f)) await fs.rm(path.join(CACHE, f), { force: true });
+  log(`실거래가: 받음 ${ok}건, 실패 ${fail}건${limited ? ' (한도)' : ''}`);
+  const cache = {};
+  for (const [k, e] of Object.entries(store)) cache[k] = e.d;
   return { cache, months };
 }
 
@@ -1230,7 +1249,7 @@ ${(it.cat === 'goods' || it.cat === 'car') && !['right', 'stock'].includes(it.su
   const usedQ = encodeURIComponent(isCar ? `${k.model} ${k.year ? k.year + '년식 ' : ''}중고차 시세` : `${k.kw} 중고 시세`);
   const newQ = encodeURIComponent(k.kw);
   const confirmed = it.cat === 'car' ? !k.generic : (!!k.code || it.sub === 'gold');
-  return `<section class="card-block">
+  return `<section class="card-block" id="mktSec">
 <h2>시장에선 얼마일까?</h2>
 ${confirmed ? `<p class="muted small">${isCar ? '공고의 차종·연식으로 찾았어요' : it.sub === 'gold' && !k.code ? '공고의 품목·중량으로 찾았어요' : '공고에 적힌 제품번호로 찾았어요'}: <b>${esc(isCar ? `${k.model}${k.year ? ' · ' + k.year + '년식' : ''}` : k.kw)}</b></p>
 ${it.newp && !isCar ? `<div class="compare"><div><span class="muted small">새 제품 가격(네이버 쇼핑)</span><b>${won(it.newp)}</b></div><div><span class="muted small">공매 최저가는</span><b class="orange">새 제품의 ${Math.round((it.min || 0) / it.newp * 100)}%</b></div></div>
@@ -1334,6 +1353,9 @@ async function copyDir(src, dst) {
 }
 
 async function main() {
+  // 날짜별 캐시 파일(네이버 새 제품가)은 사흘 지나면 지워요 (캐시를 날짜를 넘겨 이어 쓰기 때문)
+  { const cut = kstNow().toISOString().slice(0, 10).replace(/-/g, '') - 3;
+    for (const f of await fs.readdir(CACHE).catch(() => [])) { const m = f.match(/^naver-(\d{8})\.json$/); if (m && Number(m[1]) < cut) await fs.rm(path.join(CACHE, f), { force: true }); } }
   const demo = !KEY;
   let items;
   if (demo) {

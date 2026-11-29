@@ -123,7 +123,8 @@
   // 만원 단위로 올림해서 넣어요 (내림하면 최저가보다 낮아져 입찰할 수 없는 금액이 돼요)
   var minMan = it.min ? Math.ceil(it.min / 10000) : '';
   bidInput.value = minMan;
-  var quick = [['최저가로', function () { return minMan || 0; }]];
+  // 최저가가 비공개인 물건은 '최저가로' 버튼을 보여주지 않아요 (0원이 들어가는 걸 막아요)
+  var quick = minMan ? [['최저가로', function () { return minMan; }]] : [];
   // (가이드가 없는 물건은 계산 결과가 있어야 버튼을 보여줘요)
   quick.push([GUIDE ? '가이드 상한으로' : '최대 입찰가로', function () { return maxBid ? Math.round(maxBid / 10000) : 0; }, 'max']);
   var G = it.cat === 'goods' || it.cat === 'car';
@@ -245,6 +246,8 @@
       ];
     }
   }
+  // 마감 일시가 없는 물건은 '마감 일정 저장' 단계를 빼요
+  steps = steps.filter(function (c) { return c && !(c[0] === '마감 일정 저장' && !it.en); });
   var done = store.get('ar_chk_' + it.id, {});
   function paintChecks() {
     $('checks').innerHTML = steps.map(function (c, i) {
@@ -294,7 +297,14 @@
   }
   $('checks').addEventListener('click', function (e) {
     var b = e.target.closest('[data-c]');
-    if (b) { done[b.dataset.c] = !done[b.dataset.c]; store.set('ar_chk_' + it.id, done); paintChecks(); return; }
+    if (b) {
+      // 체크한 단계만 바꿔요 (전체를 다시 그리면 열어 둔 '돈 계획'이 닫혀 버려요)
+      done[b.dataset.c] = !done[b.dataset.c]; store.set('ar_chk_' + it.id, done);
+      b.setAttribute('aria-pressed', !!done[b.dataset.c]);
+      var n = Object.keys(done).filter(function (k) { return done[k]; }).length;
+      $('checkCount').textContent = n + ' / ' + steps.length + (n === steps.length ? ' 준비 끝!' : '');
+      return;
+    }
     var a = e.target.closest('[data-act]'); if (!a) return;
     var act = a.dataset.act;
     if (act === 'copy') {
