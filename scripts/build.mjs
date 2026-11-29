@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleItems, sampleResults } from './sample.mjs';
 import { buildCollections } from './collections.mjs';
+import { buildGuides } from './guides.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -1555,6 +1556,9 @@ async function main() {
   // 지역·종류별 모아보기 (/c/)
   const coll = await buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT });
   log(`모아보기 페이지 ${coll.count}개`);
+  // 정보성 가이드 10편 (/guides/). 원고는 content/guides/*.md 에 있어요.
+  const guides = await buildGuides({ ROOT, DIST, SITE, ASSET_V });
+  if (guides.count) log(`가이드 페이지 ${guides.count}편 (/guides/)`);
   for (const it of items) it._coll = coll.collOf(it);
 
   for (const it of items) {
@@ -1583,7 +1587,7 @@ async function main() {
 
   if (SITE) {
     // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
-    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
+    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
     log(`사이트맵 ${urls.length}개 (검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
     await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);

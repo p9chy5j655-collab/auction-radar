@@ -1,0 +1,331 @@
+// 공매24 가이드 10편 빌드
+// content/guides/*.md (front matter + 본문)을 읽어 dist/guides/index.html 과
+// dist/guides/{slug}.html 을 기존 정적 페이지(/guide, /about)와 같은 머리·꼬리·스타일로 만듭니다.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+const esc = (s) => String(s ?? '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// ---------- front matter ----------
+function parseFront(md) {
+  const m = /^---\n([\s\S]*?)\n---\n?/.exec(md);
+  if (!m) return { meta: {}, body: md };
+  const meta = {};
+  for (const raw of m[1].split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const i = line.indexOf(':');
+    if (i < 0) continue;
+    const k = line.slice(0, i).trim();
+    let v = line.slice(i + 1).trim();
+    if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+    else v = v.replace(/^["']|["']$/g, '');
+    meta[k] = v;
+  }
+  return { meta, body: md.slice(m[0].length) };
+}
+
+// ---------- 마크다운(제목·문단·목록·표·인용) → HTML ----------
+function inline(s) {
+  let t = esc(s);
+  t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (m, txt, url) => {
+    const ext = !/gongmae24\.com/.test(url);
+    return `<a href="${url}"${ext ? ' target="_blank" rel="noopener"' : ''}>${txt}</a>`;
+  });
+  return t;
+}
+
+const isBlockStart = (t) => /^(#{2,3}\s|\||>\s?|[-*]\s+|\d+\.\s+|-{3,}$)/.test(t);
+
+function renderBody(body) {
+  const lines = body.replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];         // { hat: 'pre'|'h2', heading, id, html: [] }
+  let cur = { hat: 'pre', heading: '', id: '', html: [] };
+  let h2n = 0;
+  let skip = false;          // '목차' 절은 칩 목록으로 대신 보여 줘요
+  let seenH1 = false;
+
+  const flush = () => { if (cur.html.length) blocks.push({ ...cur, html: cur.html.join('\n') }); };
+  const push = (h) => cur.html.push(h);
+
+  let i = 0;
+  while (i < lines.length) {
+    const t = lines[i].trim();
+    if (!t) { i++; continue; }
+
+    // 문서 첫 제목(#)은 hero에 이미 있어요
+    const h1 = /^#\s+(.*)$/.exec(t);
+    if (h1 && !seenH1) { seenH1 = true; i++; continue; }
+
+    const h = /^(#{2,3})\s+(.*)$/.exec(t);
+    if (h) {
+      const level = h[1].length;
+      const text = h[2].trim();
+      if (level === 2) {
+        flush();
+        if (/^목차$/.test(text)) { skip = true; cur = { hat: 'pre', heading: '', id: '', html: [] }; i++; continue; }
+        skip = false;
+        h2n++;
+        cur = { hat: 'h2', heading: text, id: `s${h2n}`, html: [] };
+      } else {
+        skip = false;
+        cur.html.push(`<h3>${inline(text)}</h3>`);
+      }
+      i++; continue;
+    }
+    if (skip) { i++; continue; }
+
+    // 표
+    if (t.startsWith('|')) {
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(lines[i].trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+        i++;
+      }
+      const sep = rows[1] && rows[1].every((c) => /^:?-{2,}:?$/.test(c) || c === '');
+      const head = sep ? rows[0] : null;
+      const bodyRows = sep ? rows.slice(2) : rows;
+      const th = head ? `<thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>` : '';
+      const tb = `<tbody>${bodyRows.map((r) => `<tr>${r.map((c) => `<td${/^☐$/.test(c) ? ' class="num"' : ''}>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      push(`<div class="gtable"><table>${th}${tb}</table></div>`);
+      continue;
+    }
+
+    // 인용(공식 상자)
+    if (/^>\s?/.test(t)) {
+      const q = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, '').trim()); i++; }
+      push(`<blockquote><p>${inline(q.join(' '))}</p></blockquote>`);
+      continue;
+    }
+
+    // 구분선
+    if (/^-{3,}$/.test(t)) { i++; continue; }
+
+    // 글머리 기호 목록
+    if (/^[-*]\s+/.test(t)) {
+      const items = [];
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*]\s+/, '').trim()); i++; }
+      push(`<ul>${items.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>`);
+      continue;
+    }
+
+    // 번호 목록
+    if (/^\d+\.\s+/.test(t)) {
+      const items = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*\d+\.\s+/, '').trim()); i++; }
+      push(`<ol>${items.map((x) => `<li>${inline(x)}</li>`).join('')}</ol>`);
+      continue;
+    }
+
+    // 문단
+    const para = [];
+    while (i < lines.length) {
+      const s = lines[i].trim();
+      if (!s || isBlockStart(s)) break;
+      para.push(s);
+      i++;
+    }
+    push(`<p>${inline(para.join(' '))}</p>`);
+  }
+  flush();
+  return blocks.filter((b) => b.html.trim());
+}
+
+// ---------- 머리·꼬리 (기존 정적 페이지와 같은 틀) ----------
+const BOTTOM_NAV = (up = '..') => `<nav class="bottom-nav five" aria-label="하단 메뉴">
+<a href="${up}/index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>구경</a>
+<a href="${up}/realestate.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
+<a href="${up}/index.html?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
+<a href="${up}/index.html#alert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>맞춤</a>
+<a href="${up}/guide.html" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+</nav>`;
+
+const head = ({ title, desc, canonical, SITE, ASSET_V, up = '..', type = 'article', extra = '' }) => `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(title)} | 공매24</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(canonical)}">
+<meta property="og:type" content="${type}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(canonical)}">
+<meta property="og:image" content="${SITE ? SITE : ''}/og.png">
+<meta property="og:site_name" content="공매24">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F3EFE7">
+<link rel="manifest" href="${up}/manifest.webmanifest">
+<link rel="icon" href="${up}/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${up}/icon-192.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="${up}/style.css${ASSET_V ? `?v=${ASSET_V}` : ''}">
+${extra}</head>`;
+
+const topbar = (up, label = '공매 가이드') => `<div class="topbar">
+<a class="icon-btn" href="${up}/index.html" aria-label="홈으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<span class="topbar-title">${esc(label)}</span>
+<span style="width:44px"></span>
+</div>`;
+
+const jsonLd = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
+
+// ---------- 상세 페이지 ----------
+function detailPage(g, all, { SITE, ASSET_V }) {
+  const canonical = `${SITE}/guides/${g.slug}`;
+  const blocks = renderBody(g.body);
+  const intro = blocks.filter((b) => b.hat === 'pre');
+  const sections = blocks.filter((b) => b.hat === 'h2');
+  const toc = sections.filter((s) => !/^참고한 자료$/.test(s.heading));
+
+  const idx = all.findIndex((x) => x.slug === g.slug);
+  const prev = idx > 0 ? all[idx - 1] : null;
+  const next = idx < all.length - 1 ? all[idx + 1] : null;
+
+  const crumbs = {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '홈', item: `${SITE}/` },
+      { '@type': 'ListItem', position: 2, name: '공매 가이드', item: `${SITE}/guides/` },
+      { '@type': 'ListItem', position: 3, name: g.title, item: canonical }
+    ]
+  };
+  const article = {
+    '@context': 'https://schema.org', '@type': 'Article',
+    headline: g.title, description: g.description, inLanguage: 'ko',
+    datePublished: g.updated, dateModified: g.updated,
+    mainEntityOfPage: canonical,
+    author: { '@type': 'Organization', name: '공매24' },
+    publisher: { '@type': 'Organization', name: '공매24' }
+  };
+
+  const tocHtml = toc.length ? `<nav class="toc" aria-label="목차">${toc.map((s) => `<a href="#${s.id}">${esc(s.heading)}</a>`).join('')}</nav>` : '';
+
+  const body = [
+    ...intro.map((b, i) => `<article class="article"${i === 0 ? ' id="intro"' : ''}>\n${b.html}\n</article>`),
+    ...sections.map((s) => `<article class="article">\n<h2 id="${s.id}">${esc(s.heading)}</h2>\n${s.html}\n</article>`)
+  ].join('\n');
+
+  const pager = (prev || next) ? `<nav class="guide-pager" aria-label="이전·다음 가이드">
+${prev ? `<a class="prev" href="./${prev.slug}"><small>← 이전 가이드</small><b>${esc(prev.title)}</b></a>` : '<span></span>'}
+${next ? `<a class="next" href="./${next.slug}"><small>다음 가이드 →</small><b>${esc(next.title)}</b></a>` : ''}
+</nav>` : '';
+
+  return `${head({ title: g.title, desc: g.description, canonical, SITE, ASSET_V, extra: jsonLd(crumbs) + '\n' + jsonLd(article) })}
+<body>
+<div class="app">
+${topbar('..')}
+<nav class="crumbs" aria-label="위치"><a href="../index.html">홈</a> <span aria-hidden="true">›</span> <a href="./">공매 가이드</a> <span aria-hidden="true">›</span> <span>${esc(g.category || '가이드')}</span></nav>
+
+<header class="guide-hero">
+<p class="kicker">${esc(g.category || '공매 가이드')} · ${g.order}/10${g.updated ? ` · ${esc(g.updated)} 기준` : ''}</p>
+<h1>${esc(g.title)}</h1>
+<p>${esc(g.description)}</p>
+${tocHtml}
+</header>
+
+${body}
+
+${pager}
+<nav class="guide-links" aria-label="공매 가이드 전체" style="margin:14px 16px 0">
+<a href="./">공매 가이드 10편 전체 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="../guide.html">초보 가이드: 공매 5단계<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="../realestate.html">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+</nav>
+
+<p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="../index.html">공매24 홈</a> · <a href="../about.html">사이트 소개·문의</a> · <a href="../terms.html">이용약관·면책</a> · <a href="../privacy.html">개인정보처리방침</a></p>
+
+${BOTTOM_NAV('..')}
+</div>
+</body>
+</html>
+`;
+}
+
+// ---------- 목록 페이지 ----------
+function listPage(all, { SITE, ASSET_V }) {
+  const canonical = `${SITE}/guides/`;
+  const itemList = {
+    '@context': 'https://schema.org', '@type': 'CollectionPage',
+    name: '공매24 공매 가이드 10편', url: canonical, inLanguage: 'ko',
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: all.map((g, i) => ({
+        '@type': 'ListItem', position: i + 1, name: g.title, url: `${SITE}/guides/${g.slug}`
+      }))
+    }
+  };
+  const cards = all.map((g) => `<a class="gcard" href="./${g.slug}">
+<span class="gnum">${g.order}</span>
+<span class="gcard-body">
+<span class="gcard-cat">${esc(g.category || '공매 가이드')}</span>
+<b class="gcard-title">${esc(g.title)}</b>
+<span class="gcard-desc">${esc(g.description)}</span>
+</span>
+</a>`).join('\n');
+
+  return `${head({
+    title: '공매 가이드 10편: 온비드 공매 입문부터 입찰가 계산까지',
+    desc: '온비드 공매를 처음 시작하는 사람을 위한 가이드 10편을 한곳에 모았습니다. 회원가입·인증서, 입찰보증금과 환급, 압류·국유·수탁재산 차이, 권리분석, 명도 비용, 차량·귀금속 동산, 잔금과 등기, 소액 연습, 최대 입찰가 공식까지 순서대로 읽어 보세요.',
+    canonical, SITE, ASSET_V, type: 'website', extra: jsonLd(itemList) })}
+<body>
+<div class="app">
+${topbar('..')}
+<nav class="crumbs" aria-label="위치"><a href="../index.html">홈</a> <span aria-hidden="true">›</span> <span>공매 가이드</span></nav>
+
+<header class="guide-hero">
+<p class="kicker">공매24 가이드 · 10편</p>
+<h1>공매 가이드 10편</h1>
+<p>온비드 공매를 처음 시작할 때 순서대로 읽으면 좋은 글 10편입니다. 가입과 인증서부터 보증금, 권리분석, 명도, 잔금·등기, 최대 입찰가 계산까지 실제 숫자와 예시로 정리했어요.</p>
+<nav class="toc" aria-label="바로 가기"><a href="../guide.html">공매 5단계 요약</a><a href="../realestate.html">부동산 물건 보기</a><a href="../index.html">오늘의 물건</a></nav>
+</header>
+
+<section class="glist">
+${cards}
+</section>
+
+<p class="disclaimer">이 가이드는 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다르니 입찰 전 온비드 원문 공고를 확인하세요.<br><a href="../index.html">공매24 홈</a> · <a href="../about.html">사이트 소개·문의</a> · <a href="../terms.html">이용약관·면책</a> · <a href="../privacy.html">개인정보처리방침</a></p>
+
+${BOTTOM_NAV('..')}
+</div>
+</body>
+</html>
+`;
+}
+
+// ---------- 빌드 진입점 ----------
+export async function buildGuides({ ROOT, DIST, SITE, ASSET_V }) {
+  const SRC = path.join(ROOT, 'content', 'guides');
+  let files = [];
+  try { files = (await fs.readdir(SRC)).filter((f) => /^\d{2}-.+\.md$/.test(f)); } catch { return { count: 0, urls: [] }; }
+  const guides = [];
+  for (const f of files) {
+    const raw = await fs.readFile(path.join(SRC, f), 'utf8');
+    const { meta, body } = parseFront(raw);
+    if (!meta.slug) continue;
+    guides.push({
+      slug: String(meta.slug), title: String(meta.title || ''), description: String(meta.description || ''),
+      order: Number(meta.order) || guides.length + 1, category: String(meta.category || ''),
+      updated: String(meta.updated || ''), tags: meta.tags || [], body
+    });
+  }
+  guides.sort((a, b) => a.order - b.order);
+  if (!guides.length) return { count: 0, urls: [] };
+
+  const out = path.join(DIST, 'guides');
+  await fs.mkdir(out, { recursive: true });
+  for (const g of guides) await fs.writeFile(path.join(out, `${g.slug}.html`), detailPage(g, guides, { SITE, ASSET_V }));
+  await fs.writeFile(path.join(out, 'index.html'), listPage(guides, { SITE, ASSET_V }));
+
+  return {
+    count: guides.length,
+    slugs: guides.map((g) => g.slug),
+    urls: [`${SITE}/guides/`, ...guides.map((g) => `${SITE}/guides/${g.slug}`)]
+  };
+}
