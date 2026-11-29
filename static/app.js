@@ -234,6 +234,7 @@
     if (!data.items.some(function (i) { return i.rank; })) t = t.filter(function (x) { return x.id !== 'rank'; });
     // 실거래가 자료가 없는 날에는 '시세보다 싼' 탭을 숨겨요 (0건 탭이 보이지 않게)
     if (!data.items.some(isCheap)) t = t.filter(function (x) { return x.id !== 'cheap'; });
+    if (!data.items.some(function (i) { return i.isNew; })) t = t.filter(function (x) { return x.id !== 'new'; });
     // 진열 줄의 '전체'에서만 여는 숨은 목록 (탭 줄에는 열렸을 때만 보여요)
     t.push({ id: 'halfre', label: '반값 부동산', head: '반값까지 내려온 부동산', sub: '감정가 50% 이하인 집·땅·상가예요. 위험 신호가 있는 물건은 뺐어요.', hidden: true });
     t.push({ id: 'under1', label: '1억 이하 집', head: '1억 이하로 시작하는 집', sub: '최저 입찰가가 1억 원 이하인 아파트·주택이에요.', hidden: true });
@@ -795,6 +796,8 @@
     var closing = items.filter(function (i) { return hoursLeft(i) <= 48 && hoursLeft(i) > 0; }).sort(function (a, b) { return hoursLeft(a) - hoursLeft(b); });
     $('sClosing').innerHTML = closing.length + '<small>건</small>';
     $('sHalf').innerHTML = items.filter(isHalf).length + '<small>건</small>';
+    // 0건인 요약 칸은 눌러도 빈 목록이라 누를 수 없게 해요
+    ['sNew', 'sClosing', 'sHalf'].forEach(function (id) { var el = $(id), b = el && el.closest('button'); if (b) b.disabled = parseInt(el.textContent, 10) === 0; });
     renderHero(); renderCircles(); renderPick(); renderQuiz(); renderShelves(closing); renderDeals(); renderResults();
 
     var counts = {};
