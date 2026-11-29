@@ -899,10 +899,10 @@ function reportPage(items, results, demo, updatedAt) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(week)} 반값 공매 리포트 | 공매24</title>
-<meta name="description" content="${esc(`${week} 온비드 공매 중 감정가 대비 가장 싼 부동산 TOP 5, 시세보다 싼 아파트, 이색 공매 물건을 정리했어요.`)}">
-${SITE ? `<link rel="canonical" href="${esc(SITE)}/report.html">` : ''}
-<meta property="og:title" content="${esc(week)} 반값 공매 리포트">
+<title>${esc(week)} 온비드 반값 공매 리포트 - 반값 아파트·명품·금·중고차 | 공매24</title>
+<meta name="description" content="${esc(`${week} 온비드 공매 중 반값 아파트 등 감정가 대비 가장 싼 부동산 TOP 5와 시세보다 싼 아파트, 명품·금·중고차 같은 이색 공매 물건을 정리했어요.`)}">
+${SITE ? `<link rel="canonical" href="${esc(SITE)}/report">` : ''}
+<meta property="og:title" content="${esc(week)} 온비드 반값·이색 공매 리포트">
 <meta property="og:image" content="${SITE ? esc(SITE) + '/og.png' : 'og.png'}">
 <meta name="theme-color" content="#16181D">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -1105,11 +1105,13 @@ function itemPage(it, trades, similar, demo, updatedAt) {
   const kw = G ? keywordOf(it) : null;
   const place = G ? placeOf(it) : '';
   const region = [it.sd, it.sgg, it.emd].filter(Boolean).join(' ');
-  // 검색어 순서: '현대 스타렉스 2007년식 공매 - 최저 100만원 (감정가의 70%)'
-  const kwT = /공매/.test(it.t) ? it.t : `${it.t} 공매`;
+  // 검색어 순서: '현대 스타렉스 2007년식 중고차 공매 - 최저 100만원 (감정가의 70%)'
+  // 차량은 '중고차 공매', 나머지는 '공매'로 검색 수요에 맞춰요.
+  const kwT = /공매/.test(it.t) ? it.t : (isCar ? `${it.t} 중고차 공매` : `${it.t} 공매`);
   const title = it.min ? `${kwT} - 최저 ${won(it.min)}${it.rate && it.rate < 100 ? ` (감정가의 ${it.rate}%${it.rate <= 50 ? ', 반값' : ''})` : ''}` : `${kwT} (최저가 비공개)`;
-  const desc = `${region} ${CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}, 유찰 ${it.fails}회, 입찰 마감 ${kdate(it.en)}.`;
-  const canonical = SITE ? `${SITE}/item/${it.id}.html` : '';
+  const desc = `온비드 ${region} ${isCar ? '중고차' : CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}, 유찰 ${it.fails}회, 입찰 마감 ${kdate(it.en)}.`;
+  // 정본 URL은 확장자 없는 주소예요 (Cloudflare Pages가 .html → 확장자 없음으로 308 이동)
+  const canonical = SITE ? `${SITE}/item/${it.id}` : '';
   const rows = [
     ['재산 종류', it.prop], ['용도', it.use], [G ? '보관 지역' : '소재지', G ? (place || region) : region],
     ['토지 면적', it.land ? `${it.land.toLocaleString('ko-KR')}㎡ (약 ${Math.round(it.land / 3.3058)}평)` : ''],
@@ -1434,9 +1436,22 @@ async function main() {
   for (const f of await fs.readdir(DIST)) if (f.endsWith('.html')) { const fp = path.join(DIST, f); await fs.writeFile(fp, bust(await fs.readFile(fp, 'utf8'))); }
   ASSET_V = V;
   // 카톡 미리보기 이미지는 절대 주소여야 잘 떠요
-  if (SITE) for (const f of ['index.html', 'realestate.html', 'guide.html', 'report.html']) {
-    const fp = path.join(DIST, f);
-    try { const h = await fs.readFile(fp, 'utf8'); await fs.writeFile(fp, h.replace('content="og.png"', `content="${SITE}/og.png"`)); } catch (e) { /* 없는 파일 */ }
+  // 정본 주소(canonical)도 여기서 넣어요. Cloudflare Pages는 .html을 확장자 없는 주소로 308 이동하니
+  // sitemap·canonical 모두 확장자 없는 주소를 씁니다.
+  if (SITE) {
+    const CANON = {
+      'index.html': '/', 'realestate.html': '/realestate', 'guide.html': '/guide', 'report.html': '/report',
+      'about.html': '/about', 'terms.html': '/terms', 'privacy.html': '/privacy'
+    };
+    for (const [f, pathname] of Object.entries(CANON)) {
+      const fp = path.join(DIST, f);
+      try {
+        let h = await fs.readFile(fp, 'utf8');
+        h = h.replace('content="og.png"', `content="${SITE}/og.png"`);
+        if (!/rel="canonical"/.test(h)) h = h.replace(/<title>/i, `<link rel="canonical" href="${SITE}${pathname}">\n<title>`);
+        await fs.writeFile(fp, h);
+      } catch (e) { /* 없는 파일 */ }
+    }
   }
   await fs.mkdir(path.join(DIST, 'data'), { recursive: true });
   await fs.mkdir(path.join(DIST, 'item'), { recursive: true });
@@ -1567,7 +1582,8 @@ async function main() {
     log(`배포 파일 약 ${n.toLocaleString('ko-KR')}개 (한도 20,000)${n > 18000 ? ' ⚠ 한도에 가까워요. LIST_MAX·OG_MAX_RE를 줄이세요.' : ''}`); }
 
   if (SITE) {
-    const urls = [`${SITE}/`, `${SITE}/realestate.html`, `${SITE}/report.html`, `${SITE}/guide.html`, `${SITE}/about.html`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms.html`, `${SITE}/privacy.html`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}.html`)];
+    // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
+    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
     log(`사이트맵 ${urls.length}개 (검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
     await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);

@@ -494,10 +494,12 @@ body{background:#E7E1D5;font-feature-settings:"tnum" 1}
 .ibtn:hover{background:var(--wall-2)}
 .hero4{padding:8px 0 16px}
 .hero-copy{padding:0 16px}
-.live{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--line);font-size:12px;color:var(--ink-2);font-weight:600}
+.live{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--line);font-size:12px;color:var(--ink-2);font-weight:600;max-width:100%;white-space:nowrap}
+.live #updated{overflow:hidden;text-overflow:ellipsis}
 .live .dot{width:7px;height:7px;border-radius:50%;background:#0E7A4F;box-shadow:0 0 0 3px rgba(14,122,79,.15);flex:none}
-.hero4 h1{margin:12px 0 6px;font-size:30px;line-height:1.22;font-weight:850;letter-spacing:-.045em;word-break:keep-all}
-.rot{display:inline-block;color:var(--hammer)}
+.hero4 h1{margin:12px 0 6px;font-size:30px;line-height:1.22;font-weight:850;letter-spacing:-.045em;word-break:keep-all;min-height:2.44em}
+/* 회전하는 낱말이 길어도 줄을 바꾸지 않게 (바뀔 때마다 아래가 밀리는 것 방지) */
+.rot{display:inline-block;color:var(--hammer);max-width:calc(100% - .9em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .rot span{display:inline-block;transition:transform .35s ease,opacity .35s ease}
 .rot span.out{transform:translateY(-40%);opacity:0}
 .lede{margin:0;font-size:14.5px;color:var(--ink-2);word-break:keep-all}.lede b{color:var(--ink)}
@@ -627,7 +629,7 @@ body{background:#E7E1D5;font-feature-settings:"tnum" 1}
 .article .steps5{padding-left:0;margin-left:0}
 /* 부동산 화면 첫 부분 (구경 화면과 같은 톤) */
 .re-hero{padding:8px 16px 16px}
-.re-hero h1{margin:12px 0 6px;font-size:28px;line-height:1.22;font-weight:850;letter-spacing:-.045em;word-break:keep-all}
+.re-hero h1{margin:12px 0 6px;font-size:28px;line-height:1.22;font-weight:850;letter-spacing:-.045em;word-break:keep-all;min-height:2.44em}
 .re-hero h1 em{font-style:normal;color:#1D4ED8}
 .hot2{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px -16px 0;padding:0 16px}
 .hot2::-webkit-scrollbar{display:none}
@@ -708,9 +710,14 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}
 .hero4 .wall{min-height:390px}
 .hero4 .facts{min-height:65px}
 .hero4 #circles:empty{min-height:38px}
-@media (min-width:960px){.hero4 .wall{min-height:600px}.hero4 #circles:empty{min-height:168px}}
+@media (min-width:960px){.hero4 .wall{min-height:600px}.hero4 #circles:empty{min-height:124px}}
 .re-hero #hot:empty{min-height:34px}
 .re-hero ~ .pick:empty{min-height:436px}
+/* 첫 화면 아래 붙는 칸들도 빈 자리를 미리 잡아 둬요 (내용이 들어오면 그 자리를 그대로 써서 아래가 밀리지 않아요) */
+body[data-mode="goods"] #pick:empty{min-height:420px}
+#results:empty{min-height:520px}
+#shelves:empty{min-height:360px}
+@media (min-width:960px){body[data-mode="goods"] #pick:empty{min-height:360px}#results:empty{min-height:400px}#shelves:empty{min-height:280px}}
 /* 디자인 정리 (11.28): 제목 대비, 배지 1개, 카드 크기 리듬 */
 .rot{color:var(--orange)}
 .kicker{font-size:12px;font-weight:700;color:var(--muted)}
