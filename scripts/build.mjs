@@ -1615,7 +1615,7 @@ async function main() {
 
   if (SITE) {
     // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
-    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
+    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
     log(`사이트맵 ${urls.length}개 (검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
     await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
