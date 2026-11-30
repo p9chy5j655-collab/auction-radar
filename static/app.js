@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id) || DUMMY; };
   var MODE = document.body.getAttribute('data-mode') || 'goods'; // goods: 동산·차량 구경, re: 부동산
   var allItems = [];
-  var PAGE = 30;
+  var PAGE = 24; // PC 3열·4열 모두 줄이 딱 맞게
   var CAT = { home: '아파트·주택', shop: '상가·업무', land: '토지', etc: '기타 부동산', goods: '동산', car: '차량' };
   var SUB = { right: '주식·채권·권리', gold: '금·귀금속', luxury: '명품·시계', elec: '전자기기', machine: '기계·장비', living: '생활·가구', stock: '재고·원자재', goods_etc: '기타 동산', car: '자동차', bike: '오토바이', heavy: '중장비·선박' };
   // 구경하는 재미가 있는 물건(이색): 주식·채권·재고·기계는 빼요
