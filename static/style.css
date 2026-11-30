@@ -815,3 +815,19 @@ a.cat2{text-decoration:none;color:inherit}
 .guide-btn{background:#EEF3FF!important;color:var(--accent)!important}
 .coll-guide{align-self:flex-start;text-decoration:none;display:inline-flex;align-items:center}
 @media (min-width:1024px){.school-card{width:170px}}
+/* 조건 버튼 */
+.fchips{padding-top:0}
+.fchips-lbl{flex:none;align-self:center;font-size:12.5px;font-weight:800;color:var(--muted);margin-right:2px}
+.fchip em{font-style:normal;font-weight:600;color:var(--muted);font-size:12.5px;margin-left:2px}
+.fchip[aria-pressed="true"] em{color:#fff;opacity:.8}
+.fchip:disabled{opacity:.4}
+.fchip-clear{border-style:dashed}
+/* 낙찰 하이라이트 */
+.res-hi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.res-hi[hidden]{display:none}
+.hi-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.hi-k{font-size:12px;font-weight:700;color:var(--muted)}
+.hi-big{font-size:22px;font-weight:900;letter-spacing:-.02em;color:var(--orange)}
+.hi-t{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hi-s{font-size:12px;color:var(--muted)}
+@media (min-width:1024px){.res-hi{grid-template-columns:repeat(4,1fr)}}

@@ -1555,7 +1555,11 @@ async function main() {
 
   const slim = listed.map((it) => {
     const { pnu, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, spec, og, lowValue, ...rest } = it;
-    return { ...rest, risk: risksOf(it).filter(([h]) => h !== '시세 비교 없음' && !h.startsWith('명도')).length };
+    // fl: 조건 버튼용 표시 (jb=지분·토지만 등, dh=대항력 임차인 안내, yc=유치권, js=법정지상권). 공고 원문을 받은 물건만 fl이 있어요
+    const rk = risksOf(it).map(([h]) => h);
+    const jb = rk.some((h) => /공유지분|주의 단어/.test(h)) || undefined;
+    const fl = it.dtl ? ['dh', 'yc', 'js'].filter((c, i) => rk.some((h) => [/대항력/, /유치권/, /법정지상권/][i].test(h))).join(',') : undefined;
+    return { ...rest, risk: rk.filter((h) => h !== '시세 비교 없음' && !h.startsWith('명도')).length, jb, fl };
   });
   // 첫 화면 '최근 이렇게 팔렸어요': 사람들이 신기해할 종류(명품·금·차·전자)와 경쟁이 붙은 사례를 먼저
   const FUN_SUB = { luxury: 4, gold: 3, car: 3, elec: 2, bike: 2, living: 1 };
@@ -1566,10 +1570,25 @@ async function main() {
   const rAll = results.filter((r) => !(r.cat === 'goods' || r.cat === 'car'));
   const resStats = { g: { n: gAll.length, med: medOf(gAll.map((r) => r.rate)), comp: gAll.filter((r) => r.bidders >= 2).length },
     re: { n: rAll.length, med: medOf(rAll.map((r) => r.rate)), comp: rAll.filter((r) => r.bidders >= 2).length } };
+  // 낙찰 결과 하이라이트 (최근 2주): 가장 비싸게, 가장 경쟁이 셌던, 감정가보다 가장 높게, 가장 싸게
+  const VAGUE = /압수물|제품류|일괄|기타|미상|원문 확인/;
+  const hiOf = (arr) => {
+    const ok = arr.filter((r) => r.t && !VAGUE.test(r.t) && r.price && r.appr && r.rate >= 20 && r.rate <= 300);
+    const pick = (cmp, f = () => true) => ok.filter(f).sort(cmp)[0];
+    const used = new Set();
+    const one = (k, r) => { if (!r || used.has(r)) return null; used.add(r); return { k, t: r.t, appr: r.appr, price: r.price, rate: r.rate, bidders: r.bidders || 0, sd: r.sd, sgg: r.sgg, sub: r.sub, cat: r.cat }; };
+    return [
+      one('가장 비싸게 팔린', pick((a, b) => b.price - a.price)),
+      one('경쟁이 가장 셌던', pick((a, b) => (b.bidders || 0) - (a.bidders || 0), (r) => r.bidders >= 2)),
+      one('감정가보다 가장 높게', pick((a, b) => b.rate - a.rate, (r) => r.rate > 100)),
+      one('감정가보다 가장 싸게', pick((a, b) => a.rate - b.rate, (r) => r.rate < 100))
+    ].filter(Boolean);
+  };
+  const resHi = { g: hiOf(results.filter((r) => (r.cat === 'goods' || r.cat === 'car') && !['right', 'stock'].includes(r.sub))), re: hiOf(results.filter((r) => !(r.cat === 'goods' || r.cat === 'car'))) };
   const recentResults = [...gRes, ...results.filter((r) => r.cat !== 'goods' && r.cat !== 'car').slice(0, 12)];
   await fs.writeFile(path.join(DIST, 'data', 'items.json'), JSON.stringify({
     updatedAt, demo, hasGoods: items.some((i) => i.cat === 'goods'), hasCar: items.some((i) => i.cat === 'car'),
-    hasRank: items.some((i) => i.rank), total: items.length, results: recentResults, resStats, items: slim
+    hasRank: items.some((i) => i.rank), total: items.length, results: recentResults, resStats, resHi, items: slim
   }));
   // 첫 화면용 가벼운 데이터: 동산·차량 + 화면 진열에 쓰는 부동산 일부 + 미리 센 숫자. 전체 목록은 뒤에서 따로 받아요.
   {
@@ -1588,7 +1607,7 @@ async function main() {
     };
     await fs.writeFile(path.join(DIST, 'data', 'home.json'), JSON.stringify({
       updatedAt, demo, partial: true, stats, hasGoods: items.some((i) => i.cat === 'goods'), hasCar: items.some((i) => i.cat === 'car'),
-      hasRank: items.some((i) => i.rank), total: items.length, results: recentResults, resStats, items: homeItems
+      hasRank: items.some((i) => i.rank), total: items.length, results: recentResults, resStats, resHi, items: homeItems
     }));
     log(`첫 화면 데이터 ${homeItems.length}건`);
     // 검색엔진·느린 폰을 위해 첫 화면 목록 30개를 미리 그려 둬요 (스크립트가 돌면 바로 바뀌어요)

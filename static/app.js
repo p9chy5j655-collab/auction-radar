@@ -58,7 +58,25 @@
   };
 
   var data = { items: [], demo: false };
-  var st = { tab: 'top', cat: 'all', sido: '', q: '', sort: 'auto', shown: PAGE };
+  var st = { tab: 'top', cat: 'all', sido: '', q: '', sort: 'auto', shown: PAGE, flt: {} };
+  // 조건 버튼 (겹쳐서 고를 수 있어요). fl·jb는 빌드에서 공고 원문과 물건명으로 표시해 둬요
+  var FLT = [
+    ['half', '반값', function (i) { return isHalf(i); }],
+    ['soon', '마감 임박', function (i) { return hoursLeft(i) <= 48 && hoursLeft(i) > 0; }],
+    ['new', '새로 나옴', function (i) { return !!i.isNew; }],
+    ['upcoming', '입찰 예정', function (i) { return !!notStarted(i); }],
+    ['u1m', '100만원 이하', function (i) { return i.min != null && i.min <= 1e6; }, 'goods'],
+    ['u1e', '1억 이하', function (i) { return i.min != null && i.min <= 1e8; }, 're'],
+    ['nodh', '대항력 임차인 안내 없음', function (i) { return i.fl != null && i.fl.indexOf('dh') === -1; }, 're'],
+    ['nojb', '지분 아닌 것만', function (i) { return !i.jb; }, 're'],
+    ['safe', '위험 신호 없음', function (i) { return !i.risk && !lowball(i); }]
+  ];
+  function fltDefs() { return FLT.filter(function (f) { return !f[3] || f[3] === MODE; }); }
+  function passFlt(it, extra) {
+    for (var k in st.flt) if (st.flt[k]) { var d = FLT.filter(function (f) { return f[0] === k; })[0]; if (d && !d[2](it)) return false; }
+    if (extra) { var e = FLT.filter(function (f) { return f[0] === extra; })[0]; if (e && !e[2](it)) return false; }
+    return true;
+  }
   var liked = store.get('ar_liked', {});
   var cond = store.get('ar_cond', null);
   if (cond && !cond.purpose) cond.purpose = 'invest';
@@ -215,20 +233,20 @@
     if (MODE === 'goods') {
       t = [
         { id: 'top', label: '추천', head: '추천 물건', sub: '사진이 있고 눈길 끄는 물건을 먼저 보여드려요.' },
-        { id: 'closing', label: '곧 마감', head: '48시간 안에 마감', sub: '입찰 마감이 가까운 순서예요.' },
-        { id: 'new', label: '새로 들어온', head: '새로 들어온 물건', sub: '최근 48시간 안에 입찰이 시작됐거나 바뀐 물건이에요.' },
-        { id: 'half', label: '반값', head: '감정가 50% 이하 물건', sub: '여러 번 유찰돼 값이 많이 내려간 물건이에요.' },
-        { id: 'cheapodd', label: '100만원 이하', head: '100만원 이하로 시작하는 물건', sub: '최저가가 100만원 이하이고 위험 신호가 없는 물건이에요.' },
+        { id: 'closing', label: '곧 마감', head: '48시간 안에 마감', sub: '입찰 마감이 가까운 순서예요.', hidden: true },
+        { id: 'new', label: '새로 들어온', head: '새로 들어온 물건', sub: '최근 48시간 안에 입찰이 시작됐거나 바뀐 물건이에요.', hidden: true },
+        { id: 'half', label: '반값', head: '감정가 50% 이하 물건', sub: '여러 번 유찰돼 값이 많이 내려간 물건이에요.', hidden: true },
+        { id: 'cheapodd', label: '100만원 이하', head: '100만원 이하로 시작하는 물건', sub: '최저가가 100만원 이하이고 위험 신호가 없는 물건이에요.', hidden: true },
         { id: 'rank', label: '온비드 인기', head: '온비드에서 관심 많은 물건', sub: '온비드에서 일주일간 관심 저장이 많았던 순위예요.' }
       ];
     } else {
       t = [
         { id: 'top', label: '주목', head: '주목할 물건', sub: '할인 폭, 지역, 주변 시세와의 차이를 함께 따져 골랐어요.' },
         { id: 'rank', label: '온비드 인기', head: '온비드에서 관심 많은 물건', sub: '온비드에서 일주일간 관심 저장이 많았던 순위예요.' },
-        { id: 'half', label: '반값', head: '감정가 50% 이하 물건', sub: '여러 번 유찰돼 값이 많이 내려간 물건이에요.' },
+        { id: 'half', label: '반값', head: '감정가 50% 이하 물건', sub: '여러 번 유찰돼 값이 많이 내려간 물건이에요.', hidden: true },
         { id: 'cheap', label: '시세보다 싼', head: '주변 시세보다 싼 아파트·주택', sub: '최저가가 같은 동 비슷한 면적 실거래 중간값의 85% 이하예요.' },
-        { id: 'new', label: '새 물건', head: '새로 올라온 물건', sub: '최근 48시간 안에 입찰이 시작됐거나 바뀐 물건이에요.' },
-        { id: 'closing', label: '마감 임박', head: '48시간 안에 마감', sub: '입찰 마감이 가까운 순서예요.' }
+        { id: 'new', label: '새 물건', head: '새로 올라온 물건', sub: '최근 48시간 안에 입찰이 시작됐거나 바뀐 물건이에요.', hidden: true },
+        { id: 'closing', label: '마감 임박', head: '48시간 안에 마감', sub: '입찰 마감이 가까운 순서예요.', hidden: true },
       ];
     }
     if (!data.items.some(function (i) { return i.rank; })) t = t.filter(function (x) { return x.id !== 'rank'; });
@@ -236,6 +254,7 @@
     if (!data.items.some(isCheap)) t = t.filter(function (x) { return x.id !== 'cheap'; });
     if (!data.items.some(function (i) { return i.isNew; })) t = t.filter(function (x) { return x.id !== 'new'; });
     // 진열 줄의 '전체'에서만 여는 숨은 목록 (탭 줄에는 열렸을 때만 보여요)
+    t.push({ id: 'upcoming', label: '입찰 예정', head: '곧 입찰이 시작돼요', sub: '아직 입찰 전이라 미리 보고 관심 등록해 둘 수 있어요. 시작이 빠른 순서예요.', hidden: true });
     t.push({ id: 'halfre', label: '반값 부동산', head: '반값까지 내려온 부동산', sub: '감정가 50% 이하인 집·땅·상가예요. 위험 신호가 있는 물건은 뺐어요.', hidden: true });
     t.push({ id: 'under1', label: '1억 이하 집', head: '1억 이하로 시작하는 집', sub: '최저 입찰가가 1억 원 이하인 아파트·주택이에요.', hidden: true });
     t.push({ id: 'metro', label: '수도권 80% 이하', head: '수도권 집·상가, 감정가 80% 이하', sub: '서울·경기·인천의 집·상가 중 감정가의 80% 이하로 시작하는 물건이에요.', hidden: true });
@@ -270,21 +289,24 @@
         case 'under1': return it.cat === 'home' && it.min != null && it.min <= 1e8 && !it.trap && !lowball(it);
         case 'metro': return /서울|경기|인천/.test(it.sd) && (it.cat === 'home' || it.cat === 'shop') && it.rate != null && it.rate <= 80 && !it.trap && !lowball(it);
         case 'new': return it.isNew;
+        case 'upcoming': return !!notStarted(it);
         case 'closing': return hoursLeft(it) <= 48;
         case 'odd': return isOdd(it);
         case 'liked': return !!liked[it.id];
         case 'cond': return matchesCond(it, cond);
         default: return true;
       }
-    });
+    }).filter(function (it) { return passFlt(it); });
     // 검색어가 종류 이름(금·명품 등)이면 그 종류를, 지역 이름이면 그 지역 물건을 먼저 보여줘요
     var labelHit = function (it) { var l = norm((SUB[it.sub] || '') + '|' + (CAT[it.cat] || '')); return qv.some(function (v) { return l.indexOf(v) !== -1; }) ? 1 : 0; };
     if (qv) { qv = [].concat.apply(pq.all, pq.toks); list.sort(function (a, b) { return (labelHit(b) - labelHit(a)) || (regionHit(b, qv) - regionHit(a, qv)); }); }
     var sort = st.sort;
+    if (sort === 'auto' && st.tab === 'upcoming') sort = 'start';
     if (sort === 'auto') sort = st.tab === 'cheapodd' ? 'low' : st.tab === 'rank' ? 'rank' : st.tab === 'half' ? 'rate' : st.tab === 'closing' ? 'end' : st.tab === 'cheap' ? 'mkt' : st.tab === 'cond' ? 'fit' : 'score';
     var cmp = {
       score: function (a, b) { return (MODE === 'goods' ? (isGd(b) ? 1 : 0) - (isGd(a) ? 1 : 0) : 0) || score(b) - score(a); },
       rank: function (a, b) { return (a.rank || 99) - (b.rank || 99); },
+      start: function (a, b) { return new Date(a.st || 0) - new Date(b.st || 0); },
       fit: function (a, b) { return fitScore(b, cond) - fitScore(a, cond); },
       rate: function (a, b) { return (a.rate == null ? 999 : a.rate) - (b.rate == null ? 999 : b.rate); },
       mkt: function (a, b) { return (a.mkt ? a.mkt.ratio : 999) - (b.mkt ? b.mkt.ratio : 999); },
@@ -407,6 +429,8 @@
       if (st.tab && st.tab !== 'top' && st.tab !== 'cond') u.set('tab', st.tab);
       if (st.cat && st.cat !== 'all') u.set('cat', st.cat);
       if (st.q) u.set('q', st.q);
+      var fk = Object.keys(st.flt).filter(function (k) { return st.flt[k]; });
+      if (fk.length) u.set('f', fk.join(','));
       var qs = u.toString();
       history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
     } catch (e) { /* 무시 */ }
@@ -429,6 +453,16 @@
     }).join('');
 
     var list = filtered();
+    var fe = document.getElementById('fchips');
+    if (fe) {
+      // 버튼마다 '누르면 몇 건'을 미리 보여줘요 (0건이면 누를 수 없게)
+      var saved = st.flt;
+      fe.innerHTML = '<span class="fchips-lbl">조건</span>' + fltDefs().map(function (f) {
+        var on = !!saved[f[0]], n;
+        if (on) n = list.length; else { st.flt = Object.assign({}, saved); st.flt[f[0]] = 1; n = filtered().length; st.flt = saved; }
+        return '<button class="chip fchip" data-flt="' + f[0] + '" aria-pressed="' + on + '"' + (!on && !n ? ' disabled' : '') + '>' + esc(f[1]) + ' <em>' + n.toLocaleString('ko-KR') + '</em></button>';
+      }).join('') + (Object.keys(saved).some(function (k) { return saved[k]; }) ? '<button class="chip fchip-clear" data-fltclear="1">조건 지우기</button>' : '');
+    }
     var head = cur.head;
     if (st.q.trim()) head = '‘' + st.q.trim() + '’ 검색 결과';
     $('heading').textContent = head;
@@ -781,6 +815,20 @@
       sumEl.hidden = !(rsS && rsS.n >= 5 && rsS.med);
       if (!sumEl.hidden) sumEl.innerHTML = '최근 2주 ' + (MODE === 'goods' ? '동산·차량' : '부동산') + ' <b>' + rsS.n.toLocaleString('ko-KR') + '건</b>이 낙찰됐고, 낙찰가는 감정가의 <b>중간 ' + rsS.med + '%</b>였어요.' + (rsS.comp ? ' 그중 ' + rsS.comp.toLocaleString('ko-KR') + '건은 2명 이상이 경쟁했어요.' : '');
     }
+    var hi = data.resHi && (MODE === 'goods' ? data.resHi.g : data.resHi.re);
+    var hiEl = document.getElementById('resHi');
+    if (hiEl) {
+      hiEl.hidden = !(hi && hi.length >= 2);
+      if (!hiEl.hidden) hiEl.innerHTML = hi.map(function (h) {
+        var big = /경쟁/.test(h.k) ? h.bidders + '명' : /비싸게/.test(h.k) ? won(h.price) : h.rate + '%';
+        return '<div class="hi-card"><span class="hi-k">' + esc(h.k) + '</span><b class="hi-big">' + esc(big) + '</b><span class="hi-t">' + esc(h.t) + '</span>' +
+          '<span class="hi-s">감정 ' + won(h.appr) + ' → ' + won(h.price) + (h.bidders ? ' · ' + h.bidders + '명' : '') + '</span></div>';
+      }).join('');
+    }
+    var fold = hi && hi.length >= 2;
+    $('results').hidden = fold;
+    var mb = document.getElementById('resMore');
+    if (fold && !mb) { mb = document.createElement('button'); mb.id = 'resMore'; mb.className = 'more'; mb.type = 'button'; mb.textContent = '낙찰 사례 더 보기'; $('results').after(mb); mb.addEventListener('click', function () { $('results').hidden = false; mb.remove(); }); }
     $('results').innerHTML = rs.slice(0, MODE === 'goods' ? 5 : 5).map(function (r) {
       var over = r.rate > 100;
       return '<div class="result-card"><div class="row-between"><b class="rc-title">' + esc(r.t) + '</b><span class="rc-tag ' + (over ? 'over' : r.rate < 70 ? 'low' : r.bidders >= 3 ? '' : 'low') + '">' + (over ? '감정가보다 높게' : r.bidders >= 3 ? r.bidders + '명 경쟁' : r.rate < 90 ? '감정가보다 낮게' : '감정가 근처') + '</span></div>' +
@@ -871,7 +919,7 @@
   if (fb) fb.addEventListener('click', function () { st.q = $('q').value; st.tab = 'top'; st.cat = 'all'; st.shown = PAGE; render(); $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   function go(tab, keep) {
     // 다른 목록으로 갈 때는 이전 검색어·지역·종류 필터를 지워서, 버튼이 약속한 목록 그대로 보여줘요
-    if (!keep) { st.q = ''; st.sido = ''; if ($('q')) $('q').value = ''; if ($('sido')) $('sido').value = ''; }
+    if (!keep) { st.q = ''; st.sido = ''; st.flt = {}; if ($('q')) $('q').value = ''; if ($('sido')) $('sido').value = ''; }
     st.tab = tab; st.shown = PAGE; render(); $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button,[data-go]');
@@ -888,6 +936,8 @@
       else if (navigator.clipboard) navigator.clipboard.writeText(txt + '\n' + u).then(function () { toast('문제를 복사했어요. 카톡에 붙여넣어 보세요.'); });
       return;
     }
+    if (ds.flt) { st.flt[ds.flt] = !st.flt[ds.flt]; if (!st.flt[ds.flt]) delete st.flt[ds.flt]; st.shown = PAGE; render(); return; }
+    if (ds.fltclear) { st.flt = {}; st.shown = PAGE; render(); return; }
     if (ds.tab) { st.tab = ds.tab; st.shown = PAGE; render(); }
     else if (ds.cat) { st.cat = ds.cat; st.shown = PAGE; render(); }
     else if (ds.circle) { st.cat = ds.circle; st.tab = 'top'; st.shown = PAGE; render(); $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -960,6 +1010,7 @@
   else if (cond) st.tab = 'cond';
   if (params.get('cat')) st.cat = params.get('cat');
   if (params.get('q')) st.q = params.get('q');
+  if (params.get('f')) params.get('f').split(',').forEach(function (k) { st.flt[k] = 1; });
   var isGx = function (i) { return i.cat === 'goods' || i.cat === 'car'; };
   function setData(d) {
     d.items = d.items.filter(function (i) { return !(i.en && new Date(i.en).getTime() < Date.now()); });
