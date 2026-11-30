@@ -59,16 +59,15 @@
 <section id="resultsWrap" class="band">
 <div class="section-head"><h2>실제로 얼마에 팔렸을까</h2><span class="muted small">최근 2주 낙찰 결과</span></div>
 <p class="res-sum" id="resSum" hidden></p>
-<div class="res-hi" id="resHi" hidden></div>
+<div class="res-hi" id="resHi"></div>
 <div class="rows" id="results"></div>
+<button class="quiz-open" id="quizOpen" type="button">비슷한 물건, 얼마에 팔렸을지 맞혀 보기 →</button>
 </section>
-<div id="extras"></div>
-<a class="slot house" href="/report" data-slot="home-house"><span class="lbl" style="color:#FDBA74;border-color:#FDBA74">리포트</span><p><b>이번 주 공매 구경</b> · 신기한 물건과 반값 부동산을 한 장에 모았어요. 카톡으로 바로 공유해요.</p></a>
+<section class="quiz" id="quiz" hidden aria-label="낙찰가 맞히기">
+<div class="quiz-head"><b>얼마에 팔렸을까?</b><span id="quizScore"></span></div>
+<div id="quizBody"></div>
+</section>
 
-
-
-<div id="shelves"></div>
-<section id="reDeals" class="deals" hidden aria-label="감정가보다 많이 내려온 부동산"></section>
 <section class="school" id="school" aria-label="공매 학교">
 <div class="section-head"><h2>공매 학교 10단계</h2><span class="muted small" id="schoolProg"></span></div>
 <p class="section-sub">처음부터 차례로 읽으면 가입부터 낙찰 뒤까지 흐름이 잡혀요. 한 편에 5분이에요.</p>
@@ -77,28 +76,10 @@
 </section>
 <script>(function(){try{var r=JSON.parse(localStorage.getItem('ar_gread')||'{}'),n=0;document.querySelectorAll('#school [data-gslug]').forEach(function(a){if(r[a.dataset.gslug]){a.classList.add('done');n++;}});var t=document.querySelectorAll('#school [data-gslug]').length;var p=document.getElementById('schoolProg');if(p)p.textContent=n?n+' / '+t+' 읽음':'';}catch(e){}})();</script>
 
-<section class="quiz" id="quiz" hidden aria-label="낙찰가 맞히기">
-<div class="quiz-head"><b>얼마에 팔렸을까?</b><span id="quizScore"></span></div>
-<div id="quizBody"></div>
-</section>
 <!-- 광고·제휴 자리: 켤 때 hidden을 빼고 내용과 '광고'/'제휴' 표시를 넣어요 -->
 <aside class="slot" data-slot="home-ad-1" hidden><span class="lbl">광고</span><p></p></aside>
 
 <aside class="slot" data-slot="home-partner-1" hidden><span class="lbl">제휴</span><p></p></aside>
-
-<a class="re-cta" href="/realestate">
-<span class="rc-label">부동산 공매</span>
-<b>집·땅 공매는 따로 모았어요</b>
-<span>반값 아파트, 주변 시세 비교, 최대 입찰가 계산기</span>
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-</a>
-
-<a class="report-cta" href="/report">
-<span class="rc-label">주간 리포트</span>
-<b>이번 주 가장 신기한 공매 물건</b>
-<span>자동으로 골라 정리했어요. 블로그·카톡에 바로 공유할 수 있어요.</span>
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-</a>
 
 <div class="section-head" style="padding-top:28px"><h2>전체 물건</h2></div>
 <nav class="tabs" id="tabs" role="tablist" aria-label="보기 전환" style="margin-top:0"></nav>
@@ -149,8 +130,6 @@
 <a href="/report">이번 주 반값 공매 리포트<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </div>
 </section>
-
-
 
 <p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 공매24는 공공데이터를 보기 쉽게 정리한 정보 서비스이며 입찰 대행이나 중개를 하지 않아요. 계산 결과와 추천은 참고용이며 투자 결과를 보장하지 않아요. 입찰 전 반드시 온비드 원문 공고를 확인하세요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 

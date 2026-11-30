@@ -593,7 +593,9 @@
   }
   // 같은 건물의 다른 호수·면적처럼 이름이 거의 같은 물건을 하나로 봐요 (숫자·면적·괄호 빼고 비교)
   function baseName(x) { return String(x.t || '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/[\d.,]+\s*(㎡|평|호|층|동|번지)?/g, '').replace(/\s+/g, ''); }
+  var quizOpened = false;
   function renderShelves(closing) {
+    if (!document.getElementById('shelves')) return;
     var items = data.items, shelves = [];
     var dd = function (i) { return '<span class="badge badge-red">' + esc(ddayLabel(i)) + '</span>'; };
     var lab = function (i) { return '<span class="kicker">' + esc(catLabel(i)) + '</span>'; };
@@ -680,8 +682,10 @@
   }
   function renderQuiz() {
     var pool = quizPool();
-    if (!pool.length) { $('quiz').hidden = true; return; }
-    $('quiz').hidden = false;
+    var qo = document.getElementById('quizOpen');
+    if (!pool.length) { $('quiz').hidden = true; if (qo) qo.hidden = true; return; }
+    // 첫 화면에서는 '맞혀 보기' 버튼을 눌러야 퀴즈가 열려요 (부동산 화면 등 버튼이 없는 곳은 바로 보여요)
+    $('quiz').hidden = !!qo && !quizOpened;
     var day = Math.floor(Date.now() / 864e5);
     var r = pool[(day + quiz.i) % pool.length];
     var sc = store.get('ar_quiz', { right: 0, total: 0, streak: 0 });
@@ -926,6 +930,7 @@
     if (!b) return;
     var ds = b.dataset;
     if (ds.qa) { answerQuiz(+ds.qa); return; }
+    if (b.id === 'quizOpen') { quizOpened = true; b.hidden = true; renderQuiz(); $('quiz').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (b.id === 'quizNext') { quiz.i++; renderQuiz(); return; }
     if (b.id === 'quizShare') {
       var sc2 = store.get('ar_quiz', { right: 0, total: 0, streak: 0 });
