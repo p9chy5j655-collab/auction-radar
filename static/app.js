@@ -200,7 +200,7 @@
     var t = $('toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, 2200);
   }
-  function itemUrl(it) { return 'item/' + encodeURIComponent(it.id) + '.html'; }
+  function itemUrl(it) { return '/item/' + encodeURIComponent(it.id); }
   function share(it) {
     var url = new URL(itemUrl(it), location.href).href;
     var title = it.t + ' · 최저 ' + won(it.min) + (it.rate ? ' (감정가의 ' + it.rate + '%)' : '');
@@ -398,7 +398,7 @@
     }).slice(0, 30);
     if (!more.length) return '';
     return '<div class="section-head" style="padding-top:12px"><h2 style="font-size:16px">다른 공매 물건 ' + more.length + (more.length === 30 ? '건+' : '건') + '</h2></div>' + more.map(function (r) {
-      return '<a class="pre-item" href="item/' + encodeURIComponent(r[0]) + '.html"><b>' + esc(r[1]) + '</b><span>' + esc([r[2], r[3]].filter(Boolean).join(' ')) + (r[5] != null ? ' · ' + won(r[5]) : '') + (r[6] ? ' · 감정가의 ' + r[6] + '%' : '') + '</span></a>';
+      return '<a class="pre-item" href="/item/' + encodeURIComponent(r[0]) + '"><b>' + esc(r[1]) + '</b><span>' + esc([r[2], r[3]].filter(Boolean).join(' ')) + (r[5] != null ? ' · ' + won(r[5]) : '') + (r[6] ? ' · 감정가의 ' + r[6] + '%' : '') + '</span></a>';
     }).join('');
   }
   function saveUrl() {
@@ -529,7 +529,7 @@
     var rN = homeStats ? homeStats.re : allItems.filter(function (i) { return !isGd(i); }).length;
     var soon = data.items.filter(function (i) { return !isRight(i) && hoursLeft(i) <= 48 && hoursLeft(i) > 0; }).length;
     $('facts').innerHTML = '<button data-go="top" data-gocat="all"><b>' + gN.toLocaleString('ko-KR') + '점</b><span>명품·차·금 등 동산</span></button>' +
-      '<a href="realestate.html"><b>' + rN.toLocaleString('ko-KR') + '건</b><span>집·땅·상가</span></a>' +
+      '<a href="/realestate"><b>' + rN.toLocaleString('ko-KR') + '건</b><span>집·땅·상가</span></a>' +
       '<button data-go="closing" data-gocat="all"><b>' + soon.toLocaleString('ko-KR') + '건</b><span>48시간 안에 마감</span></button>';
     // 검색 예시는 실제 있는 이름으로
     if (words.length >= 2) $('q').placeholder = words.slice(0, 3).join(', ') + '…';
@@ -545,7 +545,7 @@
     el.innerHTML = gc.map(function (g) {
       var a = AK[g[0]] || 'box';
       return '<button class="cat2" data-circle="' + g[0] + '"><i aria-hidden="true" style="background:' + TINT[a] + '">' + ART[a] + '</i>' + esc(g[1]) + ' <em>' + cnt[g[0]].toLocaleString('ko-KR') + '</em></button>';
-    }).join('') + (reN ? '<a class="cat2" href="realestate.html"><i aria-hidden="true" style="background:' + TINT.apt + '">' + ART.apt + '</i>집·땅·상가 <em>' + reN.toLocaleString('ko-KR') + '</em></a>' : '');
+    }).join('') + (reN ? '<a class="cat2" href="/realestate"><i aria-hidden="true" style="background:' + TINT.apt + '">' + ART.apt + '</i>집·땅·상가 <em>' + reN.toLocaleString('ko-KR') + '</em></a>' : '');
   }
   function shelfHtml(sh) {
     return '<section class="shelf' + (sh.re ? ' shelf-re' : '') + '"><div class="section-head"><h2>' + (sh.re ? '<span class="re-tag">부동산</span>' : '') + esc(sh.title) + '</h2><button class="link-btn" data-go="' + sh.go + '"' + (sh.cat ? ' data-gocat="' + sh.cat + '"' : '') + '>' + esc(sh.sub) + ' · 전체</button></div>' +
@@ -736,7 +736,7 @@
       dn[k] = 1; return true;
     }).slice(0, sparse ? 5 : 3);
     if (!list.length) { el.hidden = true; return; }
-    el.innerHTML = '<div class="section-head"><h2>감정가보다 많이 내려온 부동산</h2><a class="link-btn" href="realestate.html?tab=half">반값 부동산 전체</a></div>' +
+    el.innerHTML = '<div class="section-head"><h2>감정가보다 많이 내려온 부동산</h2><a class="link-btn" href="/realestate?tab=half">반값 부동산 전체</a></div>' +
       '<p class="section-sub">감정가의 60% 이하로 내려온 집·땅·상가 중 위험 신호가 없는 물건만 골랐어요.</p>' +
       list.map(function (it) {
         return '<a class="deal" href="' + itemUrl(it) + '">' + cover(it, 'deal-ph') +

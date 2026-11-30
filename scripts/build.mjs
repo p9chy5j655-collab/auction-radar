@@ -905,14 +905,14 @@ function reportPage(items, results, demo, updatedAt) {
   const ODD_SUBS = ['luxury', 'gold', 'elec', 'living', 'car', 'heavy'];
   const odd = clean.filter((it) => ODD_SUBS.includes(it.sub) && it.rate >= 30).sort((a, b) => (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || a.rate - b.rate).slice(0, 5);
   const line = (it, i) => `${i + 1}. ${it.t} — 최저 ${won(it.min)} (감정가의 ${it.rate}%, 유찰 ${it.fails}회, 마감 ${kdate(it.en)})`;
-  const block = (title, list, extra) => list.length ? `<section class="card-block"><h2>${esc(title)}</h2><ol class="rank-list">${list.map((it) => `<li><a href="item/${esc(it.id)}.html"><b>${esc(it.t)}</b><span>${esc([it.sd, it.sgg].filter(Boolean).join(' '))} · 유찰 ${it.fails}회 · 마감 ${esc(kdate(it.en))}</span><span class="rl-price">최저 ${won(it.min)} <em>${extra(it)}</em></span></a></li>`).join('')}</ol></section>` : '';
+  const block = (title, list, extra) => list.length ? `<section class="card-block"><h2>${esc(title)}</h2><ol class="rank-list">${list.map((it) => `<li><a href="/item/${esc(it.id)}"><b>${esc(it.t)}</b><span>${esc([it.sd, it.sgg].filter(Boolean).join(' '))} · 유찰 ${it.fails}회 · 마감 ${esc(kdate(it.en))}</span><span class="rl-price">최저 ${won(it.min)} <em>${extra(it)}</em></span></a></li>`).join('')}</ol></section>` : '';
   const text = [
     `[공매24] ${week} 반값 공매 리포트`,
     ...(odd.length ? ['', '■ 이번 주 가장 신기한 공매 물건', ...odd.map(line)] : []),
     '', '■ 감정가 대비 가장 싼 부동산 TOP 5', ...half.map(line),
     ...(cheap.length ? ['', '■ 주변 시세보다 싼 아파트·주택', ...cheap.map((it, i) => `${line(it, i)} · 시세의 ${it.mkt.ratio}%`)] : []),
     '', `데이터: 한국자산관리공사 온비드(${kdate(updatedAt)} 기준). 입찰 전 온비드 원문 공고를 꼭 확인하세요.`,
-    SITE ? `자세히 보기: ${SITE}/report.html` : ''
+    SITE ? `자세히 보기: ${SITE}/report` : ''
   ].join('\n');
   return `<!doctype html>
 <html lang="ko">
@@ -931,7 +931,7 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE)}/report">` : ''}
 <body>
 <div class="app">
 <div class="topbar">
-<a class="icon-btn" href="index.html" aria-label="홈으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<a class="icon-btn" href="/" aria-label="홈으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
 <span class="topbar-title">주간 리포트</span>
 <span style="width:44px"></span>
 </div>
@@ -947,7 +947,7 @@ ${results.length ? `<section class="card-block"><h2>최근 이렇게 낙찰됐�
 <textarea id="copyText" class="copy-box" readonly>${esc(text)}</textarea>
 <button class="btn-primary" id="copyBtn" type="button">내용 복사하기</button>
 </section>
-<p class="disclaimer">출처: 한국자산관리공사 온비드(공공데이터포털). 순위는 공개 데이터로 자동 계산한 참고 정보이며 투자 권유가 아니에요. 입찰 전 반드시 온비드 원문 공고를 확인하세요.<br><a href="c/index.html">지역·종류별 모아보기</a> · <a href="about.html">사이트 소개·문의</a> · <a href="terms.html">이용약관·면책</a></p>
+<p class="disclaimer">출처: 한국자산관리공사 온비드(공공데이터포털). 순위는 공개 데이터로 자동 계산한 참고 정보이며 투자 권유가 아니에요. 입찰 전 반드시 온비드 원문 공고를 확인하세요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a></p>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -1139,7 +1139,7 @@ function itemPage(it, trades, similar, demo, updatedAt) {
     ['입찰 방식', it.how], ['집행기관', it.org], ['명도 책임', G ? '' : it.evc], ['진행 상태', it.stat]
   ].filter((r) => r[1]);
   const tradeRows = trades.map((t) => `<tr><td>${esc(t.ymd.slice(2).replace(/-/g, '.'))}</td><td>${esc(t.apt)}</td><td>${t.area}㎡ · ${t.floor ?? '-'}층</td><td class="num">${won(t.price)}</td></tr>`).join('');
-  const simCards = similar.map((s) => `<a class="mini" href="${esc(s.id)}.html">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}<span class="mini-rate">${s.rate ? `감정가의 ${s.rate}%` : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
+  const simCards = similar.map((s) => `<a class="mini" href="/item/${esc(s.id)}">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}<span class="mini-rate">${s.rate ? `감정가의 ${s.rate}%` : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -1165,7 +1165,7 @@ ${it.og ? '<meta property="og:image:width" content="1200"><meta property="og:ima
 <body class="item-page">
 <div class="app">
 <div class="topbar">
-<a class="icon-btn" href="../${G ? 'index' : 'realestate'}.html" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<a class="icon-btn" href="${G ? '/' : '/realestate'}" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
 <span class="topbar-title">${G ? (it.sub === 'heavy' ? '중장비 공매' : isCar ? '차량 공매' : '동산 공매') : '부동산 공매'}</span>
 <span class="topbar-actions">
 <button class="icon-btn" id="share" aria-label="공유하기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
@@ -1328,7 +1328,7 @@ ${it.mkt ? '<div class="stat"><span class="muted small">입찰보증금(10%)</sp
 ${similar.length ? `<section class="card-block no-pad-x"><h2 class="pad-x">비슷한 물건</h2><div class="scroller">${simCards}</div></section>` : ''}
 ${it._coll ? `<a class="coll-link" href="${esc(it._coll.href)}"><span>${esc(it._coll.name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
 
-<p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 데이터 기준 ${esc(kdate(updatedAt))}. 정보에 오류가 있을 수 있으니 입찰 전 반드시 온비드 원문 공고를 확인하세요. 계산 결과는 참고용이며 낙찰이나 수익을 보장하지 않아요.<br><a href="../c/index.html">지역·종류별 모아보기</a> · <a href="../about.html">사이트 소개·문의</a> · <a href="../terms.html">이용약관·면책</a> · <a href="../privacy.html">개인정보처리방침</a></p>
+<p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 데이터 기준 ${esc(kdate(updatedAt))}. 정보에 오류가 있을 수 있으니 입찰 전 반드시 온비드 원문 공고를 확인하세요. 계산 결과는 참고용이며 낙찰이나 수익을 보장하지 않아요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 
 <div class="bottom-bar">
 <button class="btn-outline" id="like2">관심 등록</button>
@@ -1564,7 +1564,7 @@ async function main() {
     const goodOne = (x) => (x.thumb ? 2 : 0) + (x.rate != null && x.rate < 100 ? 1 : 0) + (['luxury', 'gold', 'car', 'elec'].includes(x.sub) ? 2 : 0);
     const pre = slim.filter((x) => (x.cat === 'goods' || x.cat === 'car') && !['right', 'stock', 'goods_etc', 'machine'].includes(x.sub) && x.min && !x.trap)
       .sort((a, b) => goodOne(b) - goodOne(a)).slice(0, 20).concat(reSlim.filter((x) => !x.trap).slice(0, 10));
-    const preHtml = pre.map((x) => `<a class="pre-item" href="item/${esc(x.id)}.html"><b>${esc(x.t)}</b><span>${won(x.min)}${x.rate && x.rate < 100 ? ` · 감정가의 ${x.rate}%` : ''}</span></a>`).join('');
+    const preHtml = pre.map((x) => `<a class="pre-item" href="/item/${esc(x.id)}"><b>${esc(x.t)}</b><span>${won(x.min)}${x.rate && x.rate < 100 ? ` · 감정가의 ${x.rate}%` : ''}</span></a>`).join('');
     for (const f of ['index.html']) {
       const fp = path.join(DIST, f);
       const h = await fs.readFile(fp, 'utf8');

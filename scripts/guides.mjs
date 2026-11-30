@@ -137,11 +137,11 @@ function renderBody(body) {
 
 // ---------- 머리·꼬리 (기존 정적 페이지와 같은 틀) ----------
 const BOTTOM_NAV = (up = '..') => `<nav class="bottom-nav five" aria-label="하단 메뉴">
-<a href="${up}/index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>구경</a>
-<a href="${up}/realestate.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
-<a href="${up}/index.html?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
-<a href="${up}/index.html#alert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>맞춤</a>
-<a href="${up}/guide.html" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+<a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>구경</a>
+<a href="/realestate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
+<a href="/?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
+<a href="/#alert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>맞춤</a>
+<a href="/guide" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
 </nav>`;
 
 const head = ({ title, desc, canonical, SITE, ASSET_V, up = '..', type = 'article', extra = '' }) => `<!doctype html>
@@ -169,7 +169,7 @@ const head = ({ title, desc, canonical, SITE, ASSET_V, up = '..', type = 'articl
 ${extra}</head>`;
 
 const topbar = (up, label = '공매 가이드') => `<div class="topbar">
-<a class="icon-btn" href="${up}/index.html" aria-label="홈으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<a class="icon-btn" href="/" aria-label="홈으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
 <span class="topbar-title">${esc(label)}</span>
 <span style="width:44px"></span>
 </div>`;
@@ -221,7 +221,7 @@ ${next ? `<a class="next" href="./${next.slug}"><small>다음 가이드 →</sma
 <body>
 <div class="app">
 ${topbar('..')}
-<nav class="crumbs" aria-label="위치"><a href="../index.html">홈</a> <span aria-hidden="true">›</span> <a href="./">공매 가이드</a> <span aria-hidden="true">›</span> <span>${esc(g.category || '가이드')}</span></nav>
+<nav class="crumbs" aria-label="위치"><a href="/">홈</a> <span aria-hidden="true">›</span> <a href="./">공매 가이드</a> <span aria-hidden="true">›</span> <span>${esc(g.category || '가이드')}</span></nav>
 
 <header class="guide-hero">
 <p class="kicker">${esc(g.category || '공매 가이드')} · ${g.order}/10${g.updated ? ` · ${esc(g.updated)} 기준` : ''}</p>
@@ -235,11 +235,11 @@ ${body}
 ${pager}
 <nav class="guide-links" aria-label="공매 가이드 전체" style="margin:14px 16px 0">
 <a href="./">공매 가이드 10편 전체 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-<a href="../guide.html">초보 가이드: 공매 5단계<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-<a href="../realestate.html">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/guide">초보 가이드: 공매 5단계<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/realestate">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </nav>
 
-<p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="../index.html">공매24 홈</a> · <a href="../about.html">사이트 소개·문의</a> · <a href="../terms.html">이용약관·면책</a> · <a href="../privacy.html">개인정보처리방침</a></p>
+<p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 
 ${BOTTOM_NAV('..')}
 </div>
@@ -277,20 +277,20 @@ function listPage(all, { SITE, ASSET_V }) {
 <body>
 <div class="app">
 ${topbar('..')}
-<nav class="crumbs" aria-label="위치"><a href="../index.html">홈</a> <span aria-hidden="true">›</span> <span>공매 가이드</span></nav>
+<nav class="crumbs" aria-label="위치"><a href="/">홈</a> <span aria-hidden="true">›</span> <span>공매 가이드</span></nav>
 
 <header class="guide-hero">
 <p class="kicker">공매24 가이드 · 10편</p>
 <h1>공매 가이드 10편</h1>
 <p>온비드 공매를 처음 시작할 때 순서대로 읽으면 좋은 글 10편입니다. 가입과 인증서부터 보증금, 권리분석, 명도, 잔금·등기, 최대 입찰가 계산까지 실제 숫자와 예시로 정리했어요.</p>
-<nav class="toc" aria-label="바로 가기"><a href="../guide.html">공매 5단계 요약</a><a href="../realestate.html">부동산 물건 보기</a><a href="../index.html">오늘의 물건</a></nav>
+<nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a></nav>
 </header>
 
 <section class="glist">
 ${cards}
 </section>
 
-<p class="disclaimer">이 가이드는 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다르니 입찰 전 온비드 원문 공고를 확인하세요.<br><a href="../index.html">공매24 홈</a> · <a href="../about.html">사이트 소개·문의</a> · <a href="../terms.html">이용약관·면책</a> · <a href="../privacy.html">개인정보처리방침</a></p>
+<p class="disclaimer">이 가이드는 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다르니 입찰 전 온비드 원문 공고를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 
 ${BOTTOM_NAV('..')}
 </div>
