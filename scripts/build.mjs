@@ -1401,7 +1401,8 @@ ${SRC_KO}
 </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="application/json" id="item-data">${JSON.stringify({ id: it.id, t: it.t, cat: it.cat, sub: it.sub || '', appr: it.appr, min: it.min, st: it.st, en: it.en, mkt: it.mkt || null, trap: !!isTrap(it), addr: ['goods', 'car'].includes(it.cat) ? '' : (it.addr || [it.sd, it.sgg, it.emd].filter(Boolean).join(' ')), place: placeOf(it), url: it.url }).replace(/</g, '\\u003c')}</script>
+<script type="application/json" id="item-data">${JSON.stringify({ id: it.id, t: it.t, cat: it.cat, sub: it.sub || '', sd: it.sd || '', sgg: it.sgg || '', emd: it.emd || '', use: it.use || '', appr: it.appr, min: it.min, st: it.st, en: it.en, mkt: it.mkt || null, trap: !!isTrap(it), addr: ['goods', 'car'].includes(it.cat) ? '' : (it.addr || [it.sd, it.sgg, it.emd].filter(Boolean).join(' ')), place: placeOf(it), url: it.url }).replace(/</g, '\\u003c')}</script>
+<script src="../afford-calc.js?v=${ASSET_V}" defer></script>
 <script src="../item.js?v=${ASSET_V}" defer></script>
 </body>
 </html>`;

@@ -99,6 +99,21 @@
 </div>
 </section>
 
+<section class="afford" id="afford" aria-labelledby="affordTitle">
+<div class="af-head"><span class="kicker">내 형편으로 계산</span><h2 id="affordTitle">내 돈으로 살 수 있는 물건</h2>
+<p class="muted small">연봉과 가진 돈을 넣으면, 지금 대출 규칙(LTV·DSR)까지 계산해서 살 수 있는 물건을 골라 드려요. 입력값은 이 기기에만 저장돼요.</p></div>
+<form id="afForm" class="af-form" autocomplete="off">
+<label class="af-f"><span>연봉 (세전)</span><span class="input-row sm"><input id="afIncome" type="number" inputmode="numeric" min="0" placeholder="예: 5000"><span>만원</span></span></label>
+<label class="af-f"><span>쓸 수 있는 현금</span><span class="input-row sm"><input id="afCash" type="number" inputmode="numeric" min="0" placeholder="예: 8000"><span>만원</span></span></label>
+<label class="af-f"><span>지금 갚는 대출 (월, 없으면 비워 두세요)</span><span class="input-row sm"><input id="afDebt" type="number" inputmode="numeric" min="0" placeholder="0"><span>만원</span></span></label>
+<div class="af-f"><span>집이 있나요?</span><div class="chips" id="afHomes"><button type="button" class="chip" data-homes="none">없어요</button><button type="button" class="chip" data-homes="sell">1채, 팔 예정</button><button type="button" class="chip" data-homes="own">있어요</button></div></div>
+<label class="af-check" id="afFirstWrap"><input type="checkbox" id="afFirst"> 생애 처음 집을 사요 (대출 한도가 더 높아요)</label>
+<details class="af-more"><summary>계산 기준 바꾸기</summary><label class="af-f"><span>대출 금리</span><span class="input-row sm"><input id="afRate" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label><p class="muted small" id="afRuleNote"></p></details>
+<button type="submit" class="btn-primary af-go">살 수 있는 물건 보기</button>
+</form>
+<div id="afOut" class="af-out" hidden></div>
+</section>
+
 <div class="section-head" style="padding-top:28px"><h2>전체 물건 둘러보기</h2></div>
 <nav class="tabs" id="tabs" role="tablist" aria-label="보기 전환" style="margin-top:0"></nav>
 <div class="filters" id="cats" aria-label="종류"></div>
@@ -152,6 +167,7 @@
 </nav>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="afford-calc.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

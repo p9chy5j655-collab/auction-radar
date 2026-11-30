@@ -69,9 +69,10 @@
     ['u1e', '1억 이하', function (i) { return i.min != null && i.min <= 1e8; }, 're'],
     ['nodh', '대항력 임차인 안내 없음', function (i) { return i.fl != null && i.fl.indexOf('dh') === -1; }, 're'],
     ['nojb', '지분 아닌 것만', function (i) { return !i.jb; }, 're'],
-    ['safe', '위험 신호 없음', function (i) { return !i.risk && !lowball(i); }]
+    ['safe', '위험 신호 없음', function (i) { return !i.risk && !lowball(i); }],
+    ['afford', '내 돈으로 살 수 있는', function (i) { var r = window.AFFORD && afP && window.AFFORD.calc(i, afP); return !!(r && r.ok); }, '', function () { return !!afP; }]
   ];
-  function fltDefs() { return FLT.filter(function (f) { return !f[3] || f[3] === MODE; }); }
+  function fltDefs() { return FLT.filter(function (f) { return (!f[3] || f[3] === MODE) && (!f[4] || f[4]()); }); }
   function passFlt(it, extra) {
     for (var k in st.flt) if (st.flt[k]) { var d = FLT.filter(function (f) { return f[0] === k; })[0]; if (d && !d[2](it)) return false; }
     if (extra) { var e = FLT.filter(function (f) { return f[0] === extra; })[0]; if (e && !e[2](it)) return false; }
@@ -1096,6 +1097,68 @@
     var gRes = (d.results || []).filter(isGx);
     data.results = MODE === 'goods' ? (gRes.length ? gRes.concat((d.results || []).filter(function (r) { return !isGx(r); })) : (d.results || [])) : (d.results || []).filter(function (r) { return !isGx(r); });
   }
+  // ---------- 내 돈으로 살 수 있는 물건 (계산은 afford-calc.js) ----------
+  var AF = window.AFFORD || null, afP = AF ? AF.load() : null;
+  function afEok(v) { return v >= 1e8 ? (Math.round(v / 1e7) / 10).toLocaleString('ko-KR') + '억' : won(v); }
+  function initAfford() {
+    var f = document.getElementById('afForm'); if (!f || !AF) { var sec = document.getElementById('afford'); if (sec) sec.hidden = true; return; }
+    var P = afP || { homes: 'none', first: false, rate: AF.RULES.rate };
+    var setHomes = function (h) { P.homes = h; f.querySelectorAll('[data-homes]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.homes === h); b.classList.toggle('on', b.dataset.homes === h); }); $('afFirstWrap').hidden = h !== 'none'; };
+    if (afP) { $('afIncome').value = Math.round(afP.income / 1e4) || ''; $('afCash').value = Math.round(afP.cash / 1e4) || ''; $('afDebt').value = afP.debt ? Math.round(afP.debt / 1e4) : ''; $('afFirst').checked = !!afP.first; }
+    $('afRate').value = P.rate || AF.RULES.rate;
+    $('afRuleNote').textContent = AF.RULES.asOf + ' 기준 규칙: 은행 DSR 40%, 스트레스 금리 수도권 +' + AF.RULES.stressMetro + '%p·지방 +' + AF.RULES.stressLocal + '%p, 규제지역 LTV 40%(생애최초 70%)·비규제 70%(지방 생애최초 80%), 수도권·규제지역 주담대 15억 이하 6억 한도, 30년 원리금 균등 상환.';
+    setHomes(P.homes || 'none');
+    f.addEventListener('click', function (e) { var b = e.target.closest('[data-homes]'); if (b) setHomes(b.dataset.homes); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var inc = parseFloat($('afIncome').value) * 1e4 || 0, cash = parseFloat($('afCash').value) * 1e4 || 0;
+      if (!cash) { toast('쓸 수 있는 현금을 넣어 주세요.'); $('afCash').focus(); return; }
+      afP = { income: inc, cash: cash, debt: (parseFloat($('afDebt').value) || 0) * 1e4, homes: P.homes, first: P.homes === 'none' && $('afFirst').checked, rate: parseFloat($('afRate').value) || AF.RULES.rate };
+      AF.save(afP); renderAfford(true); render();
+    });
+    if (afP) renderAfford(false);
+  }
+  function afCard(it, r) {
+    var note = r.kind === 'cash' ? '현금 ' + afEok(r.need) + (it.cat === 'car' && it.sub !== 'heavy' ? ' (취득세 포함)' : '')
+      : (r.loan ? '대출 ' + afEok(r.loan) + ' · 월 ' + won(r.monthly) + '원 + 현금 ' + afEok(r.need) : '현금 ' + afEok(r.need));
+    var shortTxt = r.ok ? '' : '<span class="af-short">' + afEok(r.short) + ' 부족</span>';
+    return '<a class="af-card" href="' + itemUrl(it) + '">' + cover(it, 'af-ph') + '<span class="af-b"><b>' + esc(it.t) + '</b><span class="af-p">최저 ' + won(it.min) + (it.rate && it.rate < 100 ? ' <em>감정가의 ' + it.rate + '%</em>' : '') + '</span><span class="af-n">' + esc(note) + '</span>' + shortTxt + '</span></a>';
+  }
+  function renderAfford(scroll) {
+    var out = document.getElementById('afOut'); if (!out || !AF || !afP) return;
+    var pool = (allItems && allItems.length ? allItems : data.items || []).filter(function (i) { return i.min && !lowball(i) && !(i.risk >= 2); });
+    var rows = pool.map(function (i) { return { it: i, r: AF.calc(i, afP) }; }).filter(function (x) { return x.r; });
+    var pickBy = function (list, n) { return list.sort(function (a, b) { return (!!b.it.thumb - !!a.it.thumb) || score(b.it) - score(a.it); }).slice(0, n); };
+    var gd = rows.filter(function (x) { return x.r.ok && isGx(x.it); });
+    var re = rows.filter(function (x) { return x.r.ok && !isGx(x.it); });
+    var near = rows.filter(function (x) { return !x.r.ok && x.r.short <= Math.max(3e7, afP.cash * 0.2); }).sort(function (a, b) { return a.r.short - b.r.short; });
+    var mx = { reg: AF.maxHouse(afP, 'reg'), metro: AF.maxHouse(afP, 'metro'), local: AF.maxHouse(afP, 'local') };
+    var grp = function (title, sub, list, n, more) {
+      if (!list.length) return '<div class="af-grp"><h3>' + title + ' <span>0건</span></h3><p class="muted small">' + sub + '</p></div>';
+      return '<div class="af-grp"><h3>' + title + ' <span>' + list.length.toLocaleString('ko-KR') + '건</span></h3>' + (sub ? '<p class="muted small">' + sub + '</p>' : '') +
+        '<div class="af-list">' + pickBy(list.slice(), n).map(function (x) { return afCard(x.it, x.r); }).join('') + '</div>' +
+        (more ? '<button type="button" class="link-btn af-all" data-afall="' + more + '">' + title + ' 전체를 목록에서 보기 →</button>' : '') + '</div>';
+    };
+    var houseLine = afP.homes === 'own' ? '<p class="af-sumn">집이 있으면 새 주택 대출이 대부분 막혀서, 주택은 현금만으로 계산했어요.</p>'
+      : '<div class="af-max"><div><span>서울·규제지역</span><b>' + afEok(mx.reg) + '</b></div><div><span>그 밖의 수도권</span><b>' + afEok(mx.metro) + '</b></div><div><span>지방</span><b>' + afEok(mx.local) + '</b></div></div>' +
+        '<p class="af-sumn">대출을 더해 계산상 살 수 있는 집값 최대치예요 (최저가 낙찰 가정, 취득세·등기비 포함).</p>';
+    var goodsFirst = MODE === 'goods';
+    out.hidden = false;
+    out.innerHTML = '<div class="af-sum"><div class="af-sumh">현금 ' + afEok(afP.cash) + (afP.income ? ' · 연봉 ' + afEok(afP.income) : '') + ' 기준 <button type="button" class="link-btn" id="afEdit">바꾸기</button></div>' + houseLine + '</div>' +
+      (goodsFirst ? grp('현금으로 바로 살 수 있는 동산·차', '차는 취득세 약 7%까지 더해 계산했어요.', gd, 6, 'goods') : '') +
+      grp('대출을 더하면 살 수 있는 부동산', '은행 대출 규칙으로 계산한 대략값이에요. 실제 한도는 은행 심사에서 더 적게 나올 수 있어요.', re, 6, 're') +
+      (goodsFirst ? '' : grp('현금으로 바로 살 수 있는 동산·차', '', gd, 4, '')) +
+      (near.length ? grp('조금만 더 있으면 되는 물건', '부족한 금액이 적은 순서예요.', near, 4, '') : '') +
+      '<p class="af-warn">계산 결과는 참고용이에요. 경락잔금대출은 은행마다 기준이 다르고, 세입자 몫을 빼는 방공제 등으로 한도가 크게 줄 수 있어요. 입찰 전 은행 2~3곳에 한도를 꼭 물어보세요. 공매24는 대출을 중개하지 않아요.</p>';
+    out.querySelector('#afEdit').onclick = function () { $('afIncome').focus(); };
+    out.onclick = function (e) {
+      var b = e.target.closest('[data-afall]'); if (!b) return;
+      if ((b.dataset.afall === 're') !== (MODE === 're')) { location.href = (MODE === 're' ? '/' : '/realestate') + '?f=afford#list'; return; }
+      st.flt = { afford: 1 }; go(st.tab, true);
+    };
+    if (scroll) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function loadFail() {
     $('updated').textContent = '물건을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
     $('list').innerHTML = '<div class="empty">물건을 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침해 주세요.</div>';
@@ -1156,13 +1219,13 @@
   first.then(function (d) {
     if (d.stats) homeStats = d.stats;
     setData(d);
-    renderStatic(); render();
+    renderStatic(); render(); initAfford();
     if (d.partial) full.then(function (fd) {
       var keepPick = shownPickId;
       setData(fd);
       checkSold();
       shownPickId = keepPick;
-      render(); renderCircles();
+      render(); renderCircles(); if (afP) renderAfford(false);
       // 전체 목록이 오면 부동산 진열과 카드도 다시 채워요 (첫 화면 데이터에 없던 물건 반영)
       var closing2 = data.items.filter(function (i) { return hoursLeft(i) <= 48 && hoursLeft(i) > 0; });
       renderShelves(closing2); var rd = document.getElementById('reDeals'); if (rd) rd.hidden = true; renderDeals();

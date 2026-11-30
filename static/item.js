@@ -429,6 +429,27 @@
     }, { passive: true });
   }
 
+  // 3) 내 조건으로 계산: 첫 화면에서 넣어 둔 연봉·현금으로 이 물건을 살 수 있는지 한 줄로 보여줘요
+  (function () {
+    var A = window.AFFORD, box = document.querySelector('.item-head .price-box');
+    if (!A || !box || !it.min || it.sub === 'right' || it.sub === 'stock') return;
+    var P = A.load(), G = it.cat === 'goods' || it.cat === 'car';
+    var el = document.createElement('div');
+    el.className = 'my-afford';
+    var eok = function (v) { return v >= 1e8 ? (Math.round(v / 1e7) / 10).toLocaleString('ko-KR') + '억원' : won(v); };
+    if (!P) {
+      el.innerHTML = '<a href="' + (G ? '/' : '/realestate') + '#afford">내 돈으로 살 수 있을까? 연봉·현금 넣고 계산해 보기 →</a>';
+    } else {
+      var r = A.calc(it, P); if (!r) return;
+      var detail = r.kind === 'cash' ? '현금 ' + eok(r.need) + ' 필요' + (it.cat === 'car' && it.sub !== 'heavy' ? ' (취득세 약 7% 포함)' : '')
+        : (r.loan ? '대출 약 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', ' + r.by + ' 기준) + 현금 ' + eok(r.need) : '대출 없이 현금 ' + eok(r.need) + ' 필요' + (r.by ? ' (' + r.by + ')' : ''));
+      el.className += r.ok ? ' ok' : ' no';
+      el.innerHTML = '<b>' + (r.ok ? '내 조건으로 계산상 살 수 있어요' : '내 조건으로는 ' + eok(r.short) + ' 부족해요') + '</b><span>' + detail + '</span>' +
+        '<a href="' + (G ? '/' : '/realestate') + '#afford">내 조건 바꾸기</a>' + (r.kind === 'loan' ? '<em>최저가 낙찰 가정 · 취득세·등기비 포함 · 실제 대출 한도는 은행 확인 필요</em>' : '');
+    }
+    box.parentNode.insertBefore(el, box.nextSibling);
+  })();
+
   // 2) 낙찰가 예측: 입찰이 끝나기 전에 내 예상을 적어 두면, 마감 뒤 첫 화면에서 실제 낙찰가와 비교해 드려요
   var ended = it.en && new Date(it.en).getTime() < Date.now();
   var anchor = document.getElementById('maxbid');
