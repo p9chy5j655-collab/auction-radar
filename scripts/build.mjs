@@ -286,6 +286,7 @@ function normalize(r, kind) {
     id, key: String(r.cltrMngNo || ''), sub: sub0 || undefined,
     t: friendlyTitle(r, cat0, land0, bld0) || '이름 없는 물건',
     addr: (r.onbidCltrNm || '').trim(),
+    plate: kind === 'car' ? findPlate(r.onbidCltrNm, r.cltrNm, ...Object.values(r).filter((v) => typeof v === 'string' && v.length < 400)) : undefined,
     sd: r.lctnSdnm || '', sgg: r.lctnSggnm || '', emd: r.lctnEmdNm || '',
     cat: categoryOf(r, kind),
     use: [r.cltrUsgMclsCtgrNm, r.cltrUsgSclsCtgrNm].filter(Boolean).join(' · '),
@@ -1057,6 +1058,28 @@ function goodsGuide(it, kw) {
   return { lines, lo: r10(lo), hi: r10(hi), note, hot, carFee: isCarIt(it), capUsed: !!(it.newp && conf && note[2] < 1) };
 }
 
+// 차량번호 찾기: 공고 글·상세 설명에서 '12가3456', '123가4567', '서울12가3456' 꼴만 뽑아요 (카히스토리 조회용)
+const PLATE_RX = /(?<![0-9가-힣])((?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)\s?)?(\d{2,3})\s?([가나다라마거너더러머버서어저고노도로모보소오조구누두루무부수우주아바사자배하허호육공해국합])\s?(\d{4})(?!\d)/;
+function findPlate(...vals) {
+  for (const v of vals) {
+    if (typeof v !== 'string' || !v) continue;
+    const m = v.match(PLATE_RX);
+    if (m) return `${m[1] ? m[1].trim() : ''}${m[2]}${m[3]}${m[4]}`;
+  }
+  return undefined;
+}
+const plateOf = (it) => it.plate || (it.dtl ? findPlate(it.dtl.etc, it.dtl.cond, it.dtl.note, it.dtl.use, it.dtl.loc) : undefined);
+function carHistSection(it) {
+  const plate = plateOf(it);
+  return `<section class="card-block hist" id="carHist">
+<h2>침수·사고 이력 확인</h2>
+${plate ? `<div class="hist-plate"><span>차량번호</span><b>${esc(plate)}</b><button type="button" class="btn-outline" id="plateCopy" data-plate="${esc(plate)}">번호 복사</button></div>
+<p class="muted small">공고에 적힌 번호예요. 혹시 다르면 온비드 원문 사진의 번호판을 확인하세요.</p>` : `<p class="muted small">이 공고 글에는 차량번호가 적혀 있지 않아요. 온비드 원문 사진의 번호판이나 공고문에서 번호를 확인하세요.</p>`}
+<a class="btn-primary hist-go" id="histGo" href="https://www.carhistory.or.kr/" target="_blank" rel="noopener"${plate ? ` data-plate="${esc(plate)}"` : ''}>${plate ? '번호 복사하고 카히스토리 열기' : '카히스토리 열기'}</a>
+<p class="note">카히스토리(보험개발원) 첫 화면의 '무료 침수차량 조회' 칸에 ${plate ? '붙여넣고' : '번호를 넣고'} 조회하세요. 침수 조회는 무료이고, 자세한 사고 이력은 유료예요. 보험으로 처리하지 않은 사고·침수는 나오지 않을 수 있으니 참고용으로만 보세요.</p>
+</section>`;
+}
+
 // 동산·차량 전용 카드: 물건 카드, 받아 오는 방법, 꼭 확인할 것
 function goodsCards(it, kw, place) {
   const isCar = isCarIt(it);
@@ -1087,11 +1110,11 @@ function goodsCards(it, kw, place) {
 <dl class="info">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 <p class="note">${Object.keys(sp).length ? '온비드 공고에 적힌 정보예요.' : '공고 제목에서 뽑은 정보예요.'} 상태·구성품·${isCar ? '주행거리' : '보증서'}는 온비드 원문의 사진과 상세 설명에서 확인하세요.</p>
 </section>
+${isCar ? carHistSection(it) : ''}
 <section class="card-block">
 <h2>${isCar ? '사기 전에 꼭 확인' : '어떻게 받아 와요?'}</h2>
 <ul class="facts">${(isCar ? [
-    ['사고·침수 이력', '카히스토리(보험개발원)에서 차량번호로 조회할 수 있어요. 차량번호는 온비드 원문에서 확인하세요.'],
-    ['압류·저당', '공매로 팔린 차는 보통 압류·저당이 말소되지만, 공고문의 말소 조건을 꼭 확인하세요.'],
+        ['압류·저당', '공매로 팔린 차는 보통 압류·저당이 말소되지만, 공고문의 말소 조건을 꼭 확인하세요.'],
     ['이전등록', '낙찰 후 직접 이전등록을 해야 하고 취득세 등(차량가의 약 7%)이 들어요. 가이드 입찰가와 돈 계획에 반영해 두었어요.'],
     ['차 상태', '시동·열쇠·서류 유무는 공고마다 달라요. 보관소에 미리 문의할 수 있는지 공고문을 보세요.']
   ] : [
@@ -1581,7 +1604,7 @@ async function main() {
   log(`공유 카드 대상 ${ogJobs.length}건`);
 
   const slim = listed.map((it) => {
-    const { pnu, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, spec, og, lowValue, ...rest } = it;
+    const { plate, pnu, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, spec, og, lowValue, ...rest } = it;
     // fl: 조건 버튼용 표시 (jb=지분·토지만 등, dh=대항력 임차인 안내, yc=유치권, js=법정지상권). 공고 원문을 받은 물건만 fl이 있어요
     const rk = risksOf(it).map(([h]) => h);
     const jb = rk.some((h) => /공유지분|주의 단어/.test(h)) || undefined;

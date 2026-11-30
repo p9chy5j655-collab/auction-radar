@@ -74,6 +74,14 @@
     copyText(text + '\n' + url, function () { toast('링크를 복사했어요. 카톡에 붙여넣어 보세요.'); });
   }
   window.arShare = shareIt;
+  // 차량번호 복사 (카히스토리 조회용)
+  if ($('plateCopy')) $('plateCopy').addEventListener('click', function () {
+    copyText(this.getAttribute('data-plate'), function () { toast('차량번호를 복사했어요. 카히스토리 조회 칸에 붙여넣으세요.'); });
+  });
+  if ($('histGo')) $('histGo').addEventListener('click', function () {
+    var pl = this.getAttribute('data-plate');
+    if (pl && navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(pl).then(function () { toast('차량번호를 복사했어요. 무료 침수차량 조회 칸에 붙여넣으세요.'); }, function () {});
+  });
   function shareItem() {
     var t = it.t + ' · 최저 ' + won(it.min) + (it.appr && it.min ? ' (감정가의 ' + Math.round(it.min / it.appr * 100) + '%)' : '');
     shareIt(t + ' | 공매24');

@@ -889,3 +889,10 @@ body.has-navrow .toast{bottom:150px}
 .bottom-bar .btn-outline{width:108px}
 .pred-acts{display:flex;gap:8px;flex-wrap:wrap}
 .pred-acts .btn-outline{flex:1 1 auto;width:auto;min-width:130px}
+
+/* 침수·사고 이력 */
+.hist-plate{display:flex;align-items:center;gap:10px;background:var(--wall-2,#f4f2ee);border-radius:12px;padding:10px 12px;margin:4px 0 6px}
+.hist-plate span{font-size:13px;color:var(--muted,#6b7280)}
+.hist-plate b{font-size:18px;letter-spacing:.5px;flex:1}
+.hist-plate .btn-outline{height:38px;width:auto;padding:0 12px;font-size:14px;flex:none}
+.hist a.hist-go{display:flex;height:52px;min-height:52px;margin:10px 0 6px;color:#fff;text-decoration:none}
