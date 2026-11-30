@@ -119,3 +119,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ vars.CF_PROJECT || 'auction-radar' }} --branch=main --commit-dirty=true
+
+      - name: 검색엔진에 새 페이지 알리기 (IndexNow → 네이버·빙)
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: node scripts/indexnow.mjs

@@ -1726,7 +1726,14 @@ async function main() {
     // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
     const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
     log(`사이트맵 ${urls.length}개 (검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
-    await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
+    // lastmod: 물건 페이지는 공고 수정일, 나머지는 이번 빌드 날짜 (검색로봇이 바뀐 페이지부터 다시 가져가게)
+    const today0 = String(updatedAt || new Date().toISOString()).slice(0, 10);
+    const modOf = new Map(items.map((it) => [`${SITE}/item/${it.id}`, String(it.mod || it.st || '').slice(0, 10)]));
+    await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => { const m = modOf.has(u) ? modOf.get(u) : today0; return `<url><loc>${esc(u)}</loc>${/^\d{4}-\d{2}-\d{2}$/.test(m) ? `<lastmod>${m}</lastmod>` : ''}</url>`; }).join('\n')}\n</urlset>\n`);
+    // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
+    const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);
+    const rfc = (d) => { const t = new Date(d); return isNaN(t) ? new Date().toUTCString() : t.toUTCString(); };
+    await fs.writeFile(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>공매24 · 새로 올라온 공매 물건</title><link>${SITE}/</link><description>온비드 공매 물건을 매시간 모아 보여드려요.</description><language>ko</language><lastBuildDate>${rfc(updatedAt)}</lastBuildDate>\n${newest.map((it) => `<item><title>${esc(`${it.t} - 최저 ${won(it.min)}${it.rate ? ` (감정가의 ${it.rate}%)` : ''}`)}</title><link>${SITE}/item/${esc(it.id)}</link><guid>${SITE}/item/${esc(it.id)}</guid><pubDate>${rfc(it.st || updatedAt)}</pubDate><description>${esc(`${CAT_NAME[it.cat] || ''} 공매 · 입찰 마감 ${kdate(it.en)}`)}</description></item>`).join('\n')}\n</channel></rss>\n`);
     await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
   } else {
     await fs.writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nAllow: /\n');
