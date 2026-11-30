@@ -833,3 +833,26 @@ a.cat2{text-decoration:none;color:inherit}
 
 .quiz-open{display:block;width:100%;margin-top:4px;min-height:48px;border:1px dashed var(--line);border-radius:14px;background:#fff;color:var(--accent);font-size:14.5px;font-weight:800;cursor:pointer}
 .quiz-open[hidden]{display:none}
+/* 낙찰 분포 점 그래프 (주황 = 감정가보다 비싸게, 파랑 = 싸게; 검증: CVD ΔE 31.7) */
+.res-viz{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 10px;margin:0 0 12px}
+.res-viz[hidden]{display:none}
+.rv-plot{position:relative;margin:18px 4px 0;border-bottom:1px solid #D5D8DE}
+.rv-grid{position:absolute;top:0;bottom:0;width:1px;background:#EEF0F3}
+.rv-ref{position:absolute;top:-16px;bottom:0;width:0;border-left:2px dashed #6B7280}
+.rv-ref span{position:absolute;top:-2px;left:4px;font-size:11px;font-weight:800;color:#4B5563;font-style:normal;white-space:nowrap}
+.rv-med{position:absolute;bottom:-6px;width:0;height:6px;border-left:2px solid var(--ink)}
+.rv-med span{position:absolute;top:8px;left:0;transform:translateX(-50%);font-size:11px;font-weight:800;color:var(--ink);white-space:nowrap;font-style:normal}
+.rv-dot{position:absolute;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;border:2px solid #fff;padding:0;cursor:pointer;box-sizing:content-box}
+.rv-dot.up,.rscale b.up,.rv-legend i.up{background:#C2410C}
+.rv-dot.dn,.rscale b.dn,.rv-legend i.dn{background:#2563EB}
+.rv-dot:hover,.rv-dot:focus-visible{transform:scale(1.5);outline:none;z-index:2}
+.rv-axis{position:relative;height:30px;margin:0 4px}
+.rv-axis span{position:absolute;top:16px;transform:translateX(-50%);font-size:11px;color:var(--muted)}
+.rv-axis span:first-child{transform:none}.rv-axis span:last-child{transform:translateX(-100%)}
+.rv-legend{display:flex;gap:14px;font-size:12.5px;color:var(--ink2);margin-top:2px}
+.rv-legend span{display:inline-flex;align-items:center;gap:5px}
+.rv-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.rv-tip{margin:8px 0 0;font-size:13px;color:var(--ink2);min-height:18px}
+.rscale{position:relative;height:12px;margin:2px 0 4px;border-radius:6px;background:linear-gradient(90deg,#EEF3FF 0 40%,#FFF1E8 40% 100%)}
+.rscale .rs-ref{position:absolute;left:40%;top:-2px;bottom:-2px;border-left:2px dashed #6B7280}
+.rscale b{position:absolute;top:1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;border:2px solid #fff;box-sizing:content-box;top:-1px}

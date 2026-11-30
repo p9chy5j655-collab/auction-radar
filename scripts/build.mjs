@@ -1568,8 +1568,10 @@ async function main() {
   const medOf = (a) => { if (!a.length) return null; const x = [...a].sort((p, q) => p - q); const m = x.length >> 1; return x.length % 2 ? x[m] : Math.round((x[m - 1] + x[m]) / 2); };
   const gAll = results.filter((r) => (r.cat === 'goods' || r.cat === 'car') && !['right', 'stock'].includes(r.sub));
   const rAll = results.filter((r) => !(r.cat === 'goods' || r.cat === 'car'));
-  const resStats = { g: { n: gAll.length, med: medOf(gAll.map((r) => r.rate)), comp: gAll.filter((r) => r.bidders >= 2).length },
-    re: { n: rAll.length, med: medOf(rAll.map((r) => r.rate)), comp: rAll.filter((r) => r.bidders >= 2).length } };
+  // dist: 낙찰 1건마다 [감정가 대비 %, 이름, 낙찰가, 경쟁자 수] (첫 화면 점 그래프용, 최대 150건)
+  const distOf = (arr) => arr.filter((r) => r.rate >= 20 && r.rate <= 400 && r.t).slice(0, 150).map((r) => [r.rate, String(r.t).slice(0, 40), r.price, r.bidders || 0]);
+  const resStats = { g: { n: gAll.length, med: medOf(gAll.map((r) => r.rate)), comp: gAll.filter((r) => r.bidders >= 2).length, dist: distOf(gAll) },
+    re: { n: rAll.length, med: medOf(rAll.map((r) => r.rate)), comp: rAll.filter((r) => r.bidders >= 2).length, dist: distOf(rAll) } };
   // 낙찰 결과 하이라이트 (최근 2주): 가장 비싸게, 가장 경쟁이 셌던, 감정가보다 가장 높게, 가장 싸게
   const VAGUE = /압수물|제품류|일괄|기타|미상|원문 확인/;
   const hiOf = (arr) => {

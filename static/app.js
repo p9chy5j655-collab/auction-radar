@@ -810,6 +810,39 @@
     }).join('') + '</div></section>';
   }
 
+  // 낙찰 분포 점 그래프: 점 하나 = 낙찰 1건, 가로 = 감정가 대비 낙찰가(%), 가운데 세로선 = 감정가(100%)
+  // 감정가보다 비싸게 = 주황, 싸게 = 파랑 (색만이 아니라 선의 왼쪽/오른쪽 위치로도 구분돼요)
+  function renderResViz(rsS) {
+    var el = document.getElementById('resViz'); if (!el) return;
+    var d = rsS && rsS.dist;
+    if (!d || d.length < 5) { el.hidden = true; return; }
+    el.hidden = false;
+    var MAX = 250, X = function (r) { return Math.min(r, MAX) / MAX * 100; };
+    var pts = d.slice().sort(function (a, b) { return a[0] - b[0]; });
+    // 겹치지 않게 줄을 나눠 쌓아요 (가로 3% 안에 있으면 다음 줄)
+    var lanes = [], placed = pts.map(function (p) {
+      var x = X(p[0]), li = 0;
+      while (lanes[li] != null && x - lanes[li] < 3.2) li++;
+      lanes[li] = x; return { p: p, x: x, li: li };
+    });
+    var nL = Math.min(lanes.length, 7), H = 18 + nL * 13;
+    var over = d.filter(function (p) { return p[0] > 100; }).length;
+    el.innerHTML = '<div class="rv-plot" style="height:' + H + 'px" role="img" aria-label="최근 2주 낙찰 ' + d.length + '건 중 ' + over + '건이 감정가보다 비싸게 팔렸어요">' +
+      [50, 150, 200].map(function (t) { return '<i class="rv-grid" style="left:' + X(t) + '%"></i>'; }).join('') +
+      '<i class="rv-ref" style="left:' + X(100) + '%"><span>감정가</span></i>' +
+      (rsS.med ? '<i class="rv-med" style="left:' + X(rsS.med) + '%"><span>중간 ' + rsS.med + '%</span></i>' : '') +
+      placed.filter(function (o) { return o.li < 7; }).map(function (o, i) {
+        var hi2 = o.p[0] > 100;
+        return '<button class="rv-dot ' + (hi2 ? 'up' : 'dn') + '" style="left:' + o.x + '%;bottom:' + (4 + o.li * 13) + 'px" data-rv="' + i + '" aria-label="' + esc(o.p[1] + ' 감정가의 ' + o.p[0] + '%') + '"></button>';
+      }).join('') + '</div>' +
+      '<div class="rv-axis"><span style="left:0">0%</span><span style="left:' + X(50) + '%">50%</span><span style="left:' + X(100) + '%">100%</span><span style="left:' + X(150) + '%">150%</span><span style="left:' + X(200) + '%">200%</span><span style="left:100%">250%+</span></div>' +
+      '<div class="rv-legend"><span><i class="dn"></i>감정가보다 싸게 ' + (d.length - over) + '건</span><span><i class="up"></i>비싸게 ' + over + '건</span></div>' +
+      '<p class="rv-tip" id="rvTip">점을 누르면 어떤 물건인지 보여요.</p>';
+    var shown = placed.filter(function (o) { return o.li < 7; });
+    var tip = function (i) { var p = shown[i].p; $('rvTip').innerHTML = '<b>' + esc(p[1]) + '</b> · 감정가의 <b>' + p[0] + '%</b>에 낙찰 (' + won(p[2]) + (p[3] ? ', ' + p[3] + '명 경쟁' : '') + ')'; };
+    el.onclick = function (e) { var b = e.target.closest('[data-rv]'); if (b) tip(+b.dataset.rv); };
+    el.onmouseover = function (e) { var b = e.target.closest('[data-rv]'); if (b) tip(+b.dataset.rv); };
+  }
   function renderResults() {
     var rs = data.results || [];
     $('resultsWrap').hidden = !rs.length;
@@ -819,6 +852,7 @@
       sumEl.hidden = !(rsS && rsS.n >= 5 && rsS.med);
       if (!sumEl.hidden) sumEl.innerHTML = '최근 2주 ' + (MODE === 'goods' ? '동산·차량' : '부동산') + ' <b>' + rsS.n.toLocaleString('ko-KR') + '건</b>이 낙찰됐고, 낙찰가는 감정가의 <b>중간 ' + rsS.med + '%</b>였어요.' + (rsS.comp ? ' 그중 ' + rsS.comp.toLocaleString('ko-KR') + '건은 2명 이상이 경쟁했어요.' : '');
     }
+    renderResViz(rsS);
     var hi = data.resHi && (MODE === 'goods' ? data.resHi.g : data.resHi.re);
     var hiEl = document.getElementById('resHi');
     if (hiEl) {
@@ -837,6 +871,7 @@
       var over = r.rate > 100;
       return '<div class="result-card"><div class="row-between"><b class="rc-title">' + esc(r.t) + '</b><span class="rc-tag ' + (over ? 'over' : r.rate < 70 ? 'low' : r.bidders >= 3 ? '' : 'low') + '">' + (over ? '감정가보다 높게' : r.bidders >= 3 ? r.bidders + '명 경쟁' : r.rate < 90 ? '감정가보다 낮게' : '감정가 근처') + '</span></div>' +
         '<div class="rc-line">감정 ' + won(r.appr) + ' → <strong>' + won(r.price) + '</strong><span class="rc-rate">' + r.rate + '%</span></div>' +
+        '<div class="rscale"><i class="rs-ref"></i><b class="' + (over ? 'up' : 'dn') + '" style="left:' + (Math.min(r.rate, 250) / 2.5) + '%"></b></div>' +
         '<div class="card-meta">' + esc([shortSido(r.sd), r.sgg].filter(Boolean).join(' ')) + (r.bidders ? ' · ' + r.bidders + '명 경쟁' : '') + '</div></div>';
     }).join('');
   }
