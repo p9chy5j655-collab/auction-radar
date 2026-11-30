@@ -845,31 +845,39 @@
     var d = rsS && rsS.dist;
     if (!d || d.length < 5) { el.hidden = true; return; }
     el.hidden = false;
-    var MAX = 250, X = function (r) { return Math.min(r, MAX) / MAX * 100; };
-    var pts = d.slice().sort(function (a, b) { return a[0] - b[0]; });
-    // 겹치지 않게 줄을 나눠 쌓아요 (가로 3% 안에 있으면 다음 줄)
-    var lanes = [], placed = pts.map(function (p) {
-      var x = X(p[0]), li = 0;
-      while (lanes[li] != null && x - lanes[li] < 3.2) li++;
-      lanes[li] = x; return { p: p, x: x, li: li };
-    });
-    var nL = Math.min(lanes.length, 7), H = 18 + nL * 13;
-    var over = d.filter(function (p) { return p[0] > 100; }).length;
-    el.innerHTML = '<div class="rv-plot" style="height:' + H + 'px" role="img" aria-label="최근 2주 낙찰 ' + d.length + '건 중 ' + over + '건이 감정가보다 비싸게 팔렸어요">' +
-      [50, 150, 200].map(function (t) { return '<i class="rv-grid" style="left:' + X(t) + '%"></i>'; }).join('') +
-      '<i class="rv-ref" style="left:' + X(100) + '%"><span>감정가</span></i>' +
-      (rsS.med ? '<i class="rv-med" style="left:' + X(rsS.med) + '%"><span>중간 ' + rsS.med + '%</span></i>' : '') +
-      placed.filter(function (o) { return o.li < 7; }).map(function (o, i) {
-        var hi2 = o.p[0] > 100;
-        return '<button class="rv-dot ' + (hi2 ? 'up' : 'dn') + '" style="left:' + o.x + '%;bottom:' + (4 + o.li * 13) + 'px" data-rv="' + i + '" aria-label="' + esc(o.p[1] + ' 감정가의 ' + o.p[0] + '%') + '"></button>';
+    // 감정가 대비 낙찰가를 구간으로 묶어 막대로 보여줘요 (100% 왼쪽은 싸게, 오른쪽은 비싸게)
+    var B = [
+      { lo: 0, hi: 50, l: '50%↓' }, { lo: 50, hi: 70, l: '50~70' }, { lo: 70, hi: 90, l: '70~90' }, { lo: 90, hi: 100, l: '90~100' },
+      { lo: 100, hi: 120, l: '100~120' }, { lo: 120, hi: 150, l: '120~150' }, { lo: 150, hi: 1e9, l: '150%↑' }
+    ];
+    B.forEach(function (k) { k.items = d.filter(function (p) { return k.lo === 100 ? p[0] > 100 && p[0] < k.hi : k.hi === 100 ? p[0] >= k.lo && p[0] <= 100 : p[0] >= k.lo && p[0] < k.hi; }); });
+    var max = Math.max.apply(null, B.map(function (k) { return k.items.length; })) || 1;
+    var over = d.filter(function (p) { return p[0] > 100; }).length, under = d.length - over;
+    var pctOver = Math.round(over / d.length * 100);
+    el.innerHTML =
+      '<div class="rv2-head"><div><span class="rv2-k">감정가보다 비싸게 팔린 비율</span><b class="rv2-big ' + (pctOver >= 50 ? 'up' : 'dn') + '">' + pctOver + '%</b></div>' +
+      '<div class="rv2-split"><span class="dn">싸게 <b>' + under + '</b>건</span><span class="up">비싸게 <b>' + over + '</b>건</span></div></div>' +
+      '<div class="rv2-chart" role="group" aria-label="감정가 대비 낙찰가 구간별 건수">' +
+      B.map(function (k, i) {
+        var n = k.items.length, h = n ? Math.max(6, Math.round(n / max * 100)) : 0, up = k.lo >= 100;
+        return (i === 4 ? '<i class="rv2-div" aria-hidden="true"><span>감정가</span></i>' : '') +
+          '<button type="button" class="rv2-col" data-rb="' + i + '"' + (n ? '' : ' disabled') + ' aria-label="감정가의 ' + k.l + ' 구간 ' + n + '건">' +
+          '<span class="rv2-n">' + (n || '') + '</span><span class="rv2-bar ' + (up ? 'up' : 'dn') + '" style="height:' + h + '%"></span>' +
+          '<span class="rv2-l">' + k.l + '</span></button>';
       }).join('') + '</div>' +
-      '<div class="rv-axis"><span style="left:0">0%</span><span style="left:' + X(50) + '%">50%</span><span style="left:' + X(100) + '%">100%</span><span style="left:' + X(150) + '%">150%</span><span style="left:' + X(200) + '%">200%</span><span style="left:100%">250%+</span></div>' +
-      '<div class="rv-legend"><span><i class="dn"></i>감정가보다 싸게 ' + (d.length - over) + '건</span><span><i class="up"></i>비싸게 ' + over + '건</span></div>' +
-      '<p class="rv-tip" id="rvTip">점을 누르면 어떤 물건인지 보여요.</p>';
-    var shown = placed.filter(function (o) { return o.li < 7; });
-    var tip = function (i) { var p = shown[i].p; $('rvTip').innerHTML = '<b>' + esc(p[1]) + '</b> · 감정가의 <b>' + p[0] + '%</b>에 낙찰 (' + won(p[2]) + (p[3] ? ', ' + p[3] + '명 경쟁' : '') + ')'; };
-    el.onclick = function (e) { var b = e.target.closest('[data-rv]'); if (b) tip(+b.dataset.rv); };
-    el.onmouseover = function (e) { var b = e.target.closest('[data-rv]'); if (b) tip(+b.dataset.rv); };
+      '<div class="rv2-axis"><span class="dn">← 감정가보다 싸게</span><span class="rv2-cap">감정가 대비 낙찰가(%)</span><span class="up">비싸게 →</span></div>' +
+      '<div class="rv-tip" id="rvTip">' + (rsS.med ? '절반은 감정가의 <b>' + rsS.med + '%</b> 이상에 팔렸어요. ' : '') + '막대를 누르면 그 구간 물건이 보여요.</div>';
+    var sel = -1;
+    el.onclick = function (e) {
+      var bt = e.target.closest('[data-rb]'); if (!bt) return;
+      var i = +bt.dataset.rb, k = B[i];
+      el.querySelectorAll('.rv2-col').forEach(function (c) { c.classList.toggle('on', +c.dataset.rb === i && sel !== i); });
+      if (sel === i) { sel = -1; $('rvTip').innerHTML = '막대를 누르면 그 구간 물건이 보여요.'; return; }
+      sel = i;
+      var top = k.items.slice().sort(function (a, b) { return (b[3] || 0) - (a[3] || 0) || b[2] - a[2]; }).slice(0, 3);
+      $('rvTip').innerHTML = '<b>감정가의 ' + k.l + (k.l.indexOf('%') < 0 ? '%' : '') + '</b>에 팔린 ' + k.items.length + '건' +
+        '<ul class="rv2-list">' + top.map(function (p) { return '<li><span>' + esc(p[1]) + '</span><em>' + p[0] + '% · ' + won(p[2]) + (p[3] ? ' · ' + p[3] + '명' : '') + '</em></li>'; }).join('') + '</ul>';
+    };
   }
   function renderResults() {
     var rs = data.results || [];

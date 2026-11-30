@@ -972,3 +972,32 @@ body{word-break:keep-all;overflow-wrap:anywhere}
   .list > .empty,.list > .more,.list > button{grid-column:1 / -1}
 }
 @media (min-width:1200px){.list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ===== 실제로 얼마에 팔렸을까: 구간 막대 그래프 ===== */
+.rv2-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.rv2-k{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.rv2-big{font-size:34px;font-weight:900;line-height:1.1;letter-spacing:-1px}
+.rv2-big.up,.rv2-split .up,.rv2-axis .up{color:#C2410C}
+.rv2-big.dn,.rv2-split .dn,.rv2-axis .dn{color:#2563EB}
+.rv2-split{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:14px;font-weight:600}
+.rv2-split b{font-size:17px;font-weight:900}
+.rv2-chart{position:relative;display:flex;align-items:stretch;gap:4px;height:170px;border-bottom:2px solid #D5D8DE;padding-top:4px}
+.rv2-col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;border:0;background:none;padding:0;cursor:pointer;position:relative;border-radius:8px 8px 0 0}
+.rv2-col[disabled]{cursor:default}
+.rv2-n{font-size:15px;font-weight:800;color:var(--ink);text-align:center;margin-bottom:4px;min-height:18px}
+.rv2-bar{display:block;border-radius:6px 6px 0 0;min-height:0;transition:filter .15s}
+.rv2-bar.up{background:#C2410C}
+.rv2-bar.dn{background:#2563EB}
+.rv2-col:hover .rv2-bar,.rv2-col.on .rv2-bar{filter:brightness(1.15)}
+.rv2-col.on{background:#F5F3EF}
+.rv2-l{position:absolute;bottom:-24px;left:50%;transform:translateX(-50%);font-size:11.5px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.rv2-div{flex:none;width:0;border-left:2px dashed #6B7280;position:relative;margin:0 2px}
+.rv2-div span{position:absolute;top:-2px;left:4px;font-size:11px;font-weight:800;color:#4B5563;font-style:normal;white-space:nowrap;background:#fff;padding:0 2px}
+.rv2-axis{display:flex;justify-content:space-between;margin-top:30px;font-size:12.5px;font-weight:700}
+.rv2-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.rv2-list li{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.rv2-list li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rv2-list li em{font-style:normal;font-weight:700;white-space:nowrap;color:var(--ink)}
+@media (max-width:400px){.rv2-l{font-size:10.5px}.rv2-chart{gap:3px}}
+.rv2-cap{color:var(--muted);font-weight:600;font-size:11.5px}
+@media (min-width:960px){.rv2-chart{height:210px;gap:10px}.rv2-list{max-width:640px}}
