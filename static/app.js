@@ -400,7 +400,7 @@
   function cardHtml(it) {
     var isLiked = !!liked[it.id];
     var region = MODE === 'goods' ? catLabel(it) + (it.sd ? ' · ' + shortSido(it.sd) : '')
-      : [shortSido(it.sd), it.sgg, it.emd].filter(Boolean).join(' ') + ' · 유찰 ' + it.fails + '회';
+      : [shortSido(it.sd), it.sgg, it.emd].filter(Boolean).join(' ') + (it.fails ? ' · 유찰 ' + it.fails + '회' : '');
     var rateTxt = it.rate != null && !lowball(it) ? '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>' : it.appr == null ? '<em>감정가 비공개</em>' : '';
     return '<article class="card2">' +
       '<a class="card2-link" href="' + itemUrl(it) + '">' + cover(it, 'card2-ph') +
@@ -1090,6 +1090,16 @@
   function loadFail() {
     $('updated').textContent = '물건을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
     $('list').innerHTML = '<div class="empty">물건을 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침해 주세요.</div>';
+    // 첫 화면 위쪽에도 바로 보이게: 다시 시도 버튼
+    if (!document.getElementById('loadErr')) {
+      var box = document.createElement('div');
+      box.id = 'loadErr'; box.className = 'load-err'; box.setAttribute('role', 'alert');
+      box.innerHTML = '<p><b>물건 목록을 불러오지 못했어요</b><span>인터넷 연결이 잠깐 끊겼을 수 있어요.</span></p><button type="button" class="btn-primary">다시 시도</button>';
+      box.querySelector('button').onclick = function () { location.reload(); };
+      var top = $('updated') && $('updated').closest('.hero-copy, header, section');
+      if (top) top.parentNode.insertBefore(box, top.nextSibling);
+      else { var anchor = document.getElementById('pick') || $('list'); anchor.parentNode.insertBefore(box, anchor); }
+    }
   }
   // 관심·예측했던 물건이 끝나면 실제 낙찰가를 알려줘요 (data/sold.json: 최근 2주 결과)
   function checkSold() {

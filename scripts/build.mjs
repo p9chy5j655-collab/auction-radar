@@ -909,8 +909,8 @@ function reportPage(items, results, demo, updatedAt) {
   const cheap = clean.filter((it) => it.mkt).sort((a, b) => a.mkt.ratio - b.mkt.ratio).slice(0, 3);
   const ODD_SUBS = ['luxury', 'gold', 'elec', 'living', 'car', 'heavy'];
   const odd = clean.filter((it) => ODD_SUBS.includes(it.sub) && it.rate >= 30).sort((a, b) => (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || a.rate - b.rate).slice(0, 5);
-  const line = (it, i) => `${i + 1}. ${it.t} — 최저 ${won(it.min)} (감정가의 ${it.rate}%, 유찰 ${it.fails}회, 마감 ${kdate(it.en)})`;
-  const block = (title, list, extra) => list.length ? `<section class="card-block"><h2>${esc(title)}</h2><ol class="rank-list">${list.map((it) => `<li><a href="/item/${esc(it.id)}"><b>${esc(it.t)}</b><span>${esc([it.sd, it.sgg].filter(Boolean).join(' '))} · 유찰 ${it.fails}회 · 마감 ${esc(kdate(it.en))}</span><span class="rl-price">최저 ${won(it.min)} <em>${extra(it)}</em></span></a></li>`).join('')}</ol></section>` : '';
+  const line = (it, i) => `${i + 1}. ${it.t} — 최저 ${won(it.min)} (감정가의 ${it.rate}%, ${it.fails ? `유찰 ${it.fails}회, ` : ''}마감 ${kdate(it.en)})`;
+  const block = (title, list, extra) => list.length ? `<section class="card-block"><h2>${esc(title)}</h2><ol class="rank-list">${list.map((it) => `<li><a href="/item/${esc(it.id)}"><b>${esc(it.t)}</b><span>${esc([it.sd, it.sgg].filter(Boolean).join(' '))}${it.fails ? ` · 유찰 ${it.fails}회` : ''} · 마감 ${esc(kdate(it.en))}</span><span class="rl-price">최저 ${won(it.min)} <em>${extra(it)}</em></span></a></li>`).join('')}</ol></section>` : '';
   const text = [
     `[공매24] ${week} 반값 공매 리포트`,
     ...(odd.length ? ['', '■ 이번 주 가장 신기한 공매 물건', ...odd.map(line)] : []),
@@ -1187,7 +1187,7 @@ function itemPage(it, trades, similar, demo, updatedAt) {
   // 차량은 '중고차 공매', 나머지는 '공매'로 검색 수요에 맞춰요.
   const kwT = /공매/.test(it.t) ? it.t : (isCar ? `${it.t} 중고차 공매` : `${it.t} 공매`);
   const title = it.min ? `${kwT} - 최저 ${won(it.min)}${it.rate && it.rate < 100 ? ` (감정가의 ${it.rate}%${it.rate <= 50 ? ', 반값' : ''})` : ''}` : `${kwT} (최저가 비공개)`;
-  const desc = `온비드 ${region} ${isCar ? '중고차' : CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}, 유찰 ${it.fails}회, 입찰 마감 ${kdate(it.en)}.`;
+  const desc = `온비드 ${region} ${isCar ? '중고차' : CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}${it.fails ? `, 유찰 ${it.fails}회` : ''}, 입찰 마감 ${kdate(it.en)}.`;
   // 정본 URL은 확장자 없는 주소예요 (Cloudflare Pages가 .html → 확장자 없음으로 308 이동)
   const canonical = SITE ? `${SITE}/item/${it.id}` : '';
   // 물건 사진(대표 1장 + 갤러리). 사진이 없으면 대체 화면만 보여주고 사진 출처 캡션은 넣지 않아요.
@@ -1233,8 +1233,9 @@ ${it.og ? '<meta property="og:image:width" content="1200"><meta property="og:ima
 </span>
 </div>
 ${demo ? '<div class="demo-bar">지금 보이는 물건은 예시 데이터예요. 인증키를 넣으면 실제 공매 물건으로 바뀌어요.</div>' : ''}
-<div class="photo2 cv cv-${esc(['goods', 'car'].includes(it.cat) ? (it.cat === 'car' ? 'car' : it.sub || 'goods_etc') : it.cat)}${G ? ' big' : ''}">
+<div class="photo2 cv cv-${esc(['goods', 'car'].includes(it.cat) ? (it.cat === 'car' ? 'car' : it.sub || 'goods_etc') : it.cat)}${G ? ' big' : ''}${pics.length ? '' : ' nopic'}">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+${pics.length ? '' : `<p class="nopic-sum">${esc([catName(it), it.bld ? `건물 ${Math.round(it.bld * 10) / 10}㎡` : it.land ? `${Math.round(it.land * 10) / 10}㎡` : '', G ? '' : [SD_SHORT(it.sd), it.sgg].filter(Boolean).join(' ')].filter(Boolean).join(' · '))}<br><span>이 물건은 사진을 받아 오지 못했어요</span></p>`}
 <a class="photo-src" href="${esc(it.url)}" target="_blank" rel="noopener">온비드 원문에서 사진 보기</a>
 ${pics.length ? (() => {
   // 사진을 억지로 늘리지 않게: 흐린 같은 사진을 배경에 깔고, 원본 비율 그대로 가운데에 보여줘요
@@ -1252,7 +1253,7 @@ ${it.rank ? `<span class="badge badge-hot">온비드 관심 ${it.rank}위</span>
 <span class="badge badge-red" data-dday="${esc(it.en || '')}">마감 -</span>
 </div>
 <h1 class="item-title">${esc(it.t)}</h1>
-<p class="muted">${G ? esc(place ? `보관: ${place}` : (it.sd || '')) : esc(it.addr && it.addr !== it.t ? it.addr : region)} · 유찰 ${it.fails}회${it.st && new Date(it.st).getTime() > Date.now() ? ` · 입찰 시작 ${esc(kdate(it.st))}` : ''}</p>
+<p class="muted">${G ? esc(place ? `보관: ${place}` : (it.sd || '')) : esc(it.addr && it.addr !== it.t ? it.addr : region)} ${it.fails ? ` · 유찰 ${it.fails}회` : ' · 첫 회차'}${it.st && new Date(it.st).getTime() > Date.now() ? ` · 입찰 시작 ${esc(kdate(it.st))}` : ''}</p>
 <div class="price-box">
 <div class="price-main">
 <div><span class="muted small">최저 입찰가</span><strong class="price-big">${won(it.min)}</strong></div>
@@ -1556,7 +1557,8 @@ async function main() {
     let seen = {};
     try { seen = JSON.parse(await fs.readFile(seenFile, 'utf8')); } catch { /* 처음 */ }
     const today = Math.floor(Date.now() / 864e5);
-    for (const it of items) seen[it.id] = [String(it.t).slice(0, 40), today];
+    // [이름, 마지막으로 본 날, 종류, 세부종류, 시도, 감정가, 최저가, 마감일, 시군구] — 마감 물건 안내 페이지(functions/item)에도 써요
+    for (const it of items) seen[it.id] = [String(it.t).slice(0, 40), today, it.cat, it.sub || '', SD_SHORT(it.sd) || '', it.appr || 0, it.min || 0, it.en ? String(it.en).slice(0, 10) : '', it.sgg || ''];
     for (const [k, v] of Object.entries(seen)) if (today - v[1] > 40) delete seen[k];
     await fs.mkdir(CACHE, { recursive: true });
     await fs.writeFile(seenFile, JSON.stringify(seen));
@@ -1567,6 +1569,11 @@ async function main() {
     }
     await fs.mkdir(path.join(DIST, 'data'), { recursive: true });
     await fs.writeFile(path.join(DIST, 'data', 'sold.json'), JSON.stringify(sold));
+    // 지금 목록에 없는(마감·취소된) 물건만 따로: 예전 링크로 들어오면 '마감됐어요' 안내에 써요
+    const live = new Set(items.map((it) => it.id));
+    const closed = {};
+    for (const [id, v] of Object.entries(seen)) if (!live.has(id)) closed[id] = v;
+    await fs.writeFile(path.join(DIST, 'data', 'closed.json'), JSON.stringify(closed));
     log(`낙찰 결과 알림용: 본 적 있는 물건 ${Object.keys(seen).length}건 중 결과 ${Object.keys(sold).length}건`);
   }
   // 목록에 보이는 물건의 사진만 받아요 (파일 수·용량 관리)
