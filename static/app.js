@@ -223,8 +223,21 @@
     var url = new URL(itemUrl(it), location.href).href;
     var title = it.t + ' · 최저 ' + won(it.min) + (it.rate ? ' (감정가의 ' + it.rate + '%)' : '');
     if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
-    if (navigator.clipboard) navigator.clipboard.writeText(title + '\n' + url).then(function () { toast('링크를 복사했어요. 카톡에 붙여넣어 보세요.'); }, function () { toast(url); });
-    else toast(url);
+    copyText(title + '\n' + url);
+  }
+  function copyText(txt) {
+    var done = function () { toast('링크를 복사했어요. 카톡에 붙여넣어 보세요.'); };
+    function legacy() {
+      try { var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta); if (ok) return done(); } catch (e) {}
+      window.prompt('아래 주소를 길게 눌러 복사하세요', txt);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, legacy); else legacy();
+  }
+  function shareSite() {
+    var url = location.origin + (MODE === 'goods' ? '/' : '/realestate');
+    var t = MODE === 'goods' ? '공매24 - 롤렉스·명품·차까지, 나라가 파는 반값 물건 구경하기' : '공매24 - 감정가 반값 아파트·땅 공매 물건 모아보기';
+    if (navigator.share) { navigator.share({ title: t, text: t, url: url }).catch(function () {}); return; }
+    copyText(t + '\n' + url);
   }
 
   // ---------- 그리기 ----------
@@ -1028,6 +1041,7 @@
       if (cond) { cond.seen = Date.now(); store.set('ar_cond', cond); }
       go('cond');
     } else if (b.id === 'likedBtn') { go('liked'); }
+    else if (b.id === 'siteShare') { shareSite(); }
     else if (b.id === 'more') { st.shown += PAGE; render(); }
     else if (b.id === 'clearQ') { st.q = ''; $('q').value = ''; render(); $('q').focus(); }
   });

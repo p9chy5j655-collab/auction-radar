@@ -1369,6 +1369,7 @@ ${it._coll ? `<a class="coll-link" href="${esc(it._coll.href)}"><span>${esc(it._
 ${SRC_KO}
 
 <div class="bottom-bar">
+<button class="bb-share" id="share2" type="button" aria-label="공유하기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>공유</span></button>
 <button class="btn-outline" id="like2">관심 등록</button>
 <a class="btn-primary" href="${esc(it.url)}" target="_blank" rel="noopener">온비드 원문 보기</a>
 </div>

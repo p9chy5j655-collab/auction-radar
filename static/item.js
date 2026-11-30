@@ -60,11 +60,26 @@
   $('like').addEventListener('click', toggleLike);
   $('like2').addEventListener('click', toggleLike);
   paintLike();
-  $('share').addEventListener('click', function () {
-    var title = document.title.replace(' | 공매24', '');
-    if (navigator.share) { navigator.share({ title: title, url: location.href }).catch(function () {}); return; }
-    if (navigator.clipboard) navigator.clipboard.writeText(title + '\n' + location.href).then(function () { toast('링크를 복사했어요. 카톡에 붙여넣어 보세요.'); });
-  });
+  // 공유: 휴대폰은 공유 창(카톡·문자), 안 되면 링크 복사, 그것도 안 되면 주소를 보여줘요
+  function copyText(txt, done) {
+    function legacy() {
+      try { var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta); if (ok) return done(); } catch (e) {}
+      window.prompt('아래 주소를 길게 눌러 복사하세요', txt);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, legacy); else legacy();
+  }
+  function shareIt(text, url) {
+    url = url || location.href;
+    if (navigator.share) { navigator.share({ title: text, text: text, url: url }).catch(function () {}); return; }
+    copyText(text + '\n' + url, function () { toast('링크를 복사했어요. 카톡에 붙여넣어 보세요.'); });
+  }
+  window.arShare = shareIt;
+  function shareItem() {
+    var t = it.t + ' · 최저 ' + won(it.min) + (it.appr && it.min ? ' (감정가의 ' + Math.round(it.min / it.appr * 100) + '%)' : '');
+    shareIt(t + ' | 공매24');
+  }
+  $('share').addEventListener('click', shareItem);
+  if ($('share2')) $('share2').addEventListener('click', shareItem);
 
   // 최대 입찰가 계산 (만원 단위 입력)
   var defaults = {
@@ -417,7 +432,7 @@
     var paint = function () {
       mine = get('ar_pred', {})[it.id];
       sec.innerHTML = '<h2>얼마에 팔릴 것 같아요?</h2>' +
-        (mine ? '<p class="pred-saved">내 예측 <b>' + won(mine.v) + '</b>' + (it.appr ? ' (감정가의 ' + Math.round(mine.v / it.appr * 100) + '%)' : '') + '</p><p class="muted small">마감 뒤 첫 화면에 들어오면 실제 낙찰가와 비교해 드려요.</p><button class="btn-outline" type="button" id="predEdit">예측 바꾸기</button>'
+        (mine ? '<p class="pred-saved">내 예측 <b>' + won(mine.v) + '</b>' + (it.appr ? ' (감정가의 ' + Math.round(mine.v / it.appr * 100) + '%)' : '') + '</p><p class="muted small">마감 뒤 첫 화면에 들어오면 실제 낙찰가와 비교해 드려요.</p><div class="pred-acts"><button class="btn-outline" type="button" id="predShare">친구도 맞혀 보게 공유</button><button class="btn-outline" type="button" id="predEdit">예측 바꾸기</button></div>'
           : '<p class="muted small">입찰 전에 낙찰가를 맞혀 보세요. 이 기기에만 저장되고, 마감 뒤 다시 오면 실제 낙찰가와 비교해 드려요.</p>' +
             '<div class="pred-row"><label class="input-row sm" for="predIn"><input id="predIn" type="number" inputmode="numeric" min="' + Math.ceil(it.min / 1e4) + '" placeholder="최저 ' + Math.ceil(it.min / 1e4).toLocaleString('ko-KR') + '"><span>만원</span></label><button class="btn-primary" type="button" id="predSave">예측 저장</button></div>');
       var sv = sec.querySelector('#predSave'), ed = sec.querySelector('#predEdit');
@@ -426,6 +441,8 @@
         if (!v || v < it.min) { var tt = document.getElementById('toast'); if (tt) { tt.textContent = '최저 입찰가(' + won(it.min) + ') 이상으로 적어 주세요.'; tt.classList.add('show'); setTimeout(function () { tt.classList.remove('show'); }, 2200); } return; }
         var p = get('ar_pred', {}); p[it.id] = { v: v, t: it.t, at: Date.now(), en: it.en, appr: it.appr || null }; set('ar_pred', p); paint();
       };
+      var sh = sec.querySelector('#predShare');
+      if (sh) sh.onclick = function () { if (window.arShare) window.arShare('이 물건 얼마에 팔릴까요? 나는 ' + won(mine.v) + ' 예상! 맞혀 보세요 · ' + it.t + ' | 공매24'); };
       if (ed) ed.onclick = function () { var p = get('ar_pred', {}); delete p[it.id]; set('ar_pred', p); paint(); };
     };
     anchor.parentNode.insertBefore(sec, anchor.nextSibling);
