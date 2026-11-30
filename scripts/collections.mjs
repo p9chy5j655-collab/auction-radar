@@ -3,6 +3,7 @@
 // 모든 문장은 실제 데이터에서 센 숫자로만 만들어요(지어낸 설명 없음).
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { SRC_KO } from './sources.mjs';
 
 const SD_SLUG = {
   서울: 'seoul', 경기: 'gyeonggi', 인천: 'incheon', 부산: 'busan', 대구: 'daegu', 광주: 'gwangju', 대전: 'daejeon', 울산: 'ulsan', 세종: 'sejong',
@@ -112,6 +113,7 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE)}/c/${p.slug === 'index' ? '' :
 <a class="icon-btn" href="/" aria-label="홈으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
 </div>`;
   const foot = `<p class="disclaimer">출처: 한국자산관리공사 온비드(공공데이터포털). 데이터 기준 ${esc(kdate(updatedAt))}, 매시간 업데이트. 숫자는 공개 데이터로 자동 계산한 참고 정보이며 투자 권유가 아니에요. 입찰 전 반드시 온비드 원문 공고를 확인하세요.<br><a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+${SRC_KO}
 <nav class="bottom-nav five" aria-label="하단 메뉴">
 <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>구경</a>
 <a href="/realestate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>

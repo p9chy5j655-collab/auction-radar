@@ -20,6 +20,8 @@ EN = {
  'foot': ('This guide is general information as of November 2026, not legal or tax advice. Rules can change; always check the official Onbid notice '
           'and the district office (구청) before you bid. Data on Gongmae24 comes from Korea Asset Management Corporation (KAMCO) Onbid via the public data portal. '
           'Gongmae24 does not bid on your behalf or act as a broker.'),
+ 'src': ('Data sources: Public Data Portal (data.go.kr) · KAMCO Onbid OpenAPI · Ministry of Land, Infrastructure and Transport real transaction price data'
+         '<br>Item photos: original Onbid (onbid.co.kr) auction notices by KAMCO'),
  'pages': {}
 }
 EN['pages']['index'] = {
@@ -172,6 +174,8 @@ ZH = {
  'back': '公卖24 首页（韩语）',
  'foot': ('本指南为截至2026年11月的一般信息，不构成法律或税务建议。制度可能变化，投标前请务必确认 Onbid 原文公告并咨询所在区厅（구청）。'
           '公卖24 的数据来自韩国资产管理公社（KAMCO）Onbid 的公共数据。公卖24 不代为投标，也不从事中介。'),
+ 'src': ('数据来源：公共数据门户（data.go.kr）· 韩国资产管理公社（KAMCO）Onbid OpenAPI · 国土交通部实际交易价格公开资料'
+         '<br>物品照片来源：韩国资产管理公社 Onbid（onbid.co.kr）公告原文'),
  'pages': {}
 }
 ZH['pages']['index'] = {
@@ -365,6 +369,7 @@ def page(L, key):
 {body}
 <nav class="xnext pad-x" aria-label="More">{"".join(f'<a href="{ap(k)}">{html.escape(v)} →</a>' for k, v in L['nav'].items() if k != key)}</nav>
 <p class="disclaimer">{html.escape(L['foot'])}<br><a href="/">{html.escape(L['back'])}</a> · <a href="/{other['lang']}/{'' if key == 'index' else key}">{"中文" if L is EN else "English"}</a> · <a href="/about">About · Contact</a></p>
+<p class="src-note">{html.escape(L['src']).replace('&lt;br&gt;', '<br>')}</p>
 </div>
 </body>
 </html>

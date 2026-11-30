@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { sampleItems, sampleResults } from './sample.mjs';
 import { buildCollections } from './collections.mjs';
 import { buildGuides } from './guides.mjs';
+import { SRC_KO, SRC_MARK, PHOTO_CREDIT } from './sources.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -952,6 +953,7 @@ ${results.length ? `<section class="card-block"><h2>최근 이렇게 낙찰됐�
 <button class="btn-primary" id="copyBtn" type="button">내용 복사하기</button>
 </section>
 <p class="disclaimer">출처: 한국자산관리공사 온비드(공공데이터포털). 순위는 공개 데이터로 자동 계산한 참고 정보이며 투자 권유가 아니에요. 입찰 전 반드시 온비드 원문 공고를 확인하세요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a></p>
+${SRC_KO}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -1165,6 +1167,8 @@ function itemPage(it, trades, similar, demo, updatedAt) {
   const desc = `온비드 ${region} ${isCar ? '중고차' : CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}, 유찰 ${it.fails}회, 입찰 마감 ${kdate(it.en)}.`;
   // 정본 URL은 확장자 없는 주소예요 (Cloudflare Pages가 .html → 확장자 없음으로 308 이동)
   const canonical = SITE ? `${SITE}/item/${it.id}` : '';
+  // 물건 사진(대표 1장 + 갤러리). 사진이 없으면 대체 화면만 보여주고 사진 출처 캡션은 넣지 않아요.
+  const pics = [it.big || it.thumb, ...(it.gallery || [])].filter(Boolean);
   const rows = [
     ['재산 종류', it.prop], ['용도', it.use], [G ? '보관 지역' : '소재지', G ? (place || region) : region],
     ['토지 면적', it.land ? `${it.land.toLocaleString('ko-KR')}㎡ (약 ${Math.round(it.land / 3.3058)}평)` : ''],
@@ -1209,13 +1213,12 @@ ${demo ? '<div class="demo-bar">지금 보이는 물건은 예시 데이터예�
 <div class="photo2 cv cv-${esc(['goods', 'car'].includes(it.cat) ? (it.cat === 'car' ? 'car' : it.sub || 'goods_etc') : it.cat)}${G ? ' big' : ''}">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
 <a class="photo-src" href="${esc(it.url)}" target="_blank" rel="noopener">온비드 원문에서 사진 보기</a>
-${(() => {
-  const pics = [it.big || it.thumb, ...(it.gallery || [])].filter(Boolean);
-  if (!pics.length) return '';
+${pics.length ? (() => {
   // 사진을 억지로 늘리지 않게: 흐린 같은 사진을 배경에 깔고, 원본 비율 그대로 가운데에 보여줘요
-  return `<div class="gal" id="gal">${pics.map((p, i) => `<figure class="gal-item"><img class="gal-bg" src="${esc(p)}" alt="" aria-hidden="true" loading="${i ? 'lazy' : 'eager'}"><img class="gal-fg" src="${esc(p)}" alt="${esc(it.t)} 사진 ${i + 1}" loading="${i ? 'lazy' : 'eager'}" onerror="this.closest('figure').remove()"></figure>`).join('')}</div>${pics.length > 1 ? `<span class="gal-count" id="galCount">1 / ${pics.length}</span>` : ''}<span class="gal-src">출처: 온비드</span>`;
-})()}
+  return `<div class="gal" id="gal">${pics.map((p, i) => `<figure class="gal-item"><img class="gal-bg" src="${esc(p)}" alt="" aria-hidden="true" loading="${i ? 'lazy' : 'eager'}"><img class="gal-fg" src="${esc(p)}" alt="${esc(it.t)} 사진 ${i + 1}" loading="${i ? 'lazy' : 'eager'}" onerror="this.closest('figure').remove()"></figure>`).join('')}</div>${pics.length > 1 ? `<span class="gal-count" id="galCount">1 / ${pics.length}</span>` : ''}<span class="gal-src">사진 출처: 온비드</span>`;
+})() : ''}
 </div>
+${pics.length ? PHOTO_CREDIT : ''}
 
 <section class="card-block item-head">
 <div class="badges">
@@ -1363,6 +1366,7 @@ ${similar.length ? `<section class="card-block no-pad-x"><h2 class="pad-x">비�
 ${it._coll ? `<a class="coll-link" href="${esc(it._coll.href)}"><span>${esc(it._coll.name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
 
 <p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 데이터 기준 ${esc(kdate(updatedAt))}. 정보에 오류가 있을 수 있으니 입찰 전 반드시 온비드 원문 공고를 확인하세요. 계산 결과는 참고용이며 낙찰이나 수익을 보장하지 않아요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+${SRC_KO}
 
 <div class="bottom-bar">
 <button class="btn-outline" id="like2">관심 등록</button>
@@ -1696,6 +1700,20 @@ async function main() {
   } else {
     await fs.writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nAllow: /\n');
   }
+  // 데이터·사진 출처 표기가 빠진 페이지가 없는지 마지막에 확인해요 (정적 페이지·생성 페이지 모두)
+  { const missing = [];
+    const walk = async (d) => { for (const e of await fs.readdir(d, { withFileTypes: true })) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) await walk(f);
+      else if (e.name.endsWith('.html') && !/^google|^naver/.test(e.name)) {
+        const h = await fs.readFile(f, 'utf8');
+        const rel = path.relative(DIST, f).replace(/\\/g, '/');
+        const intl = /^(en|zh)\//.test(rel); // 영문·중국어 안내는 같은 뜻을 그 나라 말로 적어요
+        if (!h.includes('class="src-note"') || (!intl && !h.includes(SRC_MARK))) missing.push(rel);
+      }
+    } };
+    await walk(DIST);
+    log(missing.length ? `⚠ 출처 표기 누락 ${missing.length}개: ${missing.slice(0, 5).join(', ')}` : '출처 표기: 모든 HTML 페이지에 있음'); }
   log(`완료: dist/ (물건 페이지 ${items.length}개)`);
 }
 

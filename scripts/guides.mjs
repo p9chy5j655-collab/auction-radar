@@ -3,6 +3,7 @@
 // dist/guides/{slug}.html 을 기존 정적 페이지(/guide, /about)와 같은 머리·꼬리·스타일로 만듭니다.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { SRC_KO } from './sources.mjs';
 
 const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -241,6 +242,7 @@ ${pager}
 </nav>
 
 <p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+${SRC_KO}
 
 ${BOTTOM_NAV('..')}
 </div>
@@ -293,6 +295,7 @@ ${cards}
 </section>
 
 <p class="disclaimer">이 가이드는 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다르니 입찰 전 온비드 원문 공고를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+${SRC_KO}
 
 ${BOTTOM_NAV('..')}
 </div>
