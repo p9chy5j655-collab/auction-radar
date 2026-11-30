@@ -96,13 +96,14 @@ jobs:
 
       - name: 점검용 사본 (커밋 메시지에 [snapshot]이 있을 때만 snapshot 브랜치에 올림)
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[snapshot]')
+        continue-on-error: true   # 점검용 사본이 실패해도 사이트 배포는 계속해요
         run: |
           cd dist
           git init -q -b snapshot
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add -A && git commit -q -m "snapshot ${GITHUB_SHA}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" snapshot
-          rm -rf .git
+          rm -rf .git || (sleep 2; rm -rf .git) || true
 
       - name: Cloudflare Pages 프로젝트 준비 (처음 한 번만 만들어져요)
         uses: cloudflare/wrangler-action@v3
