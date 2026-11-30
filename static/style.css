@@ -933,3 +933,25 @@ body.has-navrow .toast{bottom:150px}
 .load-err .btn-primary{flex:none;height:44px;padding:0 16px}
 /* 모아보기 표: 숫자 링크를 손가락으로 누르기 쉽게 */
 .coll-table td a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+
+/* ===== 디자인 다듬기 (11.30) ===== */
+/* 한국어 줄바꿈: '2022년식', '12.2 17:00'처럼 낱말 중간에서 끊기지 않게 */
+body{word-break:keep-all;overflow-wrap:anywhere}
+/* 낙찰가 예측 저장 버튼이 세로로 찌그러지지 않게 */
+.pred-row .btn-primary{flex:none;width:auto;min-width:96px;white-space:nowrap;padding:0 18px}
+/* '감정가 그대로'는 강조하지 않아요 */
+.price2 em.flat{color:#8A8F98;font-weight:600}
+/* 사진 없는 '비슷한 물건' 카드도 같은 높이의 그림 자리 */
+.mini-img.mini-noimg{display:flex;align-items:center;justify-content:center}
+.mini-img.mini-noimg::after{content:"";width:28px;height:28px;opacity:.55;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center/contain no-repeat}
+/* PC: 정렬 상자는 오른쪽에 알맞은 너비로 */
+@media (min-width:960px){
+  .filter-row{justify-content:flex-end}
+  .filter-row .select{flex:0 0 240px}
+}
+.coll-stats{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+.coll-app2{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:15px;text-decoration:none}
+/* 모아보기 카드: 사진 없는 물건도 같은 자리 */
+.cl-img.cl-noimg{display:flex;align-items:center;justify-content:center;color:#B4A98F}
+.nw{white-space:nowrap}
+.pred-row .input-row{flex:1 1 auto;min-width:0}.pred-row .input-row input{min-width:0;width:100%}.pred-row{max-width:100%}

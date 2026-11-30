@@ -86,7 +86,7 @@
   function won(v) {
     if (v == null) return '비공개';
     // 1만 원 미만은 '0.7만' 대신 그대로: 7,000원 → '7천', 1,540원 → '1,540'
-    if (v > 0 && v < 10000) return v % 1000 === 0 ? (v / 1000) + '천' : Math.round(v).toLocaleString('ko-KR');
+    if (v > 0 && v < 10000) return Math.round(v).toLocaleString('ko-KR') + '원';
     var man = Math.round(v / 10000);
     if (man >= 10000) {
       var eok = Math.floor(man / 10000), rest = man % 10000;
@@ -94,6 +94,7 @@
     }
     return man.toLocaleString('ko-KR') + '만';
   }
+  function wonU(v) { var w = won(v); return /원$|비공개/.test(w) ? w : w + '원'; }
   function hoursLeft(it) { return it.en ? (new Date(it.en).getTime() - Date.now()) / 3600e3 : Infinity; }
   function notStarted(it) { return it.st && new Date(it.st).getTime() > Date.now(); }
   function ddayLabel(it) {
@@ -173,7 +174,7 @@
   function score(it) {
     var s = 0;
     if (it.cat === 'home') s += 3; else if (it.cat === 'shop' || isOdd(it)) s += 1.5;
-    if (it.thumb) s += 1;
+    if (it.thumb) s += MODE === 'goods' ? 3 : 1; // 구경 화면은 사진 있는 물건을 더 앞으로
     if ((it.cat === 'goods' || it.cat === 'car') && it.rate == null) s -= 2;
     if (/서울|경기/.test(it.sd)) s += 2;
     if (it.rate != null && !lowball(it)) s += Math.max(0, (100 - it.rate) / 12);
@@ -401,7 +402,7 @@
     var isLiked = !!liked[it.id];
     var region = MODE === 'goods' ? catLabel(it) + (it.sd ? ' · ' + shortSido(it.sd) : '')
       : [shortSido(it.sd), it.sgg, it.emd].filter(Boolean).join(' ') + (it.fails ? ' · 유찰 ' + it.fails + '회' : '');
-    var rateTxt = it.rate != null && !lowball(it) ? '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>' : it.appr == null ? '<em>감정가 비공개</em>' : '';
+    var rateTxt = it.rate != null && !lowball(it) ? (it.rate >= 100 ? '<em class="flat">감정가 그대로</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
     return '<article class="card2">' +
       '<a class="card2-link" href="' + itemUrl(it) + '">' + cover(it, 'card2-ph') +
       '<div class="card2-body"><div class="badges">' + badgesOf(it) + '</div>' +
@@ -529,7 +530,7 @@
       '<div class="pick2-body"><div class="badges"><span class="kicker">' + esc(catLabel(it)) + '</span>' + badgesOf(it) + '</div>' +
       '<div class="pick-title">' + esc(it.t) + '</div>' +
       '<div class="pick-price"><b>' + won(it.min) + '</b><span class="rate-chip">감정가의 ' + it.rate + '%</span></div>' +
-      '<div class="pick-plain">' + (it.appr ? '감정가 ' + won(it.appr) + '원짜리가 ' + won(it.min) + '원부터 시작해요. ' + (it.fails ? it.fails + '번 유찰돼(안 팔려서) 값이 내려왔어요.' : (it.rate != null && it.rate < 100 ? '최저가가 감정가보다 낮게 정해진 물건이에요.' : '처음 나온 물건이에요.')) : '') + (MODE === 're' && isCheap(it) ? ' · 주변 시세의 ' + it.mkt.ratio + '%' : '') + '</div>' +
+      '<div class="pick-plain">' + (it.appr ? '감정가 ' + wonU(it.appr) + '짜리가 ' + wonU(it.min) + '부터 시작해요. ' + (it.fails ? it.fails + '번 유찰돼(안 팔려서) 값이 내려왔어요.' : (it.rate != null && it.rate < 100 ? '최저가가 감정가보다 낮게 정해진 물건이에요.' : '처음 나온 물건이에요.')) : '') + (MODE === 're' && isCheap(it) ? ' · 주변 시세의 ' + it.mkt.ratio + '%' : '') + '</div>' +
       '<span class="pick-cta">' + (big ? '이 물건 자세히 보기 →' : '낙찰 도우미로 따져보기 →') + '</span></div></a>';
   }
   // 첫 화면: 회전 낱말 + 진열장(실제 물건) + 사실 띠
@@ -539,7 +540,7 @@
   }
   function lotHtml(it) {
     var tag = it.rate == null ? '감정가 비공개' : it.rate >= 100 ? '감정가 그대로' : '감정가의 ' + it.rate + '%';
-    return '<a class="lot' + (isGd(it) ? '' : ' re') + '" href="' + itemUrl(it) + '" aria-label="' + esc(it.t + ', 최저 ' + won(it.min) + '원, ' + tag) + '">' +
+    return '<a class="lot' + (isGd(it) ? '' : ' re') + '" href="' + itemUrl(it) + '" aria-label="' + esc(it.t + ', 최저 ' + wonU(it.min) + ', ' + tag) + '">' +
       '<div class="frame">' + cover(it, 'ph') + '</div><span class="tag">' + esc(tag) + '</span>' +
       '<div class="cap"><div class="t">' + esc(it.t) + '</div><div class="p">' + esc(won(it.min)) + '<small>원부터</small></div></div></a>';
   }
@@ -742,15 +743,15 @@
       kday(r.dt) ? ['언제', kday(r.dt) + ' 개찰'] : null,
       region ? ['어디', region] : null,
       what ? ['무엇', what] : null,
-      ['감정가', won(r.appr) + '원'],
+      ['감정가', wonU(r.appr) + ''],
       r.fails != null ? ['유찰', r.fails ? r.fails + '번 안 팔린 뒤 나온 회차' : '처음 나온 회차'] : null,
-      r.min ? ['그 회차 최저 입찰가', won(r.min) + '원 (감정가의 ' + minRate + '%)'] : null
+      r.min ? ['그 회차 최저 입찰가', wonU(r.min) + ' (감정가의 ' + minRate + '%)'] : null
     ].filter(Boolean);
     $('quizBody').innerHTML = '<p class="quiz-lead">온비드에서 실제로 끝난 입찰이에요. 아래 정보를 보고 낙찰가를 맞혀 보세요.</p>' +
       '<div class="quiz-q"><div class="badges"><span class="badge">' + esc(quizKind(r)) + '</span>' + (r.prop ? '<span class="badge">' + esc(r.prop) + '</span>' : '') + '</div><b>' + esc(r.t) + '</b></div>' +
       '<dl class="quiz-facts">' + facts.map(function (f) { return '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>' +
       (r.min ? '<p class="quiz-hint">힌트: 최저 입찰가보다 낮게는 낙찰될 수 없어요. 여러 명이 경쟁하면 더 올라가요.</p>' : '') +
-      '<div class="quiz-opts">' + opts.map(function (o, i) { return '<button class="quiz-opt" data-qa="' + i + '">' + won(o.price) + '원</button>'; }).join('') + '</div>' +
+      '<div class="quiz-opts">' + opts.map(function (o, i) { return '<button class="quiz-opt" data-qa="' + i + '">' + wonU(o.price) + '</button>'; }).join('') + '</div>' +
       '<div class="quiz-result" id="quizResult"></div>';
   }
   function answerQuiz(i) {
@@ -765,11 +766,11 @@
       if (quiz.opts[k].ok) b.classList.add('ok'); else if (k === i) b.classList.add('no');
     });
     var why = [];
-    if (r.min && r.price > r.min) why.push('최저 입찰가보다 ' + won(r.price - r.min) + '원 높게 써서 낙찰됐어요');
+    if (r.min && r.price > r.min) why.push('최저 입찰가보다 ' + wonU(r.price - r.min) + ' 높게 써서 낙찰됐어요');
     else if (r.min && r.price <= r.min * 1.01) why.push('최저 입찰가 거의 그대로 낙찰됐어요');
     if (r.bidders != null) why.push(r.bidders <= 1 ? (r.rate > 100 ? '혼자 입찰했지만 감정가보다 높게 썼어요' : '혼자 입찰해서 경쟁이 없었어요') : r.bidders + '명이 입찰했어요');
     if (r.rate > 100 && !(r.bidders != null && r.bidders <= 1)) why.push('경쟁이 붙어 감정가보다 높게 팔렸어요');
-    $('quizResult').innerHTML = '<p><b>' + (o.ok ? '정답이에요. ' : '아까워요. ') + '</b>실제 낙찰가는 <b>' + won(r.price) + '원</b>, 감정가의 <b>' + r.rate + '%</b>예요.' +
+    $('quizResult').innerHTML = '<p><b>' + (o.ok ? '정답이에요. ' : '아까워요. ') + '</b>실제 낙찰가는 <b>' + wonU(r.price) + '</b>, 감정가의 <b>' + r.rate + '%</b>예요.' +
       (why.length ? '<br>' + esc(why.join('. ')) + '.' : '') + '</p>' +
       '<div class="quiz-next"><button class="btn-outline" id="quizNext" type="button">다음 문제</button><button class="btn-outline" id="quizShare" type="button">카톡으로 문제 내기</button></div>';
     $('quizScore').textContent = '맞힌 문제 ' + sc.right + '/' + sc.total + (sc.streak > 1 ? ' · ' + sc.streak + '연속' : '');
@@ -885,7 +886,7 @@
     if (hiEl) {
       hiEl.hidden = !(hi && hi.length >= 2);
       if (!hiEl.hidden) hiEl.innerHTML = hi.map(function (h) {
-        var big = /경쟁/.test(h.k) ? h.bidders + '명' : /비싸게/.test(h.k) ? won(h.price) : h.rate + '%';
+        var big = /경쟁/.test(h.k) ? h.bidders + '명' : /비싸게/.test(h.k) ? (h.price >= 1e10 ? Math.round(h.price / 1e8).toLocaleString('ko-KR') + '억' : won(h.price)) : h.rate + '%';
         return '<div class="hi-card"><span class="hi-k">' + esc(h.k) + '</span><b class="hi-big">' + esc(big) + '</b><span class="hi-t">' + esc(h.t) + '</span>' +
           '<span class="hi-s">감정 ' + won(h.appr) + ' → ' + won(h.price) + (h.bidders ? ' · ' + h.bidders + '명' : '') + '</span></div>';
       }).join('');
@@ -996,7 +997,7 @@
     if (b.id === 'quizShare') {
       var sc2 = store.get('ar_quiz', { right: 0, total: 0, streak: 0 });
       var txt = (sc2.total ? '나는 공매24 \'얼마에 팔렸을까?\'에서 ' + sc2.total + '문제 중 ' + sc2.right + '개 맞혔어. ' : '') +
-        '이거 실제 공매에서 얼마에 팔렸게?\n' + quiz.r.t + ' · 감정가 ' + won(quiz.r.appr) + '원';
+        '이거 실제 공매에서 얼마에 팔렸게?\n' + quiz.r.t + ' · 감정가 ' + wonU(quiz.r.appr) + '';
       var u = location.origin + location.pathname;
       if (navigator.share) navigator.share({ title: '얼마에 팔렸을까?', text: txt, url: u }).catch(function () {});
       else if (navigator.clipboard) navigator.clipboard.writeText(txt + '\n' + u).then(function () { toast('문제를 복사했어요. 카톡에 붙여넣어 보세요.'); });
@@ -1122,8 +1123,8 @@
         var line;
         if (r[6]) line = who + ' ‘' + esc(name) + '’ → <b>유찰</b> (아무도 입찰하지 않았어요). 다음 회차에 더 싸게 다시 나올 수 있어요.';
         else {
-          line = who + ' ‘' + esc(name) + '’ → <b>' + won(r[0]) + '원</b>에 낙찰' + (r[2] ? ' (감정가의 ' + r[2] + '%' + (r[3] ? ', ' + r[3] + '명 경쟁' : '') + ')' : '');
-          if (p) { var err = Math.round(Math.abs(p.v - r[0]) / r[0] * 100); line += '<br>내 예측 ' + won(p.v) + '원 · 오차 ' + err + '%' + (err <= 5 ? '<span class="hit">거의 맞혔어요!</span>' : ''); }
+          line = who + ' ‘' + esc(name) + '’ → <b>' + wonU(r[0]) + '</b>에 낙찰' + (r[2] ? ' (감정가의 ' + r[2] + '%' + (r[3] ? ', ' + r[3] + '명 경쟁' : '') + ')' : '');
+          if (p) { var err = Math.round(Math.abs(p.v - r[0]) / r[0] * 100); line += '<br>내 예측 ' + wonU(p.v) + ' · 오차 ' + err + '%' + (err <= 5 ? '<span class="hit">거의 맞혔어요!</span>' : ''); }
         }
         msgs.push([id, line]);
       });

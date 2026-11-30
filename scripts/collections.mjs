@@ -125,7 +125,7 @@ ${SRC_KO}
 </body>
 </html>`;
 
-  const card = (it) => `<li><a class="cl-item" href="/item/${esc(it.id)}">${it.thumb ? `<span class="cl-img"><img src="${esc(it.thumb)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}<span class="cl-body"><b>${esc(it.t)}</b><span class="cl-meta">${esc([SD_SHORT(it.sd), it.sgg].filter(Boolean).join(' '))}${it.fails ? ` · 유찰 ${it.fails}회` : ''} · ${esc(dday(it))}</span><span class="cl-price">${won(it.min)}${it.rate && it.rate < 100 ? ` <em>감정가의 ${it.rate}%</em>` : ''}</span></span></a></li>`;
+  const card = (it) => `<li><a class="cl-item" href="/item/${esc(it.id)}">${it.thumb ? `<span class="cl-img"><img src="${esc(it.thumb)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('cl-noimg');this.remove()"></span>` : `<span class="cl-img cl-noimg" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>`}<span class="cl-body"><b>${esc(it.t)}</b><span class="cl-meta">${esc([SD_SHORT(it.sd), it.sgg].filter(Boolean).join(' '))}${it.fails ? ` · 유찰 ${it.fails}회` : ''} · ${esc(dday(it))}</span><span class="cl-price">${won(it.min)}${it.rate && it.rate < 100 ? ` <em>감정가의 ${it.rate}%</em>` : ''}</span></span></a></li>`;
 
   let written = 0;
   for (const p of pages) {
@@ -172,11 +172,11 @@ ${SRC_KO}
 <p>${esc(lede)}</p>
 <div class="coll-stats">
 <div><b>${n.toLocaleString('ko-KR')}<small>건</small></b><span>진행 중</span></div>
-<div><b>${med != null ? med + '<small>%</small>' : '-'}</b><span>감정가 대비 중간</span></div>
-<div><b>${halfN}<small>건</small></b><span>반값 이하</span></div>
-<div><b>${soonN}<small>건</small></b><span>48시간 내 마감</span></div>
+${med != null && med < 100 ? `<div><b>${med}<small>%</small></b><span>감정가 대비</span></div>` : ''}
+${halfN ? `<div><b>${halfN}<small>건</small></b><span>반값 이하</span></div>` : ''}
+${soonN ? `<div><b>${soonN}<small>건</small></b><span>곧 마감</span></div>` : ''}
 </div>
-<a class="btn-primary coll-app" href="${esc(p.appHref)}">필터·검색으로 전체 보기</a>
+<a class="coll-app2" href="${esc(p.appHref)}">조건 바꿔 검색하기 <span aria-hidden="true">→</span></a>
 </header>
 ${shown.length ? `<section class="card-block"><h2>감정가 대비 싼 순서 ${shown.length < good.length ? `(상위 ${shown.length}건)` : ''}</h2><p class="muted small">사진 있는 물건을 먼저, 그다음 감정가 대비 최저가가 낮은 순서예요. 너무 싸서 숨은 조건이 의심되는 물건(감정가 30% 미만 등)은 뺐어요.</p><ol class="cl-list">${shown.map(card).join('')}</ol></section>` : ''}
 ${rr.length >= 3 ? `<section class="card-block"><h2>최근 2주 실제 낙찰 결과</h2><p>같은 종류${p.sd ? `·같은 지역` : ''} 물건이 최근 2주 동안 ${rr.length}건 낙찰됐고, 낙찰가는 감정가의 중간값 <b>${rMed}%</b>였어요.</p>${rr.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}

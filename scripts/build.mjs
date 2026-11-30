@@ -178,7 +178,9 @@ function carName(makerRaw, modelRaw, yearRaw, useRaw) {
 }
 // '라임오피스텔 오피스텔'처럼 같은 말이 겹치면 한 번만
 function friendlyTitle(r, cat, land, bld) {
-  const t = friendlyTitle0(r, cat, land, bld);
+  let t = friendlyTitle0(r, cat, land, bld);
+  // 동산 제목 앞의 '대전지방국세청 보관' 같은 보관 기관은 빼요 (보관 장소는 상세에 따로 나와요)
+  if (cat === 'goods') { const t2 = String(t).replace(/^\S*(국세청|세무서|경찰서|검찰청|세관|구청|시청|군청|도청)\s*보관\s*/, '').trim(); if (t2.length >= 2) t = t2; }
   const w = String(t).split(' ');
   return w.filter((x, i) => !(i > 0 && x.length >= 2 && (w[i - 1] === x || (w[i - 1].endsWith(x) && w[i - 1].length > x.length && /[가-힣]$/.test(x))))).join(' ');
 }
@@ -1199,7 +1201,7 @@ function itemPage(it, trades, similar, demo, updatedAt) {
     ['입찰 방식', it.how], ['집행기관', it.org], ['명도 책임', G ? '' : it.evc], ['진행 상태', it.stat]
   ].filter((r) => r[1]);
   const tradeRows = trades.map((t) => `<tr><td>${esc(t.ymd.slice(2).replace(/-/g, '.'))}</td><td>${esc(t.apt)}</td><td>${t.area}㎡ · ${t.floor ?? '-'}층</td><td class="num">${won(t.price)}</td></tr>`).join('');
-  const simCards = similar.map((s) => `<a class="mini" href="/item/${esc(s.id)}">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}<span class="mini-rate">${s.rate ? `감정가의 ${s.rate}%` : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
+  const simCards = similar.map((s) => `<a class="mini" href="/item/${esc(s.id)}">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="" loading="lazy" onerror="this.parentNode.classList.add('mini-noimg');this.remove()"></span>` : `<span class="mini-img mini-noimg cv cv-${esc(['goods', 'car'].includes(s.cat) ? (s.cat === 'car' ? 'car' : s.sub || 'goods_etc') : s.cat)}"></span>`}<span class="mini-rate">${s.rate ? (s.rate >= 100 ? '감정가 그대로' : `감정가의 ${s.rate}%`) : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -1262,7 +1264,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 <div class="grid2">
 <div><span class="muted small">감정가</span><b>${it.appr ? won(it.appr) : '비공개'}</b></div>
 <div><span class="muted small">감정가보다</span><b class="orange">${it.appr && it.min ? (it.appr > it.min ? won(it.appr - it.min) + ' 낮음' : it.appr === it.min ? '감정가 그대로' : won(it.min - it.appr) + ' 높음') : '-'}</b></div>
-<div><span class="muted small">입찰 기간</span><b>${kdate(it.st)} ~ ${kdate(it.en)}</b></div>
+<div><span class="muted small">입찰 기간</span><b><span class="nw">${kdate(it.st)}</span> ~ <span class="nw">${kdate(it.en)}</span></b></div>
 <div><span class="muted small">마감까지</span><b class="red" id="countdown">-</b></div>
 </div>
 </div>
