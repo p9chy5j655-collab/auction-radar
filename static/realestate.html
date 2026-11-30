@@ -21,7 +21,7 @@
 <div class="app" id="app">
 <header class="topbar2">
 <a class="logo2" href="/"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 12l5.5-5.5"/></svg></span>공매24</a>
-<nav class="nav-d" aria-label="주요 메뉴"><a href="/">구경하기</a><a class="on" href="/realestate">부동산</a><a href="/report">이번 주 리포트</a><a href="/c/">모아보기</a><a href="/guide">공매가 처음이라면</a></nav>
+<nav class="nav-d" aria-label="주요 메뉴"><a href="/">구경하기</a><a class="on" href="/realestate">부동산</a><a href="/report">이번 주 리포트</a><a href="/c/">모아보기</a><a href="/guides/">공매 학교</a></nav>
 <span class="sp"></span>
 <a class="ibtn" href="#alert" aria-label="맞춤 조건 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></a>
 <button class="ibtn" id="likedBtn" aria-label="관심 물건 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="count-dot" id="likedCount" hidden>0</span></button>
@@ -126,15 +126,14 @@
 </div>
 </section>
 
-<section class="block" style="background:transparent;border:0;padding:0">
-<h2>경매·공매 처음이세요?</h2>
-<div class="guide-links">
-<a href="/guide#diff">경매와 공매, 뭐가 달라요?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-<a href="/guide#fail">'유찰'되면 왜 싸지나요?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-<a href="/guide#check">입찰 전 꼭 확인할 5가지<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-<a href="/guide#maxbid">최대 입찰가, 이렇게 정하세요<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-</div>
+<section class="school" id="school" aria-label="공매 학교">
+<div class="section-head"><h2>부동산 공매, 이것만 먼저</h2><span class="muted small" id="schoolProg"></span></div>
+<p class="section-sub">처음부터 차례로 읽으면 가입부터 낙찰 뒤까지 흐름이 잡혀요. 한 편에 5분이에요.</p>
+<div class="scroller school-row"><a class="school-card" href="/guides/onbid-deposit-refund" data-gslug="onbid-deposit-refund"><span class="sc-num">2</span><b>보증금 10%와 돌려받기</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/asset-types-onbid" data-gslug="asset-types-onbid"><span class="sc-num">3</span><b>압류·수탁·국유재산 차이</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/rights-analysis-basics" data-gslug="rights-analysis-basics"><span class="sc-num">4</span><b>권리분석: 지워지는 권리·남는 권리</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/eviction-and-court-order" data-gslug="eviction-and-court-order"><span class="sc-num">5</span><b>명도 비용과 기간</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/balance-payment-registration" data-gslug="balance-payment-registration"><span class="sc-num">8</span><b>잔금과 등기 셀프 처리</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/max-bid-formula" data-gslug="max-bid-formula"><span class="sc-num">10</span><b>최대 입찰가 계산 공식</b><span class="sc-done" aria-hidden="true">읽음</span></a></div>
+<a class="link-btn school-all" href="/guides/">공매 학교 10편 전체 보기 →</a>
 </section>
+<script>(function(){try{var r=JSON.parse(localStorage.getItem('ar_gread')||'{}'),n=0;document.querySelectorAll('#school [data-gslug]').forEach(function(a){if(r[a.dataset.gslug]){a.classList.add('done');n++;}});var t=document.querySelectorAll('#school [data-gslug]').length;var p=document.getElementById('schoolProg');if(p)p.textContent=n?n+' / '+t+' 읽음':'';}catch(e){}})();</script>
+
 
 <p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 공매24는 공공데이터를 보기 쉽게 정리한 정보 서비스이며 입찰 대행이나 중개를 하지 않아요. 계산 결과와 추천은 참고용이며 투자 결과를 보장하지 않아요. 입찰 전 반드시 온비드 원문 공고를 확인하세요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 
@@ -143,7 +142,7 @@
 <a href="/realestate" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
 <a href="/realestate?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
 <a href="#alert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>맞춤</a>
-<a href="/guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+<a href="/guides/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
 </nav>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

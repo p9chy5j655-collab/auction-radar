@@ -117,7 +117,7 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE)}/c/${p.slug === 'index' ? '' :
 <a href="/realestate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
 <a href="/?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
 <a href="/c/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>모아보기</a>
-<a href="/guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+<a href="/guides/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
 </nav>
 </div>
 </body>
@@ -179,7 +179,7 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE)}/c/${p.slug === 'index' ? '' :
 ${shown.length ? `<section class="card-block"><h2>감정가 대비 싼 순서 ${shown.length < good.length ? `(상위 ${shown.length}건)` : ''}</h2><p class="muted small">사진 있는 물건을 먼저, 그다음 감정가 대비 최저가가 낮은 순서예요. 너무 싸서 숨은 조건이 의심되는 물건(감정가 30% 미만 등)은 뺐어요.</p><ol class="cl-list">${shown.map(card).join('')}</ol></section>` : ''}
 ${rr.length >= 3 ? `<section class="card-block"><h2>최근 2주 실제 낙찰 결과</h2><p>같은 종류${p.sd ? `·같은 지역` : ''} 물건이 최근 2주 동안 ${rr.length}건 낙찰됐고, 낙찰가는 감정가의 중간값 <b>${rMed}%</b>였어요.</p>${rr.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
 ${sggTop.length > 1 ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)} 어디에 많을까</h2><div class="chips">${sggTop.map(([g, c]) => `<span class="chip chip-static">${esc(g)} ${c}건</span>`).join('')}</div></section>` : ''}
-<section class="card-block"><h2>${esc(p.name)} 공매, 이것부터 확인하세요</h2><p>${esc(p.tip)}</p><p class="muted small">처음이라면 <a href="/guide">공매 초보 가이드</a>에서 가입부터 낙찰 후까지 5단계를 먼저 보세요.</p></section>
+<section class="card-block"><h2>${esc(p.name)} 공매, 이것부터 확인하세요</h2><p>${esc(p.tip)}</p>${(() => { const sl = { car: 'car-auction-cost', bike: 'car-auction-cost', gold: 'luxury-goods-receipt', luxury: 'luxury-goods-receipt', cheap: p.kind === 'goods' ? 'small-budget-practice' : 'max-bid-formula', apt: 'rights-analysis-basics', house: 'rights-analysis-basics', shop: 'eviction-and-court-order', land: 'max-bid-formula', half: 'rights-analysis-basics' }[p.typeKey] || 'onbid-deposit-refund'; return `<a class="btn-outline coll-guide" href="/guides/${sl}">공매 학교에서 자세히 읽기 →</a>`; })()}<p class="muted small">처음이라면 <a href="/guide">공매 초보 가이드</a>에서 가입부터 낙찰 후까지 5단계를 먼저 보세요.</p></section>
 ${rel1.length ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)}의 다른 공매</h2><div class="chips">${relHtml(rel1)}</div></section>` : ''}
 ${rel2.length ? `<section class="card-block"><h2>${p.typeKey === 'half' ? '다른 지역 반값 부동산' : p.sd ? '다른 지역 ' + esc(RE_TYPES.find((T) => T.key === p.typeKey).name) : '다른 종류도 보기'}</h2><div class="chips">${relHtml(rel2)}</div></section>` : ''}
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>

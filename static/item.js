@@ -248,6 +248,14 @@
   }
   // 마감 일시가 없는 물건은 '마감 일정 저장' 단계를 빼요
   steps = steps.filter(function (c) { return c && !(c[0] === '마감 일정 저장' && !it.en); });
+  // 단계마다 '공매 학교' 가이드 버튼을 붙여요 (막히는 순간 바로 읽게)
+  var STEP_GUIDE = { '공고문 원문 읽기': 'asset-types-onbid', '등기부등본 확인': 'rights-analysis-basics', '사는 사람 확인': 'eviction-and-court-order',
+    '돈 계획 세우기': 'onbid-deposit-refund', '이전등록 준비': 'car-auction-cost', '정품 확인 방법 정하기': 'luxury-goods-receipt',
+    '오늘 금값으로 따져 보기': 'luxury-goods-receipt', '받으러 갈 날 정하기': 'balance-payment-registration', '시세 다시 확인': 'max-bid-formula' };
+  steps = steps.map(function (c) {
+    var g = STEP_GUIDE[c[0]];
+    return g ? [c[0], c[1], (c[2] || '') + '<a class="mini-btn guide-btn" href="/guides/' + g + '">가이드 읽기</a>'] : c;
+  });
   var done = store.get('ar_chk_' + it.id, {});
   function paintChecks() {
     $('checks').innerHTML = steps.map(function (c, i) {

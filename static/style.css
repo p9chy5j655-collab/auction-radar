@@ -799,3 +799,19 @@ a.cat2{text-decoration:none;color:inherit}
 .lang-guide{border-top:1px solid var(--line);margin-top:4px;padding:8px 12px 4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .lang-guide span{width:100%;font-size:11.5px;color:var(--muted);font-weight:600}
 .lang-guide a{padding:4px 0!important;font-size:13.5px!important;color:var(--accent)!important;flex-direction:row!important}
+/* 공매 학교 */
+.school{padding:18px 0 6px}
+.school .section-head,.school .section-sub,.school .school-all{margin-left:16px;margin-right:16px}
+.school-row{gap:10px;padding:6px 16px 10px}
+.school-card{position:relative;flex:none;width:150px;min-height:128px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:var(--ink)}
+.school-card b{font-size:14.5px;line-height:1.4;word-break:keep-all}
+.sc-num{width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+.sc-done{display:none;position:absolute;right:12px;top:16px;font-size:11.5px;font-weight:800;color:var(--green)}
+.school-card.done{border-color:#A6E3C0;background:#F3FBF6}.school-card.done .sc-done{display:block}.school-card.done .sc-num{background:var(--green)}
+.school-all{display:inline-block;margin-top:2px}
+.gcard.done{border-color:#A6E3C0;background:#F3FBF6}
+.risk-guide{display:inline-block;margin-top:4px;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}
+.rel-guides .guide-links a{font-weight:700}
+.guide-btn{background:#EEF3FF!important;color:var(--accent)!important}
+.coll-guide{align-self:flex-start;text-decoration:none;display:inline-flex;align-items:center}
+@media (min-width:1024px){.school-card{width:170px}}

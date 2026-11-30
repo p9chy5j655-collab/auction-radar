@@ -912,7 +912,8 @@ function reportPage(items, results, demo, updatedAt) {
     '', '■ 감정가 대비 가장 싼 부동산 TOP 5', ...half.map(line),
     ...(cheap.length ? ['', '■ 주변 시세보다 싼 아파트·주택', ...cheap.map((it, i) => `${line(it, i)} · 시세의 ${it.mkt.ratio}%`)] : []),
     '', `데이터: 한국자산관리공사 온비드(${kdate(updatedAt)} 기준). 입찰 전 온비드 원문 공고를 꼭 확인하세요.`,
-    SITE ? `자세히 보기: ${SITE}/report` : ''
+    SITE ? `자세히 보기: ${SITE}/report` : '',
+    (() => { const ks = Object.keys(GUIDES); const k = ks[Math.floor(Date.now() / (7 * 864e5)) % ks.length]; return SITE ? `\n■ 이번 주 공매 학교: ${GUIDES[k]}\n${SITE}/guides/${k}` : ''; })()
   ].join('\n');
   return `<!doctype html>
 <html lang="ko">
@@ -1098,6 +1099,35 @@ function goodsCards(it, kw, place) {
 }
 
 let ASSET_V = '';
+// 공매 학교 가이드 10편 (content/guides). 물건 화면에서 필요한 순간에 연결해요.
+const GUIDES = {
+  'onbid-signup-certificate': '온비드 가입·인증서 준비', 'onbid-deposit-refund': '보증금 10%와 돌려받기', 'asset-types-onbid': '압류·수탁·국유재산 차이',
+  'rights-analysis-basics': '권리분석: 지워지는 권리·남는 권리', 'eviction-and-court-order': '명도 비용과 기간', 'car-auction-cost': '자동차 공매 이전등록 비용',
+  'luxury-goods-receipt': '금·명품·시계 공매 주의점', 'balance-payment-registration': '잔금과 등기 셀프 처리', 'small-budget-practice': '100만 원 이하로 연습하기',
+  'max-bid-formula': '최대 입찰가 계산 공식'
+};
+// 위험 신호 제목 → 설명해 주는 가이드
+const RISK_GUIDE = [
+  [/대항력|유치권|법정지상권|공유지분|주의 단어|비정상적으로 낮|분묘|맹지|위반 건축물/, 'rights-analysis-basics'],
+  [/명도|관리비/, 'eviction-and-court-order'], [/권리 물건/, 'asset-types-onbid'], [/농지취득|토지거래허가/, 'balance-payment-registration']
+];
+const riskGuide = (h) => { const m = RISK_GUIDE.find(([re]) => re.test(h)); return m ? m[1] : null; };
+// 이 물건에 맞는 가이드 3편
+function guidesFor(it) {
+  const G = it.cat === 'goods' || it.cat === 'car';
+  let list;
+  if (it.cat === 'car' && it.sub !== 'heavy') list = ['car-auction-cost', 'onbid-deposit-refund', 'max-bid-formula'];
+  else if (['gold', 'luxury'].includes(it.sub)) list = ['luxury-goods-receipt', 'onbid-deposit-refund', 'small-budget-practice'];
+  else if (it.sub === 'right') list = ['asset-types-onbid', 'onbid-deposit-refund', 'onbid-signup-certificate'];
+  else if (G) list = [it.min && it.min <= 1e6 ? 'small-budget-practice' : 'onbid-deposit-refund', 'onbid-signup-certificate', 'max-bid-formula'];
+  else list = ['rights-analysis-basics', it.cat === 'land' ? 'max-bid-formula' : 'eviction-and-court-order', 'balance-payment-registration'];
+  return list.filter((x) => GUIDES[x]);
+}
+function guideSection(it) {
+  const list = guidesFor(it);
+  return `<section class="card-block rel-guides"><h2>이 물건, 이것부터 알고 보세요</h2><div class="guide-links">${list.map((sl) => `<a href="/guides/${sl}">${esc(GUIDES[sl])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>`).join('')}</div><a class="link-btn" href="/guides/">공매 학교 10편 전체 →</a></section>`;
+}
+
 // 온비드 공고에 적힌 내용 (상세 API 원문). 지어낸 말 없이 원문을 그대로 보여줘요.
 function noticeSection(it) {
   const d = it.dtl;
@@ -1271,9 +1301,10 @@ ${isCar ? '' : `<a class="btn-outline" href="https://search.shopping.naver.com/s
 
 <section class="card-block">
 <h2>위험 신호</h2>
-${risks.length ? `<ul class="risks">${risks.map(([h, d]) => `<li><b>${esc(h)}</b><span>${esc(d)}</span></li>`).join('')}</ul>` : `<p class="ok-line">데이터상 눈에 띄는 위험 신호는 없어요. 그래도 ${G ? '공고문의 물건 상태·인도 조건은' : '공고문과 등기부는'} 꼭 확인하세요.</p>`}
+${risks.length ? `<ul class="risks">${risks.map(([h, d]) => { const gs = riskGuide(h); return `<li><b>${esc(h)}</b><span>${esc(d)}</span>${gs ? `<a class="risk-guide" href="/guides/${gs}">가이드: ${esc(GUIDES[gs])} →</a>` : ''}</li>`; }).join('')}</ul>` : `<p class="ok-line">데이터상 눈에 띄는 위험 신호는 없어요. 그래도 ${G ? '공고문의 물건 상태·인도 조건은' : '공고문과 등기부는'} 꼭 확인하세요.</p>`}
 </section>
 ${noticeSection(it)}
+${guideSection(it)}
 
 ${G ? (() => {
   const gd = goodsGuide(it, kw);
