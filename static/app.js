@@ -260,7 +260,7 @@
     t.push({ id: 'metro', label: '수도권 80% 이하', head: '수도권 집·상가, 감정가 80% 이하', sub: '서울·경기·인천의 집·상가 중 감정가의 80% 이하로 시작하는 물건이에요.', hidden: true });
     if (MODE === 'goods') t.push({ id: 'cheap', label: '시세보다 낮게', head: '같은 단지 실거래가보다 낮게 시작하는 아파트', sub: '최저가가 같은 단지 비슷한 면적 실거래 중간값의 85% 이하예요.', hidden: true });
     if (cond) t.unshift({ id: 'cond', label: '맞춤', head: '나에게 맞는 물건', sub: '' });
-    var n = Object.keys(liked).length;
+    var n = allItems.filter(function (i) { return liked[i.id]; }).length;
     if (n || st.tab === 'liked') t.push({ id: 'liked', label: '관심 ' + n, head: '관심 등록한 물건', sub: '동산·부동산 모두 모아 보여드려요. 마감이 지나면 사라져요.' });
     return t;
   }
@@ -453,6 +453,8 @@
     }).join('');
 
     var list = filtered();
+    lastList = list;
+    lastLabel = (st.q.trim() ? '‘' + st.q.trim() + '’ 검색' : cur.head) + fltDefs().filter(function (f) { return st.flt[f[0]]; }).map(function (f) { return ' · ' + f[1]; }).join('');
     var fe = document.getElementById('fchips');
     if (fe) {
       // 버튼마다 '누르면 몇 건'을 미리 보여줘요 (0건이면 누를 수 없게)
@@ -476,7 +478,9 @@
     $('more').hidden = list.length <= st.shown;
     $('more').textContent = '더 보기 (' + (list.length - st.shown).toLocaleString('ko-KR') + '건 남음)';
 
-    var n = Object.keys(liked).length;
+    // 관심 개수는 아직 진행 중인 물건만 세요 (끝난 물건은 결과 알림 뒤 정리돼요)
+    var liveL = {}; allItems.forEach(function (i) { if (liked[i.id]) liveL[i.id] = 1; });
+    var n = Object.keys(liveL).length;
     $('likedCount').hidden = !n; $('likedCount').textContent = n;
     $('clearQ').hidden = !st.q;
   }
@@ -593,7 +597,17 @@
   }
   // 같은 건물의 다른 호수·면적처럼 이름이 거의 같은 물건을 하나로 봐요 (숫자·면적·괄호 빼고 비교)
   function baseName(x) { return String(x.t || '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/[\d.,]+\s*(㎡|평|호|층|동|번지)?/g, '').replace(/\s+/g, ''); }
-  var quizOpened = false;
+  var quizOpened = false, lastList = [], lastLabel = '';
+  // 물건을 누르면 지금 보던 목록 순서를 기억해 둬요 (상세 화면의 '다음 물건'용)
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="/item/"]'); if (!a) return;
+    try {
+      var ids = lastList.slice(0, 300).map(function (i) { return i.id; });
+      var label = lastLabel;
+      // 목록 밖(진열장·오늘의 한 점)에서 눌렀으면 그 물건을 맨 앞에 두고 이어서 목록을 보여줘요
+      sessionStorage.setItem('ar_ctx', JSON.stringify({ ids: ids, label: label }));
+    } catch (er) { /* 무시 */ }
+  }, true);
   function renderShelves(closing) {
     if (!document.getElementById('shelves')) return;
     var items = data.items, shelves = [];
@@ -1063,6 +1077,45 @@
     $('updated').textContent = '물건을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
     $('list').innerHTML = '<div class="empty">물건을 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침해 주세요.</div>';
   }
+  // 관심·예측했던 물건이 끝나면 실제 낙찰가를 알려줘요 (data/sold.json: 최근 2주 결과)
+  function checkSold() {
+    var preds = store.get('ar_pred', {}), seenS = store.get('ar_sold_seen', {});
+    var live = {}; allItems.forEach(function (i) { live[i.id] = 1; });
+    var ask = Object.keys(liked).concat(Object.keys(preds)).filter(function (k, i, a) { return a.indexOf(k) === i && !live[k] && !seenS[k]; });
+    if (!ask.length) return;
+    getJson('data/sold.json').then(function (sold) {
+      var msgs = [], now = Date.now();
+      ask.forEach(function (id) {
+        var r = sold[id], p = preds[id];
+        if (!r) {
+          // 결과가 아직 없는 오래된 관심 물건은 조용히 정리해요 (45일)
+          if (liked[id] && now - liked[id] > 45 * 864e5) delete liked[id];
+          if (p && now - p.at > 45 * 864e5) delete preds[id];
+          return;
+        }
+        var name = (p && p.t) || r[5] || '관심 물건';
+        var who = liked[id] && p ? '관심·예측한' : p ? '예측한' : '관심 등록한';
+        var line;
+        if (r[6]) line = who + ' ‘' + esc(name) + '’ → <b>유찰</b> (아무도 입찰하지 않았어요). 다음 회차에 더 싸게 다시 나올 수 있어요.';
+        else {
+          line = who + ' ‘' + esc(name) + '’ → <b>' + won(r[0]) + '원</b>에 낙찰' + (r[2] ? ' (감정가의 ' + r[2] + '%' + (r[3] ? ', ' + r[3] + '명 경쟁' : '') + ')' : '');
+          if (p) { var err = Math.round(Math.abs(p.v - r[0]) / r[0] * 100); line += '<br>내 예측 ' + won(p.v) + '원 · 오차 ' + err + '%' + (err <= 5 ? '<span class="hit">거의 맞혔어요!</span>' : ''); }
+        }
+        msgs.push([id, line]);
+      });
+      store.set('ar_liked', liked); store.set('ar_pred', preds);
+      if (!msgs.length) return;
+      var box = document.createElement('section');
+      box.className = 'sold-note'; box.setAttribute('role', 'status');
+      box.innerHTML = '<h3>지난번에 본 물건, 이렇게 끝났어요</h3><ul>' + msgs.slice(0, 5).map(function (m) { return '<li>' + m[1] + '</li>'; }).join('') + '</ul><button type="button">확인했어요</button>';
+      var anchor = document.getElementById('pick');
+      if (anchor) anchor.parentNode.insertBefore(box, anchor); else return;
+      box.querySelector('button').addEventListener('click', function () {
+        msgs.forEach(function (m) { seenS[m[0]] = now; delete liked[m[0]]; delete preds[m[0]]; });
+        store.set('ar_sold_seen', seenS); store.set('ar_liked', liked); store.set('ar_pred', preds); box.remove(); render();
+      });
+    }).catch(function () { /* 결과 파일이 없으면 넘어가요 */ });
+  }
   var getJson = function (u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
   var full = getJson('data/items.json');
   // 구경 화면은 가벼운 첫 화면 데이터로 먼저 그리고, 전체 목록은 받아지는 대로 바꿔요
@@ -1074,9 +1127,7 @@
     if (d.partial) full.then(function (fd) {
       var keepPick = shownPickId;
       setData(fd);
-      var ids = {}; fd.items.forEach(function (i) { ids[i.id] = 1; });
-      Object.keys(liked).forEach(function (k) { if (!ids[k]) delete liked[k]; });
-      store.set('ar_liked', liked);
+      checkSold();
       shownPickId = keepPick;
       render(); renderCircles();
       // 전체 목록이 오면 부동산 진열과 카드도 다시 채워요 (첫 화면 데이터에 없던 물건 반영)
@@ -1084,9 +1135,7 @@
       renderShelves(closing2); var rd = document.getElementById('reDeals'); if (rd) rd.hidden = true; renderDeals();
     }).catch(function () { /* 전체 목록을 못 받아도 첫 화면은 그대로 */ });
     else {
-      var ids = {}; d.items.forEach(function (i) { ids[i.id] = 1; });
-      Object.keys(liked).forEach(function (k) { if (!ids[k]) delete liked[k]; });
-      store.set('ar_liked', liked);
+      checkSold();
     }
   }).catch(loadFail);
 })();

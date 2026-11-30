@@ -856,3 +856,25 @@ a.cat2{text-decoration:none;color:inherit}
 .rscale{position:relative;height:12px;margin:2px 0 4px;border-radius:6px;background:linear-gradient(90deg,#EEF3FF 0 40%,#FFF1E8 40% 100%)}
 .rscale .rs-ref{position:absolute;left:40%;top:-2px;bottom:-2px;border-left:2px dashed #6B7280}
 .rscale b{position:absolute;top:1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;border:2px solid #fff;box-sizing:content-box;top:-1px}
+/* 다음 물건 넘기기 */
+.bottom-bar.has-nav{flex-wrap:wrap;row-gap:8px;padding-top:8px}
+.navrow{flex:0 0 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px}
+.navrow a,.navrow .off{flex:none;min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:10px;background:var(--soft);color:var(--ink);font-weight:800;text-decoration:none}
+.navrow .nav-next{background:var(--ink);color:#fff}
+.navrow .off{opacity:.4}
+.nav-pos{flex:1;min-width:0;text-align:center;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.has-navrow .app{padding-bottom:150px}
+/* 낙찰가 예측 */
+.pred-row{display:flex;gap:8px;align-items:center}
+.pred-row .input-row{flex:1}
+.pred-saved{font-size:16px}
+.pred-saved b{color:var(--orange)}
+/* 결과 알림 */
+.sold-note{margin:12px 16px 0;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.sold-note h3{margin:0;font-size:15px}
+.sold-note ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.sold-note li{font-size:14px;line-height:1.55}
+.sold-note li b{color:var(--orange)}
+.sold-note .hit{display:inline-block;margin-left:4px;font-size:12px;font-weight:800;color:var(--green)}
+.sold-note button{align-self:flex-end;border:0;background:none;color:var(--muted);font-size:13px;font-weight:700;min-height:36px;cursor:pointer}
+body.has-navrow .toast{bottom:150px}

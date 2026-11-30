@@ -494,6 +494,7 @@ function ymdKst(offsetDays) {
   const d = new Date(Date.now() + 9 * 3600e3 + offsetDays * 864e5);
   return d.toISOString().slice(0, 10).replace(/-/g, '');
 }
+const SOLD_RAW = new Map();
 async function fetchResults() {
   const out = [];
   const seenPb = new Set();
@@ -512,6 +513,8 @@ async function fetchResults() {
           const price = pickPrice(r);
           const appr = num(r.apslEvlAmt);
           const stat = `${r.pbctStatNm || ''}${r.bidRsltNm || ''}${r.pbctStatCd || ''}`;
+          // 관심·예측 물건 결과 알림용: 물건마다 낙찰/유찰을 따로 기억해요 (아래 공고 단위 중복 제거와 상관없이)
+          if (r.cltrMngNo && r.pbctCdtnNo != null) SOLD_RAW.set(`${r.cltrMngNo}_${r.pbctCdtnNo}`, { p: price || 0, a: appr || 0, b: pickBidders(r) || 0, d: parseKst(r.opbdDt || r.opbdDtm || r.cltrOpbdDt || ''), f: !price || /유찰|취소|0011|0012/.test(stat) });
           if (!price || !appr || /유찰|취소|0011|0012/.test(stat)) continue;
           const rate0 = Math.round((price / appr) * 100);
           if (rate0 < 20 || rate0 > 300) continue;
@@ -1519,6 +1522,25 @@ async function main() {
   const gList = items.filter((it) => it.cat === 'goods' || it.cat === 'car');
   const rList = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car')).sort((a, b) => prio(b) - prio(a)).slice(0, Math.max(0, LIST_MAX - gList.length));
   const listed = [...gList, ...rList];
+  // 관심·예측 물건 결과 알림: 최근 40일 안에 사이트에 올라왔던 물건의 낙찰/유찰 결과만 data/sold.json에 모아요
+  if (!demo) {
+    const seenFile = path.join(CACHE, 'seen-ids.json');
+    let seen = {};
+    try { seen = JSON.parse(await fs.readFile(seenFile, 'utf8')); } catch { /* 처음 */ }
+    const today = Math.floor(Date.now() / 864e5);
+    for (const it of items) seen[it.id] = [String(it.t).slice(0, 40), today];
+    for (const [k, v] of Object.entries(seen)) if (today - v[1] > 40) delete seen[k];
+    await fs.mkdir(CACHE, { recursive: true });
+    await fs.writeFile(seenFile, JSON.stringify(seen));
+    const sold = {};
+    for (const [id, r] of SOLD_RAW) {
+      if (!seen[id]) continue;
+      sold[id] = r.f ? [0, r.a, 0, 0, r.d ? r.d.slice(0, 10) : '', seen[id][0], 1] : [r.p, r.a, r.a ? Math.round(r.p / r.a * 100) : 0, r.b, r.d ? r.d.slice(0, 10) : '', seen[id][0]];
+    }
+    await fs.mkdir(path.join(DIST, 'data'), { recursive: true });
+    await fs.writeFile(path.join(DIST, 'data', 'sold.json'), JSON.stringify(sold));
+    log(`낙찰 결과 알림용: 본 적 있는 물건 ${Object.keys(seen).length}건 중 결과 ${Object.keys(sold).length}건`);
+  }
   // 목록에 보이는 물건의 사진만 받아요 (파일 수·용량 관리)
   if (!demo) {
     // 동산·차량과 우선순위 높은 부동산부터 큰 사진을 찾아요

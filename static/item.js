@@ -371,3 +371,64 @@
     backA.addEventListener('click', function (e) { e.preventDefault(); history.back(); });
   }
 })();
+
+// ---------- 오래 머물게: 다음 물건 넘기기 · 낙찰가 예측 ----------
+(function () {
+  var it = JSON.parse(document.getElementById('item-data').textContent);
+  var get = function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  var set = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 무시 */ } };
+  var won = function (v) { if (v == null) return '-'; var m = Math.round(v / 1e4); if (m >= 1e4) { var e = Math.floor(m / 1e4), r = m % 1e4; return e + '억' + (r ? ' ' + r.toLocaleString('ko-KR') + '만' : '') + '원'; } return m.toLocaleString('ko-KR') + '만원'; };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  // 1) 다음 물건: 목록에서 들어왔으면 그 목록 순서대로 이전·다음으로 넘겨요 (옆으로 밀어도 돼요)
+  var ctx = null;
+  try { ctx = JSON.parse(sessionStorage.getItem('ar_ctx') || 'null'); } catch (e) { ctx = null; }
+  var bar = document.querySelector('.bottom-bar');
+  if (ctx && ctx.ids && ctx.ids.length > 1 && bar) {
+    var i = ctx.ids.indexOf(it.id);
+    if (i === -1) { ctx.ids.unshift(it.id); i = 0; try { sessionStorage.setItem('ar_ctx', JSON.stringify(ctx)); } catch (e) { /* 무시 */ } }
+    var prev = i > 0 ? ctx.ids[i - 1] : null, next = i < ctx.ids.length - 1 ? ctx.ids[i + 1] : null;
+    var url = function (id) { return '/item/' + encodeURIComponent(id); };
+    var row = document.createElement('div');
+    row.className = 'navrow';
+    row.innerHTML = (prev ? '<a class="nav-prev" href="' + url(prev) + '" aria-label="이전 물건">‹ 이전</a>' : '<span class="nav-prev off">‹ 이전</span>') +
+      '<span class="nav-pos">' + esc(ctx.label || '목록') + ' · ' + (i + 1) + ' / ' + ctx.ids.length + '</span>' +
+      (next ? '<a class="nav-next" href="' + url(next) + '" aria-label="다음 물건">다음 물건 ›</a>' : '<span class="nav-next off">마지막</span>');
+    bar.insertBefore(row, bar.firstChild);
+    bar.classList.add('has-nav'); document.body.classList.add('has-navrow');
+    // 옆으로 밀기 (사진 넘기기·가로 목록 위에서는 동작하지 않아요)
+    var sx = null, sy = null;
+    document.addEventListener('touchstart', function (e) { if (e.target.closest('.gal, .scroller, input, textarea, .lang-menu')) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (sx == null) return;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 2) { var to = dx < 0 ? next : prev; if (to) location.href = url(to); }
+    }, { passive: true });
+  }
+
+  // 2) 낙찰가 예측: 입찰이 끝나기 전에 내 예상을 적어 두면, 마감 뒤 첫 화면에서 실제 낙찰가와 비교해 드려요
+  var ended = it.en && new Date(it.en).getTime() < Date.now();
+  var anchor = document.getElementById('maxbid');
+  if (!ended && it.min && anchor) {
+    var preds = get('ar_pred', {});
+    var mine = preds[it.id];
+    var sec = document.createElement('section');
+    sec.className = 'card-block pred';
+    var paint = function () {
+      mine = get('ar_pred', {})[it.id];
+      sec.innerHTML = '<h2>얼마에 팔릴 것 같아요?</h2>' +
+        (mine ? '<p class="pred-saved">내 예측 <b>' + won(mine.v) + '</b>' + (it.appr ? ' (감정가의 ' + Math.round(mine.v / it.appr * 100) + '%)' : '') + '</p><p class="muted small">마감 뒤 첫 화면에 들어오면 실제 낙찰가와 비교해 드려요.</p><button class="btn-outline" type="button" id="predEdit">예측 바꾸기</button>'
+          : '<p class="muted small">입찰 전에 낙찰가를 맞혀 보세요. 이 기기에만 저장되고, 마감 뒤 다시 오면 실제 낙찰가와 비교해 드려요.</p>' +
+            '<div class="pred-row"><label class="input-row sm" for="predIn"><input id="predIn" type="number" inputmode="numeric" min="' + Math.ceil(it.min / 1e4) + '" placeholder="최저 ' + Math.ceil(it.min / 1e4).toLocaleString('ko-KR') + '"><span>만원</span></label><button class="btn-primary" type="button" id="predSave">예측 저장</button></div>');
+      var sv = sec.querySelector('#predSave'), ed = sec.querySelector('#predEdit');
+      if (sv) sv.onclick = function () {
+        var v = parseFloat(sec.querySelector('#predIn').value) * 1e4;
+        if (!v || v < it.min) { var tt = document.getElementById('toast'); if (tt) { tt.textContent = '최저 입찰가(' + won(it.min) + ') 이상으로 적어 주세요.'; tt.classList.add('show'); setTimeout(function () { tt.classList.remove('show'); }, 2200); } return; }
+        var p = get('ar_pred', {}); p[it.id] = { v: v, t: it.t, at: Date.now(), en: it.en, appr: it.appr || null }; set('ar_pred', p); paint();
+      };
+      if (ed) ed.onclick = function () { var p = get('ar_pred', {}); delete p[it.id]; set('ar_pred', p); paint(); };
+    };
+    anchor.parentNode.insertBefore(sec, anchor.nextSibling);
+    paint();
+  }
+})();
