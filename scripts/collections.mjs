@@ -94,6 +94,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(p.title)} | 공매24</title>
 <meta name="description" content="${esc(desc)}">
+${p.list && p.list.filter(ok).length < 5 ? '<meta name="robots" content="noindex,follow">' : ''}
 ${SITE ? `<link rel="canonical" href="${esc(SITE)}/c/${p.slug === 'index' ? '' : esc(p.slug)}">` : ''}
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(desc)}">
@@ -220,5 +221,5 @@ ${foot}`);
     const q = bySlug.get(`${SD_SLUG[SD_SHORT(it.sd)]}-${T.key}`) || bySlug.get(`all-${T.key}`);
     return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 모아보기` } : null;
   };
-  return { urls: ['c/', ...pages.map((p) => `c/${p.slug}`)], count: written, collOf };
+  return { urls: ['c/', ...pages.filter((p) => p.list.filter(ok).length >= 5).map((p) => `c/${p.slug}`)], count: written, collOf };
 }

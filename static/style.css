@@ -1102,3 +1102,8 @@ body.af-lock{overflow:hidden}
 .af-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .af-rl{grid-column:1 / -1;font-size:14px;font-weight:700}
 .af-f.sm > span:first-child{font-size:12px;font-weight:600;color:var(--ink2)}
+/* 공매24 해설 */
+.insight{margin:12px 0 0;border-radius:14px;background:#FFF7ED;padding:12px 14px}
+.insight-k{display:block;font-size:12.5px;color:#C2410C;font-weight:800;margin-bottom:4px}
+.insight ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.insight li{font-size:14.5px;line-height:1.55;color:var(--ink)}

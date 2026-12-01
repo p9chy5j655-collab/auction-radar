@@ -894,6 +894,42 @@ function placeOf(it) {
   return m ? m[1] : '';
 }
 
+// 물건마다 달라지는 해설 3줄: 값, 다음 회차·시세, 같은 종류 낙찰 수준·주의점 (사실만, 단정하지 않게)
+let RES_BENCH = new Map();
+function setResBench(results) {
+  RES_BENCH = new Map();
+  const add = (k, r) => { if (!RES_BENCH.has(k)) RES_BENCH.set(k, []); RES_BENCH.get(k).push(r.rate); };
+  for (const r of results || []) {
+    if (!r.rate || !r.cat) continue;
+    if (r.cat === 'goods' || r.cat === 'car') { add(`g:${r.sub || r.cat}`, r); continue; }
+    add(`re:${r.cat}:${SD_SHORT(r.sd)}`, r); add(`re:${r.cat}`, r);
+  }
+}
+function benchOf(it) {
+  const keys = (it.cat === 'goods' || it.cat === 'car') ? [`g:${it.sub || it.cat}`] : [`re:${it.cat}:${SD_SHORT(it.sd)}`, `re:${it.cat}`];
+  for (const k of keys) { const a = RES_BENCH.get(k); if (a && a.length >= 5) { const x = [...a].sort((p, q) => p - q); return { n: x.length, med: x[x.length >> 1], local: k.split(':').length === 3 }; } }
+  return null;
+}
+function insightLines(it) {
+  const L = [];
+  const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
+  if (it.appr && it.min) {
+    if (it.min < it.appr) L.push(`감정가 ${won(it.appr)}짜리가 ${won(it.min)}(감정가의 ${it.rate}%)부터 시작해요${it.fails ? `. 지금까지 ${it.fails}번 팔리지 않아 값이 내려왔어요` : ''}.`);
+    else L.push(`감정가 ${won(it.appr)} 그대로 시작하는 ${it.fails ? `${it.fails + 1}번째 회차` : '첫 회차'} 물건이에요.`);
+  }
+  if (it.mkt && !isTrap(it)) L.push(`같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
+  else if (it.next && it.next.length) { const n = it.next[0]; L.push(`이번에 팔리지 않으면 ${kdate(n.en)} 마감 회차에 최저 ${won(n.min)}${n.rate ? `(${n.rate}%)` : ''}로 다시 나올 예정이에요.`); }
+  const b = benchOf(it);
+  if (b && it.rate) {
+    const area = b.local && it.sd ? `${SD_SHORT(it.sd)} ` : '';
+    L.push(`최근 2주 ${area}${what} 낙찰가는 감정가의 중간 ${b.med}%였어요${b.med > it.rate + 5 ? ` — 최저가보다 높게 써야 낙찰될 가능성이 있어요` : b.med < it.rate - 5 ? ` — 최저가 근처에서도 팔리지 않는 경우가 많았어요` : ''}.`);
+  } else {
+    const rk = risksOf(it).filter(([h]) => !/시세 비교 없음|명도/.test(h))[0]; // 모든 물건에 붙는 일반 안내는 빼고 이 물건만의 주의점
+    if (rk) L.push(`주의할 점: ${rk[0]}. ${rk[1]}`);
+  }
+  return L.slice(0, 3);
+}
+
 function plainSummary(it) {
   const parts = [];
   if (it.appr && it.min && it.appr > it.min) parts.push(`감정가보다 ${won(it.appr - it.min)} 싸게 시작해요`);
@@ -1269,7 +1305,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 </div>
 </div>
 ${it.next && it.next.length ? `<div class="next-rounds"><b>다음 회차 일정</b>${it.next.map((n) => `<span>${esc(kdate(n.en))} 마감 · 최저 ${won(n.min)}${n.rate ? ` (${n.rate}%)` : ''}</span>`).join('')}<small>이번에 안 팔리면 이 일정으로 다시 나와요. 값이 내려가는 만큼 경쟁도 생길 수 있어요.</small></div>` : ''}
-<p class="plain">${G && it.appr && it.min && it.appr > it.min ? `감정가 ${won(it.appr)}짜리가 <b>${won(it.min)}</b>부터 시작해요. ` : ''}${esc(plainSummary(it))}</p>
+${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
 <details class="glossary"><summary>이 말이 무슨 뜻이에요?</summary>
 <dl>
@@ -1596,7 +1632,9 @@ async function main() {
   }
   // 검색엔진에 내보낼 가치가 낮은 페이지(권리·재고, 함정 물건, 목록 밖이면서 사진 없는 물건)는 검색 제외
   { const listedIds = new Set(listed.map((x) => x.id));
-    for (const it of items) it.lowValue = (['right', 'stock'].includes(it.sub) || !!it.trap || (!listedIds.has(it.id) && !it.thumb)) || undefined; }
+    for (const it of items) it.lowValue = (['right', 'stock'].includes(it.sub) || !!it.trap || (!listedIds.has(it.id) && !it.thumb)
+      // 사진도, 공고 내용도, 시세 비교도 없는 '숫자만 있는' 페이지는 검색에서 빼요 (가치 없는 콘텐츠로 보이지 않게)
+      || (!it.thumb && !it.dtl && !it.mkt)) || undefined; }
   // 카톡 공유 카드: 동산·차량(권리·재고 제외)과 우선순위 높은 부동산 600건만 만들어요 (scripts/og.py가 그림을 그려요)
   const OG_MAX_RE = Number(process.env.OG_MAX_RE || 600);
   const ogTargets = [...gList.filter((it) => !['right', 'stock'].includes(it.sub)), ...rList.slice(0, OG_MAX_RE)].filter((it) => it.min);
@@ -1694,6 +1732,7 @@ async function main() {
   const guides = await buildGuides({ ROOT, DIST, SITE, ASSET_V });
   if (guides.count) log(`가이드 페이지 ${guides.count}편 (/guides/)`);
   for (const it of items) it._coll = coll.collOf(it);
+  setResBench(results);
 
   for (const it of items) {
     const Gx = it.cat === 'goods' || it.cat === 'car';
