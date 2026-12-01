@@ -1107,3 +1107,9 @@ body.af-lock{overflow:hidden}
 .insight-k{display:block;font-size:12.5px;color:#C2410C;font-weight:800;margin-bottom:4px}
 .insight ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .insight li{font-size:14.5px;line-height:1.55;color:var(--ink)}
+/* 내 예산: 종류 나누기 (전체·부동산·동산·차량) */
+.af-tchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#F1EEE8;border-radius:12px;padding:4px}
+.af-tchip{border:0;background:transparent;border-radius:9px;min-height:44px;font:inherit;font-size:14px;font-weight:700;color:var(--ink2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.2}
+.af-tchip em{font-style:normal;font-size:12px;font-weight:800;color:#1D4ED8}
+.af-tchip[aria-selected="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.af-tchip[disabled]{opacity:.4;cursor:default}

@@ -274,7 +274,7 @@
     t.push({ id: 'metro', label: '수도권 80% 이하', head: '수도권 집·상가, 감정가 80% 이하', sub: '서울·경기·인천의 집·상가 중 감정가의 80% 이하로 시작하는 물건이에요.', hidden: true });
     if (MODE === 'goods') t.push({ id: 'cheap', label: '시세보다 낮게', head: '같은 단지 실거래가보다 낮게 시작하는 아파트', sub: '최저가가 같은 단지 비슷한 면적 실거래 중간값의 85% 이하예요.', hidden: true });
     if (cond) t.unshift({ id: 'cond', label: '맞춤', head: '나에게 맞는 물건', sub: '' });
-    if (afP) t.unshift({ id: 'afford', label: '내 예산', head: '내 돈으로 살 수 있는 물건', sub: MODE === 'goods' ? (afP.carLoan ? '동산은 현금으로, 차는 신용대출(5년)까지 더해 계산했어요. 차는 취득세 약 7% 포함.' : '현금으로 바로 살 수 있는 동산·차예요. 차는 취득세 약 7%까지 더했어요.') : '집은 은행 경락잔금, 상가·토지는 비주택 경락잔금(2금융권 기준)으로 계산한 대략값이에요. 실제 한도는 심사에서 더 적을 수 있어요.' });
+    if (afP) t.unshift({ id: 'afford', label: '내 예산', head: '내 돈으로 살 수 있는 물건', sub: '부동산은 대출 규칙(LTV·DSR)까지, 동산은 현금으로, 차는 ' + (afP.carLoan ? '신용대출(5년)까지 더해' : '현금으로(취득세 약 7% 포함)') + ' 계산했어요. 실제 대출 한도는 심사에서 더 적을 수 있어요.' });
     var n = allItems.filter(function (i) { return liked[i.id]; }).length;
     if (n || st.tab === 'liked') t.push({ id: 'liked', label: '관심 ' + n, head: '관심 등록한 물건', sub: '동산·부동산 모두 모아 보여드려요. 마감이 지나면 사라져요.' });
     return t;
@@ -283,11 +283,11 @@
   function filtered() {
     var q = st.q.trim().toLowerCase();
     // 관심·맞춤은 화면(구경/부동산)과 상관없이 모든 물건에서 찾아요 ('내가 살 집'을 구경 화면에서 골라도 집이 나오게)
-    var source = (st.tab === 'liked' || st.tab === 'cond' || MODE === 'goods') ? allItems : data.items;
+    var source = (st.tab === 'liked' || st.tab === 'cond' || st.tab === 'afford' || MODE === 'goods') ? allItems : data.items;
     var hideRights = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked';
     // 구경 화면의 '전체'는 동산·차량만. 부동산은 부동산 칩·부동산 진열 줄의 '전체'로만 보여요
     var RE_TABS = ['halfre', 'under1', 'metro', 'cheap'];
-    var goodsOnly = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked' && st.tab !== 'cond' && RE_TABS.indexOf(st.tab) === -1;
+    var goodsOnly = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked' && st.tab !== 'cond' && st.tab !== 'afford' && RE_TABS.indexOf(st.tab) === -1;
     var qv = q ? qVariants(q) : null, pq = q ? parseQ(st.q) : null;
     var list = source.filter(function (it) {
       if (hideRights && isRight(it)) return false;
@@ -309,7 +309,7 @@
         case 'odd': return isOdd(it);
         case 'liked': return !!liked[it.id];
         case 'cond': return matchesCond(it, cond);
-        case 'afford': return !isRight(it) && afPass(it);
+        case 'afford': return !isRight(it) && (!st.aft || st.aft === 'all' || afType(it) === st.aft) && afPass(it);
         default: return true;
       }
     }).filter(function (it) { return passFlt(it); });
@@ -1114,8 +1114,11 @@
   }
   function afNearLim(P) { return Math.max(3e7, (P || afP).cash * 0.2); }
   function afCashOnly(it, r) { return r && r.ok && (r.kind === 'cash' || it.min + (r.costs || 0) <= afP.cash); }
-  function afPool() { return (MODE === 'goods' ? allItems.filter(isGd) : data.items).filter(function (i) { return i.min && !lowball(i) && !isRight(i); }); }
-  function afCount(P) { var n = 0; afPool().forEach(function (i) { var r = afOf(i, P); if (r && r.ok) n++; }); return n; }
+  // 종류: 부동산(re) · 동산(goods) · 차량(car). '내 예산' 탭은 화면(구경/부동산)과 상관없이 세 종류를 모두 다뤄요
+  function afType(it) { return it.cat === 'car' ? 'car' : it.cat === 'goods' ? 'goods' : 're'; }
+  var AF_TYPES = [['all', '전체'], ['re', '부동산'], ['goods', '동산'], ['car', '차량']];
+  function afPool(type) { type = type === undefined ? (st.aft || 'all') : type; return (allItems.length ? allItems : data.items).filter(function (i) { return i.min && !lowball(i) && !isRight(i) && (type === 'all' || afType(i) === type); }); }
+  function afCount(P) { var n = 0; afPool('all').forEach(function (i) { var r = afOf(i, P); if (r && r.ok) n++; }); return n; }
   function afBadge(it) {
     if (!afP) return '';
     var r = afOf(it); if (!r) return '';
@@ -1144,11 +1147,16 @@
     if (st.tab !== 'afford' || !afP) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
     var saved = st.afg || 'ok', pool = afPool(), cnt = {};
-    var groups = MODE === 'goods' ? [['ok', '살 수 있는 것'], ['near', '조금 부족']] : [['ok', '살 수 있는 것'], ['cash', '현금만으로'], ['loan', '대출 더해서'], ['near', '조금 부족']];
+    var aft = st.aft || 'all';
+    var groups = aft === 'goods' ? [['ok', '살 수 있는 것'], ['near', '조금 부족']] : [['ok', '살 수 있는 것'], ['cash', '현금만으로'], ['loan', aft === 'car' ? '신용대출 더해서' : '대출 더해서'], ['near', '조금 부족']];
+    if (!groups.some(function (g) { return g[0] === saved; })) { saved = 'ok'; st.afg = 'ok'; }
+    var tcnt = {};
+    AF_TYPES.forEach(function (t) { tcnt[t[0]] = afPool(t[0]).filter(afPass).length; });
     groups.forEach(function (g) { st.afg = g[0]; cnt[g[0]] = pool.filter(afPass).length; }); st.afg = saved;
     var maxes = afP.homes === 'own' ? '<p class="af-sumn">집이 있으면 새 주택 대출이 대부분 막혀 주택은 현금만으로 계산했어요.</p>'
       : '<div class="af-max"><div><span>서울·규제지역</span><b>' + afEok(AF.maxHouse(afP, 'reg')) + '</b></div><div><span>그 밖의 수도권</span><b>' + afEok(AF.maxHouse(afP, 'metro')) + '</b></div><div><span>지방</span><b>' + afEok(AF.maxHouse(afP, 'local')) + '</b></div></div><p class="af-sumn">대출을 더해 계산상 살 수 있는 집값 최대치 (최저가 낙찰 가정, 취득세·등기비 포함)</p>';
     el.innerHTML = '<div class="af-sumh"><span>현금 <b>' + afEok(afP.cash) + '</b>' + (afP.income ? ' · 연봉 <b>' + afEok(afP.income) + '</b>' : '') + ' 기준</span><span class="af-acts"><button type="button" class="link-btn" data-afopen="1">바꾸기</button><button type="button" class="link-btn af-reset" data-afreset="1">지우기</button></span></div>' + maxes +
+      '<div class="af-tchips" role="tablist" aria-label="종류">' + AF_TYPES.map(function (t) { return '<button type="button" role="tab" class="af-tchip" data-aft="' + t[0] + '" aria-selected="' + (aft === t[0]) + '"' + (tcnt[t[0]] || aft === t[0] ? '' : ' disabled') + '>' + t[1] + ' <em>' + tcnt[t[0]].toLocaleString('ko-KR') + '</em></button>'; }).join('') + '</div>' +
       '<div class="af-gchips">' + groups.map(function (g) { return '<button type="button" class="chip" data-afg="' + g[0] + '" aria-pressed="' + (saved === g[0]) + '"' + (cnt[g[0]] ? '' : ' disabled') + '>' + g[1] + ' <em>' + cnt[g[0]].toLocaleString('ko-KR') + '</em></button>'; }).join('') + '</div>' +
       '<p class="af-warn">계산 결과는 참고용이에요. 경락잔금대출은 은행마다 기준이 다르고, 세입자 몫을 빼는 방공제 등으로 한도가 줄 수 있어요. 입찰 전 은행 2~3곳에 꼭 물어보세요. 공매24는 대출을 중개하지 않아요.</p>';
   }
@@ -1207,6 +1215,7 @@
     $('afEntry').onclick = function () { if (afP) { st.afg = 'ok'; st.q = ''; if ($('q')) $('q').value = ''; go('afford', true); } else afOpen(); };
     $('afPill').onclick = afOpen;
     document.addEventListener('click', function (e) {
+      var tt = e.target.closest('[data-aft]'); if (tt) { st.aft = tt.dataset.aft; st.shown = PAGE; render(); return; }
       var g = e.target.closest('[data-afg]'); if (g) { st.afg = g.dataset.afg; st.shown = PAGE; render(); return; }
       if (e.target.closest('[data-afopen]')) afOpen();
       if (e.target.closest('[data-afreset]')) afReset();
