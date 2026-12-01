@@ -1,0 +1,17 @@
+name: push-setup (한 번만: 알림 저장소 준비)
+on:
+  workflow_dispatch:
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: KV 저장소 확인·생성
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx -y wrangler@3 kv namespace list || echo "LIST_FAILED"
+          npx -y wrangler@3 kv namespace list | grep -q '"title": "gongmae24-push"' || npx -y wrangler@3 kv namespace create gongmae24-push || echo "CREATE_FAILED"
+          npx -y wrangler@3 kv namespace list || true
