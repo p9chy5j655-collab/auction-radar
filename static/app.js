@@ -1148,7 +1148,7 @@
     groups.forEach(function (g) { st.afg = g[0]; cnt[g[0]] = pool.filter(afPass).length; }); st.afg = saved;
     var maxes = afP.homes === 'own' ? '<p class="af-sumn">집이 있으면 새 주택 대출이 대부분 막혀 주택은 현금만으로 계산했어요.</p>'
       : '<div class="af-max"><div><span>서울·규제지역</span><b>' + afEok(AF.maxHouse(afP, 'reg')) + '</b></div><div><span>그 밖의 수도권</span><b>' + afEok(AF.maxHouse(afP, 'metro')) + '</b></div><div><span>지방</span><b>' + afEok(AF.maxHouse(afP, 'local')) + '</b></div></div><p class="af-sumn">대출을 더해 계산상 살 수 있는 집값 최대치 (최저가 낙찰 가정, 취득세·등기비 포함)</p>';
-    el.innerHTML = '<div class="af-sumh"><span>현금 <b>' + afEok(afP.cash) + '</b>' + (afP.income ? ' · 연봉 <b>' + afEok(afP.income) + '</b>' : '') + ' 기준</span><button type="button" class="link-btn" data-afopen="1">조건 바꾸기</button></div>' + maxes +
+    el.innerHTML = '<div class="af-sumh"><span>현금 <b>' + afEok(afP.cash) + '</b>' + (afP.income ? ' · 연봉 <b>' + afEok(afP.income) + '</b>' : '') + ' 기준</span><span class="af-acts"><button type="button" class="link-btn" data-afopen="1">바꾸기</button><button type="button" class="link-btn af-reset" data-afreset="1">지우기</button></span></div>' + maxes +
       '<div class="af-gchips">' + groups.map(function (g) { return '<button type="button" class="chip" data-afg="' + g[0] + '" aria-pressed="' + (saved === g[0]) + '"' + (cnt[g[0]] ? '' : ' disabled') + '>' + g[1] + ' <em>' + cnt[g[0]].toLocaleString('ko-KR') + '</em></button>'; }).join('') + '</div>' +
       '<p class="af-warn">계산 결과는 참고용이에요. 경락잔금대출은 은행마다 기준이 다르고, 세입자 몫을 빼는 방공제 등으로 한도가 줄 수 있어요. 입찰 전 은행 2~3곳에 꼭 물어보세요. 공매24는 대출을 중개하지 않아요.</p>';
   }
@@ -1157,6 +1157,14 @@
     sh.hidden = false; $('afBack').hidden = false; document.body.classList.add('af-lock');
     afPreview();
     setTimeout(function () { var i = $('afCash'); if (i && !i.value) i.focus(); }, 60);
+  }
+  function afReset() {
+    AF.clear(); afP = null; afCache = {}; afKey = '';
+    ['afCash', 'afIncome', 'afDebt'].forEach(function (k) { var i = $(k); if (i) i.value = ''; });
+    var f = $('afFirst'); if (f) f.checked = false; $('afRate').value = AF.RULES.rate; afPreview();
+    afClose(); if (st.tab === 'afford') st.tab = 'top';
+    afRenderEntry(); renderHero(); if (typeof renderPick === 'function') renderPick(); render();
+    toast('입력한 예산을 지웠어요.');
   }
   function afClose() { var sh = document.getElementById('afford'); if (!sh) return; sh.hidden = true; $('afBack').hidden = true; document.body.classList.remove('af-lock'); }
   var afHomes = 'none', afT = 0;
@@ -1197,6 +1205,7 @@
     document.addEventListener('click', function (e) {
       var g = e.target.closest('[data-afg]'); if (g) { st.afg = g.dataset.afg; st.shown = PAGE; render(); return; }
       if (e.target.closest('[data-afopen]')) afOpen();
+      if (e.target.closest('[data-afreset]')) afReset();
     });
     afRenderEntry();
     if (location.hash === '#afford') afOpen();

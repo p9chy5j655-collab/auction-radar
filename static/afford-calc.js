@@ -1,5 +1,5 @@
 // 공매24 '내 돈으로 살 수 있는 물건' 계산 (첫 화면·부동산·상세 화면 공용)
-// 입력값(연봉·현금 등)은 이 기기(localStorage 'ar_afford')에만 저장하고 서버로 보내지 않아요.
+// 입력값(연봉·현금 등)은 이 창에만 잠시 기억하고(sessionStorage 'ar_afford') 서버로 보내지 않아요.
 // 대출 규칙은 아래 RULES 한곳에 모았어요. 정부 발표로 바뀌면 여기만 고치면 돼요. 결과는 '계산상' 참고값이에요.
 (function () {
   var RULES = {
@@ -83,7 +83,10 @@
     for (var k = 0; k < 40; k++) { var mid = (lo + hi) / 2, r = calc(it, P, mid); if (r && r.ok) lo = mid; else hi = mid; }
     return Math.floor(lo / 1e6) * 1e6;
   }
-  function load() { try { var v = localStorage.getItem('ar_afford'); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  function save(P) { try { localStorage.setItem('ar_afford', JSON.stringify(P)); } catch (e) { /* 저장 불가 */ } }
-  window.AFFORD = { RULES: RULES, calc: calc, maxHouse: maxHouse, load: load, save: save, isReg: isReg };
+  // 입력값은 이 창(탭)에서만 기억해요: 창을 닫으면 사라져요 (sessionStorage). 예전 버전이 남긴 값은 지워요.
+  try { localStorage.removeItem('ar_afford'); } catch (e) { /* 무시 */ }
+  function load() { try { var v = sessionStorage.getItem('ar_afford'); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function save(P) { try { sessionStorage.setItem('ar_afford', JSON.stringify(P)); } catch (e) { /* 저장 불가 */ } }
+  function clear() { try { sessionStorage.removeItem('ar_afford'); } catch (e) { /* 무시 */ } }
+  window.AFFORD = { RULES: RULES, calc: calc, maxHouse: maxHouse, load: load, save: save, clear: clear, isReg: isReg };
 })();
