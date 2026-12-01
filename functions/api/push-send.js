@@ -115,13 +115,14 @@ function buildMessages(rec, changes) {
   const liked = {};
   (rec.likedIds || []).forEach((id) => { liked[id] = 1; });
 
-  const drops = (changes.drops || []).filter((d) => liked[d.id]);
+  // 같은 물건이 유찰돼 다음 회차(새 번호)로 내려온 경우도 잡아요 (d.from: 예전 회차 번호들)
+  const drops = (changes.drops || []).filter((d) => liked[d.id] || (d.from || []).some((f) => liked[f]));
   if (drops.length) {
     const d = drops[0];
     const more = drops.length > 1 ? ` 외 ${drops.length - 1}건` : '';
     msgs.push({
       payload: {
-        title: '값이 내려갔어요',
+        title: d.from && d.from.length ? '관심 물건이 더 싸게 다시 나왔어요' : '값이 내려갔어요',
         body: `${short(d.t)} 최저 ${won(d.prev)} → ${won(d.min)}${more}`,
         url: `${SITE}/item/${encodeURIComponent(d.id)}`,
         tag: 'drop-' + d.id

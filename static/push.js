@@ -82,7 +82,9 @@
       if (!c || !c.vapidPublicKey) return { error: 'nopush' };
       var perm = Notification.permission;
       if (perm === 'denied') return { error: 'denied' };
-      var ask = perm === 'granted' ? Promise.resolve(perm) : Notification.requestPermission();
+      var ask = perm === 'granted' ? Promise.resolve(perm) : new Promise(function (res) {
+        try { var pr = Notification.requestPermission(function (v) { res(v); }); if (pr && pr.then) pr.then(res, function () { res('default'); }); } catch (er) { res('default'); }
+      });
       return ask.then(function (p) {
         if (p !== 'granted') return { error: 'denied' };
         return reg().then(function (r) {
@@ -90,6 +92,7 @@
             return s || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(c.vapidPublicKey) });
           });
         }).then(function (s) {
+          if (!s) return { error: 'fail' };
           return save(s, 'POST').then(function (ok) { return ok ? { ok: true } : { error: 'server' }; });
         });
       });
@@ -110,7 +113,7 @@
   // ---------- 화면 ----------
   var MSG = {
     ios: '아이폰·아이패드는 홈 화면에 추가한 뒤에 알림을 받을 수 있어요. 공유 버튼 → 홈 화면에 추가.',
-    denied: '브라우저가 알림을 막고 있어요. 주소창 옆 자물쇠(설정)에서 알림을 허용해 주세요.',
+    denied: '알림이 막혀 있어요. 주소창 왼쪽 자물쇠(또는 ⋮ → 설정 → 사이트 설정 → 알림)에서 gongmae24.com을 허용해 주세요.',
     unsupported: '이 브라우저는 알림을 지원하지 않아요.',
     nopush: '알림을 준비하지 못했어요. 잠시 뒤 다시 해 주세요.',
     server: '알림을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.',
@@ -153,7 +156,7 @@
         if (r && r.error) { say(m, MSG[r.error] || MSG.fail); return; }
         paintToggle();
         checkItemBtn();
-        say(m, x.wasOn ? '알림을 껐어요. 언제든 다시 켤 수 있어요.' : '알림을 준비했어요. 조건에 맞는 새 물건이 나오면 알려드릴게요.');
+        say(m, x.wasOn ? '이 기기의 공매24 알림을 모두 껐어요. 언제든 다시 켤 수 있어요.' : '알림을 준비했어요. 조건에 맞는 새 물건이 나오면 알려드릴게요.');
       });
       return;
     }
@@ -163,25 +166,25 @@
       e.preventDefault();
       var id = ib.getAttribute('data-id');
       var msg = $('pushItemMsg');
+      var x = store('ar_alert', {}) || {};
+      if (x[id]) {
+        // 이 물건만 끄기: 다른 물건·새 물건 알림은 그대로 두고 목록에서만 빼요
+        delete x[id]; setStore('ar_alert', x);
+        checkItemBtn(); say(msg, '이 물건 알림을 껐어요.');
+        sync();
+        return;
+      }
+      if (isIOS() && !standalone()) { say(msg, MSG.ios); return; }
       say(msg, '알림을 준비하고 있어요…');
+      x[id] = Date.now(); setStore('ar_alert', x);
       current().then(function (s) {
-        if (s) {
-          return drop(s.endpoint).then(function () {
-            return s.unsubscribe().catch(function () {}).then(function () {
-              var x = store('ar_alert', {}) || {}; delete x[id]; setStore('ar_alert', x);
-              return { ok: true, off: true };
-            });
-          });
-        }
-        var x = store('ar_alert', {}) || {}; x[id] = Date.now(); setStore('ar_alert', x);
-        return subscribe().then(function (r) {
-          if (r && r.error) { delete x[id]; setStore('ar_alert', x); }
-          return r;
-        });
+        // 이미 알림을 켜 둔 기기면 구독은 그대로 두고 물건 목록만 맞춰요
+        if (s) return save(s, 'POST').then(function (ok) { return ok ? { ok: true } : { error: 'server' }; });
+        return subscribe();
       }).then(function (r) {
-        if (r && r.error) { say(msg, MSG[r.error] || MSG.fail); return; }
-        say(msg, r && r.off ? '이 물건 알림을 껐어요.' : '이 물건 값이 내려가면 알려드릴게요.');
-        checkItemBtn();
+        if (r && r.error) { var y = store('ar_alert', {}) || {}; delete y[id]; setStore('ar_alert', y); say(msg, MSG[r.error] || MSG.fail); checkItemBtn(); return; }
+        say(msg, '이 물건 값이 내려가거나 다음 회차로 다시 나오면 알려드릴게요.');
+        checkItemBtn(); paintToggle();
       });
       return;
     }

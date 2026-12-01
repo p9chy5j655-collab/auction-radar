@@ -1513,18 +1513,29 @@ async function writeChanges(items, listed) {
   let prev = null;
   try { prev = JSON.parse(await fs.readFile(file, 'utf8')); } catch { prev = null; }
   const now = { generatedAt: new Date().toISOString(), news: [], drops: [] };
-  const cur = {};
+  const cur = {}, curKey = {};
   const pick = (it) => ({ id: it.id, t: it.t, min: it.min, prev: undefined, rate: it.rate, cat: it.cat, sub: it.sub || '', sd: it.sd, sgg: it.sgg, emd: it.emd, en: it.en });
-  for (const it of items) if (it.min != null) cur[it.id] = it.min;
-  if (prev && prev.v === 1 && prev.min) {
-    for (const it of listed) {
-      if (it.min == null) continue;
+  for (const it of items) if (it.min != null) { cur[it.id] = it.min; if (it.key) curKey[it.id] = it.key; }
+  if (prev && prev.min && (prev.v === 1 || prev.v === 2)) {
+    // 지난 빌드의 같은 물건(관리번호) 목록: 유찰되면 '다음 회차'가 새 id로 올라와서, 관리번호로 이어 줘요
+    const byKey = {};
+    if (prev.key) for (const [id, k] of Object.entries(prev.key)) { if (typeof prev.min[id] === 'number') (byKey[k] = byKey[k] || []).push(id); }
+    const seenDrop = new Set(), listedSet = new Set(listed.map((x) => x.id));
+    for (const it of items) {
+      if (it.min == null || ['right', 'stock'].includes(it.sub)) continue;
       const p = prev.min[it.id];
       if (typeof p === 'number') {
-        if (it.min < p) { const r = pick(it); r.prev = p; now.drops.push(r); }
-      } else {
-        now.news.push(pick(it));
+        if (it.min < p) { const r = pick(it); r.prev = p; now.drops.push(r); seenDrop.add(it.id); }
+        continue;
       }
+      // 처음 보는 id인데 같은 관리번호의 예전 회차가 더 비쌌으면: 다음 회차로 값이 내려가 다시 나온 것
+      const olds = (it.key && byKey[it.key]) || [];
+      const higher = olds.filter((oid) => oid !== it.id && prev.min[oid] > it.min);
+      if (higher.length && !seenDrop.has(it.id)) {
+        const r = pick(it); r.prev = Math.max(...higher.map((oid) => prev.min[oid])); r.from = higher.slice(0, 5); now.drops.push(r); seenDrop.add(it.id);
+        continue;
+      }
+      if (listedSet.has(it.id)) now.news.push(pick(it));
     }
   }
   // 처음 켜는 날(지난 기록 없음)에는 수천 건이 한꺼번에 알림으로 가지 않게, 기준만 저장하고 넘어가요
@@ -1534,7 +1545,7 @@ async function writeChanges(items, listed) {
     await fs.mkdir(path.join(DIST, 'data'), { recursive: true });
     await fs.writeFile(path.join(DIST, 'data', 'changes.json'), JSON.stringify(now));
     await fs.mkdir(CACHE, { recursive: true });
-    await fs.writeFile(file, JSON.stringify({ v: 1, at: now.generatedAt, min: cur }));
+    await fs.writeFile(file, JSON.stringify({ v: 2, at: now.generatedAt, min: cur, key: curKey }));
   } catch (e) { log('알림용 변화 기록 실패', e.message); }
   log(`알림용 변화: 새 물건 ${now.news.length}건, 값 내려간 물건 ${now.drops.length}건`);
 }
