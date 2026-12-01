@@ -1,4 +1,4 @@
-name: push-setup (한 번만: 알림 저장소 준비)
+name: "push-setup - 알림 저장소 준비(수동)"
 on:
   workflow_dispatch:
 jobs:
