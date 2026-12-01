@@ -81,7 +81,7 @@
 
 <section class="block" id="alert">
 <h2>나에게 맞는 물건 찾기</h2>
-<p class="muted small">세 가지만 고르면 맞춤 물건을 먼저 보여드려요. 다시 들어오면 조건에 맞는 새 물건이 몇 건인지 맨 위에 보여드려요. 답은 이 기기에만 저장되고 서버로 보내지 않아요.</p>
+<p class="muted small">세 가지만 고르면 맞춤 물건을 먼저 보여드려요. 다시 들어오면 조건에 맞는 새 물건이 몇 건인지 맨 위에 보여드려요. 고른 조건은 이 기기에만 저장돼요. 알림을 켤 때만 조건(예산·지역·목적)이 서버로 가고, 이름·연락처는 받지 않아요.</p>
 <div id="condForm">
 <div class="label" style="margin-bottom:8px">1. 어떤 목적으로 보세요?</div>
 <div class="chips" id="condPurpose"></div>
@@ -99,9 +99,25 @@
 <button class="btn-outline" id="condEdit">조건 바꾸기</button>
 </div>
 </div>
+<div class="push-box" id="pushBox">
+<div class="push-head"><b>조건에 맞는 새 물건, 알림으로 받을까요?</b><span class="push-free">무료 · 광고 없음</span></div>
+<p class="muted small">매시간 새로 올라온 물건 중 내 조건에 맞는 것만 골라 브라우저 알림으로 알려드려요. 조건은 언제든 바꾸거나 끌 수 있어요.</p>
+<button type="button" class="btn-outline" id="pushToggle" aria-pressed="false">새 물건 알림 받기</button>
+<span class="muted small push-msg" id="pushMsg" hidden></span>
+</div>
 </section>
 
 <div class="section-head" style="padding-top:28px"><h2>전체 물건 둘러보기</h2></div>
+<div class="viewbar" id="viewbar" role="group" aria-label="보기 방식">
+<button type="button" data-view="list" aria-pressed="true">목록으로 보기</button>
+<button type="button" data-view="map" aria-pressed="false">지도로 보기</button>
+<span class="muted small" id="mapCount"></span>
+</div>
+<div class="map-panel" id="mapPanel" hidden>
+<div class="kmap" id="kmap" role="application" aria-label="부동산 공매 지도"></div>
+<div class="map-legend"><span class="lg hot"></span>내 조건에 맞는 물건<span class="lg cold"></span>그 외 물건</div>
+<p class="muted small map-note" id="mapNote" hidden></p>
+</div>
 <nav class="tabs" id="tabs" role="tablist" aria-label="보기 전환" style="margin-top:0"></nav>
 <div class="filters" id="cats" aria-label="종류"></div>
 <div class="filters fchips" id="fchips" aria-label="조건"></div>
@@ -181,6 +197,8 @@
 </section>
 <script src="cal.js" defer></script>
 <script src="afford-calc.js" defer></script>
+<script src="push.js" defer></script>
+<script src="map.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

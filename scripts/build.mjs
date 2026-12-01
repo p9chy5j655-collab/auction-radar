@@ -1308,6 +1308,12 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 </div>
 </div>
 ${it.next && it.next.length ? `<div class="next-rounds"><b>다음 회차 일정</b>${it.next.map((n) => `<span>${esc(kdate(n.en))} 마감 · 최저 ${won(n.min)}${n.rate ? ` (${n.rate}%)` : ''}</span>`).join('')}<small>이번에 안 팔리면 이 일정으로 다시 나와요. 값이 내려가는 만큼 경쟁도 생길 수 있어요.</small></div>` : ''}
+<section class="card-block push-item" id="pushItemBox">
+<div class="push-head"><b>값이 내려가면 알려드릴까요?</b><span class="push-free">무료 · 광고 없음</span></div>
+<p class="muted small">이 물건이 유찰돼 최저 입찰가가 내려가면 브라우저 알림으로 알려드려요. 이름·연락처는 받지 않고, 언제든 끌 수 있어요.</p>
+<button type="button" class="btn-outline" id="pushItem" data-id="${esc(it.id)}" aria-pressed="false">값이 내려가면 알려줘</button>
+<span class="muted small push-msg" id="pushItemMsg" hidden></span>
+</section>
 ${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
 <details class="glossary"><summary>이 말이 무슨 뜻이에요?</summary>
@@ -1443,9 +1449,94 @@ ${SRC_KO}
 <script type="application/json" id="item-data">${JSON.stringify({ id: it.id, t: it.t, cat: it.cat, sub: it.sub || '', sd: it.sd || '', sgg: it.sgg || '', emd: it.emd || '', use: it.use || '', appr: it.appr, min: it.min, st: it.st, en: it.en, mkt: it.mkt || null, trap: !!isTrap(it), addr: ['goods', 'car'].includes(it.cat) ? '' : (it.addr || [it.sd, it.sgg, it.emd].filter(Boolean).join(' ')), place: placeOf(it), url: it.url }).replace(/</g, '\\u003c')}</script>
 <script src="../cal.js?v=${ASSET_V}" defer></script>
 <script src="../afford-calc.js?v=${ASSET_V}" defer></script>
+<script src="../push.js?v=${ASSET_V}" defer></script>
 <script src="../item.js?v=${ASSET_V}" defer></script>
 </body>
 </html>`;
+}
+
+// ---------- 지도 좌표 · 알림용 변화 기록 ----------
+// 온비드 물건명(addr)은 보통 '서울특별시 종로구 효제동 264, 265-7…'처럼 지번으로 시작해요.
+// 지번 부분만 잘라 카카오 주소 검색에 물어보고, 결과를 .cache/geo.json에 모아 둡니다.
+function geoQuery(it) {
+  const a = String(it.addr || '').replace(/\s+/g, ' ').trim();
+  const m = a.match(/^((서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주)\S*(\s+\S+?(시|군|구|읍|면|동|리|가|로|길))+\s+(산\s*)?\d+(-\d+)?)/);
+  return m ? m[1].trim() : '';
+}
+
+async function attachGeo(listed) {
+  const file = path.join(CACHE, 'geo.json');
+  let cache = {};
+  try { cache = JSON.parse(await fs.readFile(file, 'utf8')) || {}; } catch { cache = {}; }
+  const re = listed.filter((it) => it.cat !== 'goods' && it.cat !== 'car');
+  const pend = [];
+  for (const it of re) {
+    const q = geoQuery(it);
+    if (!q) continue;
+    it._geoq = q;
+    if (!(q in cache) && !pend.includes(q)) pend.push(q);
+  }
+  const MAX = Number(process.env.GEO_MAX_CALLS || 3000);
+  const uniq = pend.slice(0, MAX);
+  let asked = 0;
+  for (let i = 0; i < uniq.length; i += 25) {
+    const part = uniq.slice(i, i + 25);
+    try {
+      const res = await fetch(`${SITE}/api/geo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: part })
+      });
+      if (!res.ok) { log('지도 좌표: 주소 변환 통로 응답', res.status); break; }
+      const j = await res.json();
+      for (const q of part) { const v = j.r && j.r[q]; cache[q] = Array.isArray(v) ? v : 0; asked++; }
+    } catch (e) {
+      log('지도 좌표: 주소 변환 실패', e.message);
+      break;
+    }
+  }
+  let hit = 0;
+  for (const it of re) {
+    if (!it._geoq) continue;
+    const v = cache[it._geoq];
+    if (Array.isArray(v) && v.length === 2) { it.lat = Math.round(v[0] * 1e5) / 1e5; it.lng = Math.round(v[1] * 1e5) / 1e5; hit++; }
+    delete it._geoq;
+  }
+  try { await fs.mkdir(CACHE, { recursive: true }); await fs.writeFile(file, JSON.stringify(cache)); } catch { /* 캐시를 못 써도 빌드는 계속 */ }
+  log(`지도 좌표: 부동산 ${re.length}건 중 ${hit}건 (새로 물어본 주소 ${asked}건, 캐시 ${Object.keys(cache).length}개)`);
+}
+
+// 새로 올라온 물건(지난 빌드에 없던 id)과 값이 내려간 물건(최저가 하락)을 record로 남겨요.
+// 이 파일을 웹 푸시 발송기(/api/push-send)가 읽어 구독자에게 알려줍니다.
+async function writeChanges(items, listed) {
+  const file = path.join(CACHE, 'prev-min.json');
+  let prev = null;
+  try { prev = JSON.parse(await fs.readFile(file, 'utf8')); } catch { prev = null; }
+  const now = { generatedAt: new Date().toISOString(), news: [], drops: [] };
+  const cur = {};
+  const pick = (it) => ({ id: it.id, t: it.t, min: it.min, prev: undefined, rate: it.rate, cat: it.cat, sub: it.sub || '', sd: it.sd, sgg: it.sgg, emd: it.emd, en: it.en });
+  for (const it of items) if (it.min != null) cur[it.id] = it.min;
+  if (prev && prev.v === 1 && prev.min) {
+    for (const it of listed) {
+      if (it.min == null) continue;
+      const p = prev.min[it.id];
+      if (typeof p === 'number') {
+        if (it.min < p) { const r = pick(it); r.prev = p; now.drops.push(r); }
+      } else {
+        now.news.push(pick(it));
+      }
+    }
+  }
+  // 처음 켜는 날(지난 기록 없음)에는 수천 건이 한꺼번에 알림으로 가지 않게, 기준만 저장하고 넘어가요
+  now.news = now.news.slice(0, 300);
+  now.drops = now.drops.slice(0, 300);
+  try {
+    await fs.mkdir(path.join(DIST, 'data'), { recursive: true });
+    await fs.writeFile(path.join(DIST, 'data', 'changes.json'), JSON.stringify(now));
+    await fs.mkdir(CACHE, { recursive: true });
+    await fs.writeFile(file, JSON.stringify({ v: 1, at: now.generatedAt, min: cur }));
+  } catch (e) { log('알림용 변화 기록 실패', e.message); }
+  log(`알림용 변화: 새 물건 ${now.news.length}건, 값 내려간 물건 ${now.drops.length}건`);
 }
 
 // ---------- 메인 ----------
@@ -1561,7 +1652,7 @@ async function main() {
   await copyDir(path.join(ROOT, 'static'), DIST);
   // 고친 화면이 바로 보이도록: 스타일·스크립트 주소에 빌드 번호를 붙여 브라우저가 옛 파일을 쓰지 않게 해요
   const V = Date.now().toString(36);
-  const bust = (h) => h.replace(/(href|src)="(\.\.\/)?(style\.css|app\.js|item\.js)"/g, `$1="$2$3?v=${V}"`);
+  const bust = (h) => h.replace(/(href|src)="(\.\.\/)?(style\.css|app\.js|item\.js|push\.js|map\.js|cal\.js|afford-calc\.js)"/g, `$1="$2$3?v=${V}"`);
   for (const f of await fs.readdir(DIST)) if (f.endsWith('.html')) { const fp = path.join(DIST, f); await fs.writeFile(fp, bust(await fs.readFile(fp, 'utf8'))); }
   ASSET_V = V;
   // 카톡 미리보기 이미지는 절대 주소여야 잘 떠요
@@ -1594,6 +1685,12 @@ async function main() {
   const gList = items.filter((it) => it.cat === 'goods' || it.cat === 'car');
   const rList = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car')).sort((a, b) => prio(b) - prio(a)).slice(0, Math.max(0, LIST_MAX - gList.length));
   const listed = [...gList, ...rList];
+  // 지도에 찍을 부동산 좌표(주소 → 위경도)를 미리 계산해 두고,
+  // 지난 빌드와 비교해 '새 물건'·'값이 내려간 물건'을 data/changes.json에 남겨요 (웹 푸시 알림용)
+  if (!demo) {
+    await attachGeo(listed);
+    await writeChanges(items, listed);
+  }
   // 관심·예측 물건 결과 알림: 최근 40일 안에 사이트에 올라왔던 물건의 낙찰/유찰 결과만 data/sold.json에 모아요
   if (!demo) {
     const seenFile = path.join(CACHE, 'seen-ids.json');

@@ -1,0 +1,244 @@
+// 지난 빌드와 비교해 새로 올라온 물건·값이 내려간 물건을, 구독한 사람에게 웹 푸시로 보내요.
+// 호출은 Cloudflare Worker 크론(gongmae24-push-cron)이 10분마다 한 번 해요.
+// X-Push-Key 헤더가 PUSH_ADMIN_SECRET과 같아야 실행돼요.
+const SITE = 'https://gongmae24.com';
+const PRICES = {
+  any: { lo: 0, hi: Infinity },
+  u1: { lo: 0, hi: 1e8 },
+  u3: { lo: 1e8, hi: 3e8 },
+  u6: { lo: 3e8, hi: 6e8 },
+  o6: { lo: 6e8, hi: Infinity }
+};
+
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+}
+
+async function readJson(env, request) {
+  // 배포된 사이트의 data/changes.json을 그대로 읽어요 (같은 사이트 안이라 ASSETS로 바로)
+  const url = new URL('/data/changes.json', request.url);
+  try {
+    if (env.ASSETS) {
+      const res = await env.ASSETS.fetch(new Request(url.toString(), { headers: { 'Cache-Control': 'no-cache' } }));
+      if (res.ok) return await res.json();
+    }
+  } catch { /* 아래 네트워크 시도 */ }
+  const res = await fetch(url.toString(), { headers: { 'Cache-Control': 'no-cache' } });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const key = env.PUSH_ADMIN_SECRET || '';
+  if (!key) return json({ ok: false, error: 'no_secret' }, 503);
+  if (request.headers.get('X-Push-Key') !== key) return json({ ok: false, error: 'forbidden' }, 403);
+  const kv = env.PUSH_SUBS;
+  if (!kv) return json({ ok: false, error: 'no_kv' }, 503);
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return json({ ok: false, error: 'no_vapid' }, 503);
+
+  let body = {};
+  try { body = (await request.json()) || {}; } catch { body = {}; }
+  const changes = await readJson(env, request).catch(() => null);
+  if (!changes || !changes.generatedAt) return json({ ok: false, error: 'no_changes' }, 200);
+
+  const last = await kv.get('state:lastBuild');
+  if (!body.force && last === changes.generatedAt) {
+    return json({ ok: true, skipped: true, generatedAt: changes.generatedAt });
+  }
+
+  const list = await kv.list({ prefix: 'sub:', limit: 1000 });
+  const target = body.only ? list.keys.filter((k) => k.name === 'sub:' + body.only) : list.keys;
+  let sent = 0, failed = 0, removed = 0, matched = 0;
+  const errors = [];
+
+  for (const k of target.slice(0, 60)) {
+    const raw = await kv.get(k.name);
+    if (!raw) continue;
+    let rec;
+    try { rec = JSON.parse(raw); } catch { continue; }
+    const msgs = buildMessages(rec, changes);
+    if (!msgs.length) continue;
+    matched++;
+    let okAll = true;
+    for (const m of msgs) {
+      const r = await sendPush(rec, m, env);
+      if (r.ok) sent++;
+      else if (r.gone) { await kv.delete(k.name); removed++; okAll = false; break; }
+      else { failed++; okAll = false; if (errors.length < 5) errors.push(r.status + ' ' + (r.body || '').slice(0, 80)); }
+    }
+    // 살아 있는 구독은 만료 시계를 다시 감아요
+    if (okAll) await kv.put(k.name, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 200 }).catch(() => {});
+  }
+
+  // 모두 실패했으면 다음에 다시 시도할 수 있게 '보냈다' 표시를 남기지 않아요
+  if (failed === 0 || sent > 0) await kv.put('state:lastBuild', changes.generatedAt, { expirationTtl: 60 * 60 * 24 * 7 });
+  return json({ ok: true, generatedAt: changes.generatedAt, subs: list.keys.length, matched, sent, failed, removed, errors });
+}
+
+// ---------- 어떤 사람에게 무슨 알림을 보낼지 ----------
+function won(v) {
+  if (v == null) return '가격 미정';
+  const man = Math.round(v / 10000);
+  if (man >= 10000) {
+    const eok = Math.floor(man / 10000), rest = man % 10000;
+    return eok + '억' + (rest ? ' ' + rest.toLocaleString('en-US') + '만' : '');
+  }
+  return man.toLocaleString('en-US') + '만';
+}
+function short(t) {
+  const s = String(t || '').replace(/\s+/g, ' ').trim();
+  return s.length > 36 ? s.slice(0, 35) + '…' : s;
+}
+function shortSido(sd) {
+  const s = String(sd || '').replace(/특별자치시|특별자치도|특별시|광역시|도$/g, '');
+  return ({ 충청북: '충북', 충청남: '충남', 전라북: '전북', 전라남: '전남', 경상북: '경북', 경상남: '경남' })[s] || s || '기타';
+}
+function matchesCond(it, c) {
+  if (!c) return false;
+  const cat = it.cat || '';
+  if (c.purpose === 'live' && cat !== 'home') return false;
+  if (c.purpose === 'invest' && ['home', 'shop', 'land'].indexOf(cat) === -1) return false;
+  if (c.purpose === 'small' && (it.min == null || it.min > 1e8)) return false;
+  if (c.purpose === 'fun' && ['luxury', 'gold', 'elec', 'living', 'car', 'heavy'].indexOf(it.sub) === -1) return false;
+  if (c.sidos && c.sidos.length && c.sidos.indexOf(shortSido(it.sd)) === -1) return false;
+  const p = PRICES[c.price] || PRICES.any;
+  if (it.min == null) return c.price === 'any';
+  return it.min >= p.lo && it.min < p.hi;
+}
+
+function buildMessages(rec, changes) {
+  const msgs = [];
+  const liked = {};
+  (rec.likedIds || []).forEach((id) => { liked[id] = 1; });
+
+  const drops = (changes.drops || []).filter((d) => liked[d.id]);
+  if (drops.length) {
+    const d = drops[0];
+    const more = drops.length > 1 ? ` 외 ${drops.length - 1}건` : '';
+    msgs.push({
+      payload: {
+        title: '값이 내려갔어요',
+        body: `${short(d.t)} 최저 ${won(d.prev)} → ${won(d.min)}${more}`,
+        url: `${SITE}/item/${encodeURIComponent(d.id)}`,
+        tag: 'drop-' + d.id
+      }
+    });
+  }
+
+  const c = rec.alertCond;
+  if (c) {
+    const news = (changes.news || []).filter((n) => !liked[n.id] && matchesCond(n, c));
+    if (news.length) {
+      const n = news[0];
+      msgs.push({
+        payload: {
+          title: `조건에 맞는 새 물건 ${news.length}건`,
+          body: `${short(n.t)} 최저 ${won(n.min)}${n.rate ? ` · 감정가의 ${n.rate}%` : ''}${news.length > 1 ? ` 외 ${news.length - 1}건` : ''}`,
+          url: `${SITE}/realestate?tab=cond`,
+          tag: 'new-' + n.id
+        }
+      });
+    }
+  }
+  return msgs;
+}
+
+// ---------- Web Push (RFC 8291 aes128gcm + VAPID) ----------
+const te = new TextEncoder();
+
+function b64uToBytes(s) {
+  const t = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
+  const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  return b;
+}
+function bytesToB64u(bytes) {
+  let s = '';
+  const a = new Uint8Array(bytes);
+  for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function concat(...arrs) {
+  const out = new Uint8Array(arrs.reduce((n, a) => n + a.length, 0));
+  let o = 0;
+  for (const a of arrs) { out.set(a, o); o += a.length; }
+  return out;
+}
+async function hmac(keyBytes, data) {
+  const k = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, data));
+}
+async function hkdfExpand(prk, info, len) {
+  let t = new Uint8Array(0), out = new Uint8Array(0);
+  for (let i = 1; out.length < len; i++) {
+    t = await hmac(prk, concat(t, info, new Uint8Array([i])));
+    out = concat(out, t);
+  }
+  return out.slice(0, len);
+}
+
+async function encryptPayload(text, keys) {
+  const uaPub = b64uToBytes(keys.p256dh);
+  const auth = b64uToBytes(keys.auth);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+
+  const prkKey = await hmac(auth, shared);
+  const ikm = await hkdfExpand(prkKey, concat(te.encode('WebPush: info\0'), uaPub, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hmac(salt, ikm);
+  const cek = await hkdfExpand(prk, te.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdfExpand(prk, te.encode('Content-Encoding: nonce\0'), 12);
+
+  const plain = concat(te.encode(text), new Uint8Array([2]));
+  const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, aes, plain));
+
+  const rs = new Uint8Array([0, 0, 16, 0]); // 레코드 크기 4096
+  return concat(salt, rs, new Uint8Array([asPub.length]), asPub, ct);
+}
+
+async function vapidAuth(endpoint, env) {
+  const pub = b64uToBytes(env.VAPID_PUBLIC_KEY);
+  const d = b64uToBytes(env.VAPID_PRIVATE_KEY);
+  const jwk = { kty: 'EC', crv: 'P-256', x: bytesToB64u(pub.slice(1, 33)), y: bytesToB64u(pub.slice(33, 65)), d: bytesToB64u(d) };
+  const priv = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const head = bytesToB64u(te.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const claim = bytesToB64u(te.encode(JSON.stringify({
+    aud: new URL(endpoint).origin,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: env.VAPID_SUBJECT || 'mailto:woo13105685@gmail.com'
+  })));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, te.encode(head + '.' + claim)));
+  return { jwt: head + '.' + claim + '.' + bytesToB64u(sig), key: env.VAPID_PUBLIC_KEY };
+}
+
+async function sendPush(rec, msg, env) {
+  try {
+    const body = await encryptPayload(JSON.stringify(msg.payload), rec.keys);
+    const auth = await vapidAuth(rec.endpoint, env);
+    const res = await fetch(rec.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Encoding': 'aes128gcm',
+        'TTL': '86400',
+        'Urgency': msg.payload.urgency || 'normal',
+        'Authorization': 'vapid t=' + auth.jwt + ', k=' + auth.key
+      },
+      body
+    });
+    if (res.status === 404 || res.status === 410) return { ok: false, gone: true, status: res.status };
+    if (!res.ok) return { ok: false, status: res.status, body: await res.text().catch(() => '') };
+    return { ok: true, status: res.status };
+  } catch (e) {
+    return { ok: false, status: 0, body: String((e && e.message) || e) };
+  }
+}

@@ -1,5 +1,6 @@
 // 공매24 서비스워커: 화면은 빠르게, 데이터는 항상 최신으로
-const CACHE = 'ar-v4';
+// 알림(웹 푸시)은 화면을 열지 않아도 여기서 받아요.
+const CACHE = 'ar-v5';
 const SHELL = ['./', './guide', './icon.svg', './manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -15,5 +16,35 @@ self.addEventListener('fetch', (e) => {
       if (res.ok) caches.open(CACHE).then((c) => c.put(req, copy));
       return res;
     }).catch(() => caches.match(req).then((r) => r || caches.match('./')))
+  );
+});
+
+// ---------- 웹 푸시 알림 ----------
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: '공매24', body: e.data ? e.data.text() : '' }; }
+  const title = d.title || '공매24 알림';
+  const url = d.url || '/realestate';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url },
+    vibrate: [80, 40, 80]
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/realestate';
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        try { if (new URL(c.url).origin === location.origin) { c.focus(); if ('navigate' in c) c.navigate(url); return; } } catch (_) { /* 다른 창 */ }
+      }
+      return self.clients.openWindow(url);
+    })
   );
 });
