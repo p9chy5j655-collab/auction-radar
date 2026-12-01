@@ -70,8 +70,18 @@ await fs.writeFile(actFile, JSON.stringify(act, null, 1));
 let KW = {}; try { KW = JSON.parse(await fs.readFile('ops/kw-rank.json', 'utf8')); } catch { /* 아직 없음 */ }
 const rowOf = (d) => plan.rows.find((r) => r.date === d);
 const days7 = Array.from({ length: 7 }, (_, i) => kst(s.getTime() - i * 864e5 + 12 * 3600e3));
-const KEYS = [['visits', '일 방문'], ['search', '검색 유입'], ['pages', '검색 노출 페이지'], ['results', '낙찰 결과 페이지'], ['kw10', '검색어 10위 안(개)']];
+const KEYS = [['rank', '분야 순위(추정, 낮을수록 좋음)'], ['visits', '일 방문'], ['search', '검색 유입'], ['pages', '검색 노출 페이지'], ['results', '낙찰 결과 페이지'], ['kw10', '검색어 10위 안(개)']];
 const light = (p) => (p == null ? '⚪' : p >= 100 ? '🟢' : p >= 80 ? '🟡' : '🔴');
+// 분야 순위(추정): 최근 30일 방문(모자라면 7일 평균×30) vs 경쟁 사이트 월 방문 추정치. 모르는 곳은 우리보다 크다고 봐요.
+let comp = { sites: [] }; try { comp = JSON.parse(await fs.readFile('ops/competitors.json', 'utf8')); } catch { /* 없음 */ }
+const last = Object.keys(act).filter((d) => d <= day && act[d].visits != null).sort().slice(-30);
+const avg7 = (() => { const a = last.slice(-7).map((d) => act[d].visits); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; })();
+const month = last.length >= 30 ? last.reduce((x, d) => x + act[d].visits, 0) : Math.round(avg7 * 30);
+const rank = 1 + comp.sites.filter((c) => c.monthly == null || c.monthly > month).length;
+const unknown = comp.sites.filter((c) => c.monthly == null).length;
+const above = comp.sites.filter((c) => c.monthly != null && c.monthly > month).sort((a, b) => a.monthly - b.monthly)[0];
+act[day].rank = rank; act[day].month = month;
+await fs.writeFile(actFile, JSON.stringify(act, null, 1));
 const lines = [`# 공매24 목표 대비 실적 · ${day}`, '', `D-${Math.round((new Date('2027-03-01T00:00:00+09:00') - s) / 864e5)} · ${(rowOf(day) || {}).phase || '계획 기간 밖'}`, '', '| 지표 | 목표 | 실적 | 달성률 | 7일 평균 달성률 | 연속 🔴 |', '|---|---|---|---|---|---|'];
 const summary = {};
 for (const [k, name] of KEYS) {
@@ -79,14 +89,16 @@ for (const [k, name] of KEYS) {
   // 검색어 순위는 매주 월요일 작업이 kw10을 직접 기록해요 → 마지막 기록을 써요
   let v = act[day]?.[k];
   if (k === 'kw10' && v == null) { const last = Object.keys(KW).sort().reverse().find((d) => d <= day); v = last ? KW[last] : null; if (v != null) act[day].kw10 = v; }
-  const p = t ? (v == null ? null : Math.round((v / t) * 100)) : (v == null ? null : 100);
+  const ratio = (a, b) => (k === 'rank' ? b / a : a / b);
+  const p = t ? (v == null ? null : Math.round(ratio(v, t) * 100)) : (v == null ? null : 100);
   let a7 = 0, t7 = 0; for (const d of days7) { const r = rowOf(d); if (r && act[d]?.[k] != null) { a7 += act[d][k]; t7 += r[k]; } }
-  const p7 = t7 ? Math.round((a7 / t7) * 100) : null;
-  let red = 0; for (const d of [...Object.keys(act)].sort().reverse()) { const r = rowOf(d); if (!r || !r[k] || act[d]?.[k] == null) break; if (act[d][k] / r[k] < 0.8) red++; else break; }
+  const p7 = t7 ? Math.round(ratio(a7, t7) * 100) : null;
+  let red = 0; for (const d of [...Object.keys(act)].sort().reverse()) { const r = rowOf(d); if (!r || !r[k] || act[d]?.[k] == null) break; if (ratio(act[d][k], r[k]) < 0.8) red++; else break; }
   summary[k] = { t, v, p, p7, red };
   lines.push(`| ${name} | ${t ?? '-'} | ${v ?? '측정 못함'} | ${light(p)} ${p ?? '-'}% | ${light(p7)} ${p7 ?? '-'}% | ${red || ''} |`);
 }
 lines.push(`| 빌드 성공률 | 100% | ${build ?? '-'}% | ${light(build)} | | |`, `| 👍 비율(누적) | 80% | ${like ?? '-'}% | ${like == null ? '⚪' : light(Math.round(like / 0.8))} | | |`, '');
+lines.push(`분야 순위 계산: 월 방문 환산 ${month.toLocaleString('ko-KR')} · 경쟁 ${comp.sites.length}곳 중 추정치 없는 곳 ${unknown}곳은 우리보다 크다고 봄${above ? ` · 바로 위: ${above.name} 월 ${above.monthly.toLocaleString('ko-KR')}` : ''}`);
 lines.push(`검색 유입 내역: 네이버 ${naver}, 구글 ${google} · 페이지뷰 ${views ?? '-'}`);
 const ms = rowOf(day)?.milestone, msNext = plan.rows.find((r) => r.date > day && r.milestone);
 if (ms) lines.push(`오늘 마일스톤: ${ms}`);
