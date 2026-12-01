@@ -511,7 +511,7 @@ async function fetchResults() {
       for (let page = 1; page <= 25; page++) {
         const { items, total } = await callApi(RESULT_URL, {
           pageNo: page, numOfRows: 1000, resultType: 'json', cltrTypeCd: type, prptDivCd: PROP_CODES,
-          opbdDtStart: ymdKst(-14), opbdDtEnd: ymdKst(-1)
+          opbdDtStart: ymdKst(-14), opbdDtEnd: ymdKst(0)
         });
         if (page === 1 && items[0]) log(`입찰결과 필드: ${Object.keys(items[0]).join(',')}`);
         for (const r of items) {
