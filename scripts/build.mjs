@@ -918,11 +918,14 @@ function insightLines(it) {
     else L.push(`감정가 ${won(it.appr)} 그대로 시작하는 ${it.fails ? `${it.fails + 1}번째 회차` : '첫 회차'} 물건이에요.`);
   }
   if (it.mkt && !isTrap(it)) L.push(`같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
-  else if (it.next && it.next.length) { const n = it.next[0]; L.push(`이번에 팔리지 않으면 ${kdate(n.en)} 마감 회차에 최저 ${won(n.min)}${n.rate ? `(${n.rate}%)` : ''}로 다시 나올 예정이에요.`); }
+  else if (it.next && it.next.length) {
+    const n = it.next.find((x) => x.min && it.min && x.min < it.min) || it.next[0];
+    L.push(n.min && it.min && n.min < it.min ? `이번에 팔리지 않으면 ${kdate(n.en)} 마감 회차에 최저 ${won(n.min)}${n.rate ? `(${n.rate}%)` : ''}로 내려가 다시 나올 예정이에요.` : `이번에 팔리지 않아도 다음 회차(${kdate(n.en)} 마감)는 같은 가격으로 다시 나올 예정이에요.`);
+  }
   const b = benchOf(it);
   if (b && it.rate) {
     const area = b.local && it.sd ? `${SD_SHORT(it.sd)} ` : '';
-    L.push(`최근 2주 ${area}${what} 낙찰가는 감정가의 중간 ${b.med}%였어요${b.med > it.rate + 5 ? ` — 최저가보다 높게 써야 낙찰될 가능성이 있어요` : b.med < it.rate - 5 ? ` — 최저가 근처에서도 팔리지 않는 경우가 많았어요` : ''}.`);
+    L.push(`최근 2주 ${area}${what} ${b.n}건은 감정가의 중간 ${b.med}%에 낙찰됐어요${b.med > it.rate + 5 ? `. 지금 최저가(${it.rate}%)보다 높아서, 최저가로 쓰면 낙찰이 어려울 수 있어요` : b.med < it.rate - 15 ? `. 지금 최저가(${it.rate}%)보다 한참 낮아서, 유찰로 값이 더 내려간 뒤 팔리는 경우가 많았어요` : `. 지금 최저가(${it.rate}%)와 비슷한 수준이에요`}.`);
   } else {
     const rk = risksOf(it).filter(([h]) => !/시세 비교 없음|명도/.test(h))[0]; // 모든 물건에 붙는 일반 안내는 빼고 이 물건만의 주의점
     if (rk) L.push(`주의할 점: ${rk[0]}. ${rk[1]}`);
