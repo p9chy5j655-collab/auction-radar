@@ -1,0 +1,96 @@
+// 매일 아침 '목표 대비 실적' 집계 → kpi 브랜치(kpi/actuals.json, kpi/scorecard.md)에 쌓아요.
+// 목표는 ops/kpi-plan.json(2026-12-02 ~ 2027-03-01 일 단위), 실적은 공식 경로로만 모아요:
+//  방문·검색 유입 = Cloudflare Web Analytics, 검색 노출 페이지 = sitemap.xml, 낙찰 결과 페이지 = data/arc,
+//  빌드 성공률 = GitHub Actions, 만족도 = /api/feedback. 토큰·계정 정보는 출력하지 않아요.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+const SITE = 'https://gongmae24.com';
+const OUT = process.env.KPI_DIR || 'kpi-out';
+const plan = JSON.parse(await fs.readFile('ops/kpi-plan.json', 'utf8'));
+const kst = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+const day = process.env.KPI_DAY || kst(Date.now() - 864e5); // 어제(한국 시간)
+const s = new Date(`${day}T00:00:00+09:00`), e = new Date(s.getTime() + 864e5 - 1000);
+const get = async (u, j = true) => { try { const r = await fetch(u, { headers: { 'User-Agent': 'gongmae24-kpi' } }); return r.ok ? (j ? r.json() : r.text()) : null; } catch { return null; } };
+
+// 1) 방문·검색 유입
+async function cf(dims, limit) {
+  const query = `query($a: String!, $s: Time, $e: Time) { viewer { accounts(filter: { accountTag: $a }) {
+    rumPageloadEventsAdaptiveGroups(filter: { datetime_geq: $s, datetime_leq: $e, AND: [{ bot: 0 }, { requestHost: "gongmae24.com" }] }, limit: ${limit}, orderBy: [count_DESC]) { count sum { visits } dimensions { ${dims} } } } } }`;
+  try {
+    const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: `Bearer ${process.env.CF_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables: { a: process.env.CF_ACCOUNT, s: s.toISOString(), e: e.toISOString() } }) });
+    const j = await r.json(); return j.data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups || null;
+  } catch { return null; }
+}
+const SEARCH = /(^|\.)(google\.[a-z.]+|naver\.com|daum\.net|bing\.com|yahoo\.[a-z.]+|zum\.com|duckduckgo\.com)$/;
+const refs = await cf('refererHost', 100);
+const paths = await cf('requestPath', 10);
+let visits = null, views = null, search = null, naver = 0, google = 0;
+if (refs) {
+  visits = 0; views = 0; search = 0;
+  for (const r of refs) {
+    visits += r.sum.visits; views += r.count;
+    const h = r.dimensions.refererHost || '';
+    if (SEARCH.test(h)) { search += r.sum.visits; if (/naver/.test(h)) naver += r.sum.visits; if (/google/.test(h)) google += r.sum.visits; }
+  }
+}
+// 2) 검색 노출 페이지(사이트맵), 3) 낙찰 결과 페이지
+const sm = await get(`${SITE}/sitemap.xml`, false);
+const pages = sm ? (sm.match(/<loc>/g) || []).length : null;
+let results = 0, okShards = 0;
+await Promise.all(Array.from({ length: 64 }, async (_, i) => {
+  const d = await get(`${SITE}/data/arc/${String(i).padStart(2, '0')}.json`);
+  if (!d) return; okShards++;
+  for (const a of Object.values(d)) if (a.r && !a.r[4] && a.r[0]) results++;
+}));
+if (!okShards) results = null;
+// 4) 빌드 성공률(어제)
+let build = null;
+try {
+  const r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/update.yml/runs?per_page=100&created=${s.toISOString().slice(0, 19)}..${e.toISOString().slice(0, 19)}`, { headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' } });
+  const runs = (await r.json()).workflow_runs || [];
+  const done = runs.filter((x) => x.status === 'completed');
+  build = done.length ? Math.round((done.filter((x) => x.conclusion === 'success').length / done.length) * 100) : null;
+} catch { /* 없음 */ }
+// 5) 만족도(누적 👍 비율)
+const fb = await get(`${SITE}/api/feedback`);
+let like = null;
+if (fb?.react) { const up = Object.values(fb.react).reduce((a, x) => a + x.up, 0), dn = Object.values(fb.react).reduce((a, x) => a + x.down, 0); like = up + dn ? Math.round((up / (up + dn)) * 100) : null; }
+
+await fs.mkdir(OUT, { recursive: true });
+const actFile = path.join(OUT, 'actuals.json');
+let act = {};
+try { act = JSON.parse(await fs.readFile(actFile, 'utf8')); } catch { /* 처음 */ }
+const prev = act[day] || {};
+act[day] = { ...prev, visits, views, search, naver, google, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, at: new Date().toISOString() };
+await fs.writeFile(actFile, JSON.stringify(act, null, 1));
+
+// 점수표: 어제 실적 vs 어제 목표, 7일 평균 vs 7일 평균 목표, 빨간불 연속 일수
+const rowOf = (d) => plan.rows.find((r) => r.date === d);
+const days7 = Array.from({ length: 7 }, (_, i) => kst(s.getTime() - i * 864e5 + 12 * 3600e3));
+const KEYS = [['visits', '일 방문'], ['search', '검색 유입'], ['pages', '검색 노출 페이지'], ['results', '낙찰 결과 페이지'], ['kw10', '검색어 10위 안(개)']];
+const light = (p) => (p == null ? '⚪' : p >= 100 ? '🟢' : p >= 80 ? '🟡' : '🔴');
+const lines = [`# 공매24 목표 대비 실적 · ${day}`, '', `D-${Math.round((new Date('2027-03-01T00:00:00+09:00') - s) / 864e5)} · ${(rowOf(day) || {}).phase || '계획 기간 밖'}`, '', '| 지표 | 목표 | 실적 | 달성률 | 7일 평균 달성률 | 연속 🔴 |', '|---|---|---|---|---|---|'];
+const summary = {};
+for (const [k, name] of KEYS) {
+  const t = rowOf(day)?.[k];
+  // 검색어 순위는 매주 월요일 작업이 kw10을 직접 기록해요 → 마지막 기록을 써요
+  let v = act[day]?.[k];
+  if (k === 'kw10' && v == null) { const last = Object.keys(act).sort().reverse().find((d) => d <= day && act[d].kw10 != null); v = last ? act[last].kw10 : null; }
+  const p = t ? (v == null ? null : Math.round((v / t) * 100)) : (v == null ? null : 100);
+  let a7 = 0, t7 = 0; for (const d of days7) { const r = rowOf(d); if (r && act[d]?.[k] != null) { a7 += act[d][k]; t7 += r[k]; } }
+  const p7 = t7 ? Math.round((a7 / t7) * 100) : null;
+  let red = 0; for (const d of [...Object.keys(act)].sort().reverse()) { const r = rowOf(d); if (!r || !r[k] || act[d]?.[k] == null) break; if (act[d][k] / r[k] < 0.8) red++; else break; }
+  summary[k] = { t, v, p, p7, red };
+  lines.push(`| ${name} | ${t ?? '-'} | ${v ?? '측정 못함'} | ${light(p)} ${p ?? '-'}% | ${light(p7)} ${p7 ?? '-'}% | ${red || ''} |`);
+}
+lines.push(`| 빌드 성공률 | 100% | ${build ?? '-'}% | ${light(build)} | | |`, `| 👍 비율(누적) | 80% | ${like ?? '-'}% | ${like == null ? '⚪' : light(Math.round(like / 0.8))} | | |`, '');
+lines.push(`검색 유입 내역: 네이버 ${naver}, 구글 ${google} · 페이지뷰 ${views ?? '-'}`);
+const ms = rowOf(day)?.milestone, msNext = plan.rows.find((r) => r.date > day && r.milestone);
+if (ms) lines.push(`오늘 마일스톤: ${ms}`);
+if (msNext) lines.push(`다음 마일스톤: ${msNext.date} ${msNext.milestone}`);
+const worst = Object.entries(summary).filter(([, x]) => x.p != null && x.p < 100).sort((a, b) => a[1].p - b[1].p).map(([k]) => KEYS.find((x) => x[0] === k)[1]);
+lines.push('', `가장 뒤처진 지표: ${worst.slice(0, 2).join(', ') || '없음'}`);
+await fs.writeFile(path.join(OUT, 'scorecard.md'), lines.join('\n') + '\n');
+await fs.writeFile(path.join(OUT, 'summary.json'), JSON.stringify({ day, ...summary, build, like }, null, 1));
+console.log(lines.join('\n'));
