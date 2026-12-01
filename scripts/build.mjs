@@ -1197,7 +1197,7 @@ function guidesFor(it) {
 }
 function guideSection(it) {
   const list = guidesFor(it);
-  return `<section class="card-block rel-guides"><h2>이 물건, 이것부터 알고 보세요</h2><div class="guide-links">${list.map((sl) => `<a href="/guides/${sl}">${esc(GUIDES[sl])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>`).join('')}</div><a class="link-btn" href="/guides/">공매 학교 10편 전체 →</a></section>`;
+  return `<section class="card-block rel-guides"><h2>이 물건, 이것부터 알고 보세요</h2><div class="guide-links">${list.map((sl) => `<a href="/guides/${sl}">${esc(GUIDES[sl])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>`).join('')}</div><a class="link-btn" href="/guides/">공매 학교 가이드 전체 →</a></section>`;
 }
 
 // 온비드 공고에 적힌 내용 (상세 API 원문). 지어낸 말 없이 원문을 그대로 보여줘요.

@@ -21,6 +21,7 @@
   function store(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function won(v) {
     if (v == null) return '가격 미정';
+    if (v > 0 && v < 10000) return Math.round(v).toLocaleString('ko-KR');
     var man = Math.round(v / 10000);
     if (man >= 10000) { var eok = Math.floor(man / 10000), r = man % 10000; return eok + '억' + (r ? ' ' + r.toLocaleString('ko-KR') + '만' : ''); }
     return man.toLocaleString('ko-KR') + '만';
@@ -123,7 +124,7 @@
       '<button type="button" class="map-card-x" aria-label="닫기">×</button>' +
       '<b>' + esc(it.t) + '</b>' +
       '<span class="map-card-meta">' + esc([shortSido(it.sd), it.sgg, it.emd].filter(Boolean).join(' ')) + ' · ' + rate + '</span>' +
-      '<span class="map-card-price">최저 ' + won(it.min) + '원</span>' +
+      '<span class="map-card-price">' + (it.min == null ? '최저가 미정' : '최저 ' + won(it.min) + '원') + '</span>' +
       '<a href="/item/' + encodeURIComponent(it.id) + '">자세히 보기 →</a>';
     el.querySelector('.map-card-x').addEventListener('click', function (e) { e.stopPropagation(); info.setMap(null); });
     info.setContent(el);

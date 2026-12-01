@@ -225,7 +225,7 @@ ${topbar('..')}
 <nav class="crumbs" aria-label="위치"><a href="/">홈</a> <span aria-hidden="true">›</span> <a href="./">공매 가이드</a> <span aria-hidden="true">›</span> <span>${esc(g.category || '가이드')}</span></nav>
 
 <header class="guide-hero">
-<p class="kicker">${esc(g.category || '공매 가이드')} · ${g.order}/10${g.updated ? ` · ${esc(g.updated)} 기준` : ''}</p>
+<p class="kicker">${esc(g.category || '공매 가이드')} · ${g.order}/${all.length}${g.updated ? ` · ${esc(g.updated)} 기준` : ''}</p>
 <h1>${esc(g.title)}</h1>
 <p>${esc(g.description)}</p>
 ${tocHtml}
@@ -236,7 +236,7 @@ ${body}
 ${pager}
 <script>try{var r=JSON.parse(localStorage.getItem('ar_gread')||'{}');r[${JSON.stringify(g.slug)}]=1;localStorage.setItem('ar_gread',JSON.stringify(r));}catch(e){}</script>
 <nav class="guide-links" aria-label="공매 가이드 전체" style="margin:14px 16px 0">
-<a href="./">공매 가이드 10편 전체 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="./">공매 가이드 ${all.length}편 전체 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/guide">초보 가이드: 공매 5단계<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/realestate">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </nav>
@@ -256,7 +256,7 @@ function listPage(all, { SITE, ASSET_V }) {
   const canonical = `${SITE}/guides/`;
   const itemList = {
     '@context': 'https://schema.org', '@type': 'CollectionPage',
-    name: '공매24 공매 가이드 10편', url: canonical, inLanguage: 'ko',
+    name: `공매24 공매 가이드 ${all.length}편`, url: canonical, inLanguage: 'ko',
     mainEntity: {
       '@type': 'ItemList',
       itemListElement: all.map((g, i) => ({
@@ -274,8 +274,8 @@ function listPage(all, { SITE, ASSET_V }) {
 </a>`).join('\n');
 
   return `${head({
-    title: '공매 가이드 10편: 온비드 공매 입문부터 입찰가 계산까지',
-    desc: '온비드 공매를 처음 시작하는 사람을 위한 가이드 10편을 한곳에 모았습니다. 회원가입·인증서, 입찰보증금과 환급, 압류·국유·수탁재산 차이, 권리분석, 명도 비용, 차량·귀금속 동산, 잔금과 등기, 소액 연습, 최대 입찰가 공식까지 순서대로 읽어 보세요.',
+    title: `공매 가이드 ${all.length}편: 온비드 공매 입문부터 입찰가 계산까지`,
+    desc: `온비드 공매를 처음 시작하는 사람을 위한 가이드 ${all.length}편을 한곳에 모았습니다. 회원가입·인증서, 입찰보증금과 환급, 압류·국유·수탁재산 차이, 권리분석, 명도 비용, 차량·귀금속 동산, 잔금과 등기, 소액 연습, 최대 입찰가 공식까지 순서대로 읽어 보세요.`,
     canonical, SITE, ASSET_V, type: 'website', extra: jsonLd(itemList) })}
 <body>
 <div class="app">
@@ -283,9 +283,9 @@ ${topbar('..')}
 <nav class="crumbs" aria-label="위치"><a href="/">홈</a> <span aria-hidden="true">›</span> <span>공매 가이드</span></nav>
 
 <header class="guide-hero">
-<p class="kicker">공매24 가이드 · 10편</p>
-<h1>공매 가이드 10편</h1>
-<p>온비드 공매를 처음 시작할 때 순서대로 읽으면 좋은 글 10편입니다. 가입과 인증서부터 보증금, 권리분석, 명도, 잔금·등기, 최대 입찰가 계산까지 실제 숫자와 예시로 정리했어요.</p>
+<p class="kicker">공매24 가이드 · ${all.length}편</p>
+<h1>공매 가이드 ${all.length}편</h1>
+<p>온비드 공매를 처음 시작할 때 순서대로 읽으면 좋은 글 ${all.length}편입니다. 가입과 인증서부터 보증금, 권리분석, 명도, 잔금·등기, 최대 입찰가 계산까지 실제 숫자와 예시로 정리했어요.</p>
 <nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a></nav>
 </header>
 

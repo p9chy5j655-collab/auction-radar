@@ -60,7 +60,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   for (const T of G_TYPES) {
     const list = items.filter((it) => (it.cat === 'goods' || it.cat === 'car') && it.sub === T.key);
     if (list.filter(ok).length < 3) continue;
-    pages.push({ slug: `goods-${T.key}`, name: T.name, h1: `${T.h} 공매`, list, res: results.filter((r) => r.sub === T.key), tip: T.tip, kind: 'goods', typeKey: T.key,
+    pages.push({ slug: `goods-${T.key}`, name: T.name, h1: `${T.h} 공매`, ...(T.key === 'car' ? { titleKw: '압류 차량 공매 감정가·실제 낙찰가 비교' } : {}), list, res: results.filter((r) => r.sub === T.key), tip: T.tip, kind: 'goods', typeKey: T.key,
       appHref: `/?cat=${T.key === 'bike' ? 'car' : T.key}` });
   }
   // 특별 모음
@@ -147,10 +147,10 @@ ${SRC_KO}
     p.title = `${p.h1} ${n.toLocaleString('ko-KR')}건 - ${kw}`;
     p.bar = p.name;
     const lede = `지금 온비드에서 입찰 중이거나 곧 시작하는 ${p.name} 공매 물건이 ${n.toLocaleString('ko-KR')}건 있어요.`
-      + (med != null ? ` 최저 입찰가는 감정가의 중간값 ${med}% 수준이에요.` : '')
+      + (med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준이에요(물건들의 중간값).` : '')
       + (halfN ? ` 감정가 반값 이하로 내려온 물건은 ${halfN}건이에요.` : '')
       + (soonN ? ` 48시간 안에 마감하는 물건은 ${soonN}건이에요.` : '');
-    const desc = `${p.h1} 물건 ${n}건을 감정가 대비 싼 순서로 모았어요.${med != null ? ` 최저가는 감정가의 중간 ${med}% 수준.` : ''}${minIt ? ` 가장 낮은 최저가 ${won(minIt.min)}.` : ''} 매시간 업데이트되는 온비드 공매 정보.`;
+    const desc = `${p.h1} 물건 ${n}건을 감정가 대비 싼 순서로 모았어요.${med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준.` : ''}${minIt ? ` 가장 낮은 최저가 ${won(minIt.min)}.` : ''} 매시간 업데이트되는 온비드 공매 정보.`;
     // 같은 지역 다른 종류, 같은 종류 다른 지역
     const rel1 = p.sd ? [...RE_TYPES.filter((T) => T.key !== p.typeKey).map((T) => bySlug.get(`${SD_SLUG[p.sd]}-${T.key}`)), p.typeKey !== 'half' ? bySlug.get(`${SD_SLUG[p.sd]}-half`) : null].filter(Boolean) : [];
     const rel2 = p.typeKey === 'half' ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-half`)).filter(Boolean)
