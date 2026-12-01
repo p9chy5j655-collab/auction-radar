@@ -1310,7 +1310,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 ${it.next && it.next.length ? `<div class="next-rounds"><b>다음 회차 일정</b>${it.next.map((n) => `<span>${esc(kdate(n.en))} 마감 · 최저 ${won(n.min)}${n.rate ? ` (${n.rate}%)` : ''}</span>`).join('')}<small>이번에 안 팔리면 이 일정으로 다시 나와요. 값이 내려가는 만큼 경쟁도 생길 수 있어요.</small></div>` : ''}
 <section class="card-block push-item" id="pushItemBox">
 <div class="push-head"><b>값이 내려가면 알려드릴까요?</b><span class="push-free">무료 · 광고 없음</span></div>
-<p class="muted small">이 물건이 유찰돼 최저 입찰가가 내려가면 브라우저 알림으로 알려드려요. 이름·연락처는 받지 않고, 언제든 끌 수 있어요.</p>
+<p class="muted small">이 물건이 유찰돼 최저 입찰가가 내려가거나 마감이 다가오면 브라우저 알림으로 알려드려요. 알림이 안 되는 기기(아이폰 사파리 등)는 이메일로 받을 수 있어요. 언제든 끌 수 있어요.</p>
 <button type="button" class="btn-outline" id="pushItem" data-id="${esc(it.id)}" aria-pressed="false">값이 내려가면 알려줘</button>
 <span class="muted small push-msg" id="pushItemMsg" hidden></span>
 </section>

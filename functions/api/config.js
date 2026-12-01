@@ -6,7 +6,8 @@ export async function onRequestGet(context) {
     ok: true,
     kakaoJsKey: env.KAKAO_JS_KEY || '',
     vapidPublicKey: env.VAPID_PUBLIC_KEY || '',
-    pushReady: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.PUSH_SUBS)
+    pushReady: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.PUSH_SUBS),
+    emailReady: !!(env.RESEND_API_KEY && env.PUSH_SUBS)
   };
   return new Response(JSON.stringify(body), {
     headers: {

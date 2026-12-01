@@ -200,24 +200,31 @@
       var msg = $('pushItemMsg');
       var x = store('ar_alert', {}) || {};
       if (x[id]) {
-        // 이 물건만 끄기: 다른 물건·새 물건 알림은 그대로 두고 목록에서만 빼요
+        // 이 물건만 끄기: 다른 물건·새 물건 알림은 그대로 두고 목록에서만 빼요 (웹 알림·이메일 둘 다)
         delete x[id]; setStore('ar_alert', x);
         checkItemBtn(); say(msg, '이 물건 알림을 껐어요.');
-        sync();
+        sync(); mailPost({ id: id, off: true });
         return;
       }
-      if (inApp()) { say(msg, MSG.inapp, 'inapp'); return; }
-      if (isIOS() && !standalone()) { say(msg, MSG.ios, 'ios'); return; }
-      say(msg, '알림을 준비하고 있어요…');
       x[id] = Date.now(); setStore('ar_alert', x);
-      current().then(function (s) {
-        // 이미 알림을 켜 둔 기기면 구독은 그대로 두고 물건 목록만 맞춰요
-        if (s) return save(s, 'POST').then(function (ok) { return ok ? { ok: true } : { error: 'server' }; });
-        return subscribe();
-      }).then(function (r) {
-        if (r && r.error) { var y = store('ar_alert', {}) || {}; delete y[id]; setStore('ar_alert', y); say(msg, MSG[r.error] || MSG.fail, r.error); checkItemBtn(); return; }
-        say(msg, '이 물건 값이 내려가거나 다음 회차로 다시 나오면 알려드릴게요.');
-        checkItemBtn(); paintToggle();
+      say(msg, '알림을 준비하고 있어요…');
+      var undo = function () { var y = store('ar_alert', {}) || {}; delete y[id]; setStore('ar_alert', y); checkItemBtn(); };
+      cfg().then(function (c) {
+        var canPush = !inApp() && !(isIOS() && !standalone()) && supported() && Notification.permission !== 'denied' && c && c.vapidPublicKey;
+        var viaMail = function (why) {
+          if (!(c && c.emailReady)) { undo(); say(msg, MSG[why] || MSG.fail, why); return; }
+          mailFlow(id, msg, why, undo);
+        };
+        if (!canPush) { viaMail(inApp() ? 'inapp' : (isIOS() && !standalone()) ? 'ios' : Notification.permission === 'denied' ? 'denied' : 'unsupported'); return; }
+        current().then(function (s) {
+          // 이미 알림을 켜 둔 기기면 구독은 그대로 두고 물건 목록만 맞춰요
+          if (s) return save(s, 'POST').then(function (ok) { return ok ? { ok: true } : { error: 'server' }; });
+          return subscribe();
+        }).then(function (r) {
+          if (r && r.error) { viaMail(r.error); return; }
+          say(msg, '이 물건 값이 내려가거나 다음 회차로 다시 나오면 알려드릴게요.');
+          checkItemBtn(); paintToggle();
+        });
       });
       return;
     }
@@ -230,12 +237,58 @@
     }
   }, true);
 
+  // ---------- 이메일 알림 (웹 알림이 안 되는 기기의 대체 수단) ----------
+  function mailPost(body) {
+    var m = store('ar_mail', null);
+    if (!m || !m.mtok) return Promise.resolve(null);
+    body.mtok = m.mtok;
+    return fetch('/api/email-alert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { if (r.status === 404) { setStore('ar_mail', null); return null; } return r.json(); }).catch(function () { return null; });
+  }
+  var WHY = { ios: '아이폰 사파리에서는 웹 알림을 받을 수 없어요.', inapp: '앱 안의 화면에서는 웹 알림을 받을 수 없어요.', denied: '이 브라우저는 알림이 막혀 있어요.', unsupported: '이 브라우저는 웹 알림을 지원하지 않아요.' };
+  function mailDone(msg, r, email) {
+    if (r && r.verified) say(msg, (email ? email + '로 ' : '메일로 ') + '알려드릴게요. 값이 내려가거나 다음 회차로 다시 나오면, 마감 하루 전에도 보내드려요.');
+    else say(msg, '확인 메일을 보냈어요' + (email ? ' (' + email + ')' : '') + '. 메일의 [알림 받기 확인]을 한 번 누르면 시작돼요. 메일이 안 보이면 스팸함을 확인해 주세요.');
+    checkItemBtn();
+  }
+  function mailFlow(id, msg, why, undo) {
+    var m = store('ar_mail', null);
+    if (m && m.mtok) {
+      // 이미 이메일을 등록한 기기: 클릭 한 번으로 끝
+      mailPost({ id: id }).then(function (r) { if (r && r.ok) mailDone(msg, r, m.email); else { setStore('ar_mail', null); mailFlow(id, msg, why, undo); } });
+      return;
+    }
+    if (!msg) return;
+    undo(); // 이메일을 넣기 전까지는 '켜짐'으로 표시하지 않아요
+    msg.hidden = false;
+    msg.innerHTML = '<form class="mail-form" novalidate><b>' + (WHY[why] || '') + ' 대신 이메일로 알려드릴게요.</b>' +
+      '<div class="mail-row"><input type="email" inputmode="email" autocomplete="email" placeholder="이메일 주소" aria-label="알림 받을 이메일 주소" required><button type="submit" class="btn-primary">메일로 받기</button></div>' +
+      '<small>처음 한 번만 확인 메일을 눌러 주세요. 다음 물건부터는 버튼 한 번이에요. 이메일은 알림에만 쓰고, 메일 아래 \'알림 끊기\'로 언제든 지울 수 있어요.</small>' +
+      (why === 'inapp' && (inApp() === 'kakao' || isAndroid()) ? '<button type="button" class="link-btn push-ext" data-pushext="1">또는 크롬으로 열어 웹 알림 받기 →</button>' : '') +
+      (why === 'ios' ? '<small>홈 화면에 추가한 공매24 앱에서는 웹 알림도 받을 수 있어요 (공유 → 홈 화면에 추가).</small>' : '') + '</form>';
+    var f = msg.querySelector('form'), inp = f.querySelector('input');
+    setTimeout(function () { try { inp.focus(); } catch (e) { /* 무시 */ } }, 50);
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      var email = String(inp.value || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { inp.focus(); inp.setCustomValidity('이메일 주소를 확인해 주세요'); inp.reportValidity(); return; }
+      var btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '보내는 중…';
+      fetch('/api/email-alert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, id: id }) })
+        .then(function (r) { return r.json(); }).then(function (r) {
+          if (!r || !r.ok) { btn.disabled = false; btn.textContent = '메일로 받기'; say(msg, r && r.error === 'bad_email' ? '이메일 주소를 다시 확인해 주세요.' : '메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요.'); undo(); return; }
+          setStore('ar_mail', { mtok: r.mtok, email: email });
+          var y = store('ar_alert', {}) || {}; y[id] = Date.now(); setStore('ar_alert', y);
+          mailDone(msg, r, email);
+        }).catch(function () { btn.disabled = false; btn.textContent = '메일로 받기'; say(msg, '메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요.'); undo(); });
+    };
+  }
+
   function checkItemBtn() {
     var b = $('pushItem');
     if (!b) return;
     var id = b.getAttribute('data-id');
     var on = !!(store('ar_alert', {}) || {})[id];
-    b.textContent = on ? '이 물건 알림 끄기' : inApp() ? '크롬·사파리에서 알림 받기' : (isIOS() && !standalone()) ? '홈 화면에 추가하고 알림 받기' : '값이 내려가면 알려줘';
+    b.textContent = on ? '이 물건 알림 끄기' : '값이 내려가면 알려줘';
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.classList.toggle('on', on);
   }

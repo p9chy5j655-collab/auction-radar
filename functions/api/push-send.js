@@ -1,3 +1,4 @@
+import { sendMail } from './email-alert.js';
 // 지난 빌드와 비교해 새로 올라온 물건·값이 내려간 물건을, 구독한 사람에게 웹 푸시로 보내요.
 // 호출은 Cloudflare Worker 크론(gongmae24-push-cron)이 10분마다 한 번 해요.
 // X-Push-Key 헤더가 PUSH_ADMIN_SECRET과 같아야 실행돼요.
@@ -57,7 +58,9 @@ export async function onRequestPost(context) {
   let cur = null;
   try { cur = JSON.parse((await kv.get('state:cursor')) || 'null'); } catch { cur = null; }
   if (!cur || cur.gen !== changes.generatedAt || body.force) cur = { gen: changes.generatedAt, cursor: undefined };
-  const list = body.only ? { keys: [{ name: 'sub:' + body.only }], list_complete: true } : await kv.list({ prefix: 'sub:', limit: BATCH, cursor: cur.cursor });
+  // 웹 알림('sub:')과 이메일 알림('mail:')을 한 목록으로 훑어요 (그 밖의 키는 건너뛰어요)
+  const list = body.only ? { keys: [{ name: 'sub:' + body.only }], list_complete: true } : await kv.list({ limit: BATCH, cursor: cur.cursor });
+  list.keys = list.keys.filter((k) => k.name.startsWith('sub:') || k.name.startsWith('mail:'));
   const quiet = isQuiet();
   const today = kstDay();
   let sent = 0, failed = 0, removed = 0, matched = 0, queued = 0;
@@ -68,6 +71,8 @@ export async function onRequestPost(context) {
     if (!raw) continue;
     let rec;
     try { rec = JSON.parse(raw); } catch { continue; }
+    const isMail = k.name.startsWith('mail:');
+    if (isMail && !rec.verified) continue; // 확인 메일을 누르기 전에는 보내지 않아요
     rec.sent = rec.sent || {};
     rec.pending = Array.isArray(rec.pending) ? rec.pending : [];
     if (!rec.day || rec.day.d !== today) rec.day = { d: today, n: 0 };
@@ -81,7 +86,7 @@ export async function onRequestPost(context) {
     for (const m of queue) {
       // 밤 10시~아침 8시, 또는 오늘 3건을 이미 보냈으면 보관했다가 다음에 보내요
       if (quiet || rec.day.n >= 3) { keep.push(m); continue; }
-      const r = await sendPush(rec, m, env);
+      const r = isMail ? await sendAlertMail(rec, m, env) : await sendPush(rec, m, env);
       if (r.ok) { sent++; okAny = true; rec.day.n++; }
       else if (r.gone) { gone = true; break; }
       else { failed++; keep.push(m); if (errors.length < 5) errors.push(r.status + ' ' + (r.body || '').slice(0, 80)); }
@@ -104,6 +109,17 @@ export async function onRequestPost(context) {
   return json({ ok: true, generatedAt: changes.generatedAt, batch: list.keys.length, more: !list.list_complete, quiet, matched, sent, queued, failed, removed, errors });
 }
 
+async function sendAlertMail(rec, m, env) {
+  const p = m.payload || {};
+  const unsub = `${SITE}/api/email-alert?unsub=${rec.utok}`;
+  const html = `<div style="font-family:sans-serif;font-size:15px;line-height:1.6;color:#15171C;max-width:520px">
+<p style="font-size:17px;font-weight:800;margin:0 0 6px">${esc(p.title)}</p><p style="margin:0 0 14px">${esc(p.body)}</p>
+<p><a href="${p.url}" style="display:inline-block;background:#1D4ED8;color:#fff;text-decoration:none;padding:11px 18px;border-radius:10px;font-weight:700">물건 보러 가기</a></p>
+<p style="color:#6B7280;font-size:12px;margin-top:18px">공매24가 신청하신 관심 물건 알림을 보내드려요. 정보는 참고용이니 입찰 전 온비드 공고문을 꼭 확인하세요.<br><a href="${unsub}" style="color:#6B7280">알림 끊기</a></p></div>`;
+  const r = await sendMail(env, rec.email, `[공매24] ${p.title}`, html, `${p.title}\n${p.body}\n${p.url}\n\n알림 끊기: ${unsub}`);
+  return r.ok ? { ok: true } : { ok: false, status: r.status, body: r.body };
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function kstDay() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 function isQuiet() { const h = new Date(Date.now() + 9 * 3600e3).getUTCHours(); return h >= 22 || h < 8; }
 
