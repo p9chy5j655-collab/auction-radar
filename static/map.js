@@ -11,6 +11,12 @@
   };
   var HOT = '#C0262D', COLD = '#4B6B8A';
   var items = [], cond = null, map = null, clusterer = null, clustererHot = null, info = null, sdkPromise = null, ready = false;
+  // 공유용: ?view=map&lat=37.55&lng=126.99&level=6 처럼 열면 그 위치부터 보여줘요
+  var start = (function () {
+    var p = new URLSearchParams(location.search);
+    var lat = parseFloat(p.get('lat')), lng = parseFloat(p.get('lng')), lv = parseInt(p.get('level'), 10);
+    return (isFinite(lat) && isFinite(lng)) ? { lat: lat, lng: lng, level: isFinite(lv) ? lv : 6, done: false } : null;
+  })();
 
   function store(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function won(v) {
@@ -85,11 +91,21 @@
       (isHot ? mHot : mRest).push(mk);
     });
 
-    clustererHot = new kakao.maps.MarkerClusterer({ map: map, averageCenter: true, minLevel: 5, gridSize: 50, disableClickZoom: false, markers: mHot });
+    var hotStyle = { width: '34px', height: '34px', background: 'rgba(192,38,45,.92)', borderRadius: '17px', color: '#fff', textAlign: 'center', lineHeight: '34px', fontSize: '12px', fontWeight: '700' };
+    var hotStyle2 = { width: '42px', height: '42px', background: 'rgba(192,38,45,.92)', borderRadius: '21px', color: '#fff', textAlign: 'center', lineHeight: '42px', fontSize: '13px', fontWeight: '700' };
+    clustererHot = new kakao.maps.MarkerClusterer({ map: map, averageCenter: true, minLevel: 5, gridSize: 50, disableClickZoom: false, markers: mHot, styles: [hotStyle, hotStyle2] });
     clusterer = new kakao.maps.MarkerClusterer({ map: map, averageCenter: true, minLevel: 5, gridSize: 60, disableClickZoom: false, markers: mRest });
     if (!pts.length) { note('지도에 표시할 좌표를 아직 준비하지 못했어요. 잠시 뒤 새로고침해 주세요.'); return; }
     note('');
-    try { map.setBounds(bounds); } catch (e) { /* 한 점뿐이면 확대만 */ map.setLevel(6); }
+    if (start) {
+      if (!start.done) {
+        start.done = true;
+        map.setLevel(start.level);
+        map.setCenter(new kakao.maps.LatLng(start.lat, start.lng));
+      }
+    } else {
+      try { map.setBounds(bounds); } catch (e) { /* 한 점뿐이면 확대만 */ map.setLevel(6); }
+    }
     var c = $('mapCount');
     if (c) c.textContent = '지도에 ' + pts.length.toLocaleString('ko-KR') + '건' + (hot.length ? ' · 내 조건 ' + hot.length.toLocaleString('ko-KR') + '건' : '');
   }
@@ -124,7 +140,7 @@
     var panel = $('mapPanel');
     var on = view === 'map';
     if (panel) panel.hidden = !on;
-    ['tabs', 'cats', 'fchips', 'list', 'more'].forEach(function (id) { var n = $(id); if (n) n.style.display = on ? 'none' : ''; });
+    ['tabs', 'cats', 'fchips', 'list', 'more', 'sub'].forEach(function (id) { var n = $(id); if (n) n.style.display = on ? 'none' : ''; });
     var row = document.querySelector('.filter-row');
     if (row) row.style.display = on ? 'none' : '';
     var head = $('heading') ? $('heading').closest('.section-head') : null;
@@ -155,6 +171,15 @@
       var b = e.target.closest('[data-view]');
       if (b) setView(b.getAttribute('data-view'));
     });
+    // 맞춤 조건을 저장·수정하면 지도에 강조 색을 바로 다시 칠해요
+    document.addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest || !e.target.closest('#condSave,#condEdit')) return;
+      setTimeout(function () {
+        if (!ready || !map || !$('mapPanel') || $('mapPanel').hidden) return;
+        cond = store('ar_cond', null);
+        draw();
+      }, 600);
+    }, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
