@@ -1176,14 +1176,52 @@ const GUIDES = {
   'onbid-signup-certificate': '온비드 가입·인증서 준비', 'onbid-deposit-refund': '보증금 10%와 돌려받기', 'asset-types-onbid': '압류·수탁·국유재산 차이',
   'rights-analysis-basics': '권리분석: 지워지는 권리·남는 권리', 'eviction-and-court-order': '명도 비용과 기간', 'car-auction-cost': '자동차 공매 이전등록 비용',
   'luxury-goods-receipt': '금·명품·시계 공매 주의점', 'balance-payment-registration': '잔금과 등기 셀프 처리', 'small-budget-practice': '100만 원 이하로 연습하기',
-  'max-bid-formula': '최대 입찰가 계산 공식'
+  'max-bid-formula': '최대 입찰가 계산 공식', 'auction-sites-kamco-onbid': '경매·공매 사이트 차이',
+  'onbid-fail-discount-timing': '유찰과 가격이 내려가는 규칙', 'tenant-opposing-power-dividend': '대항력 임차인과 배분요구',
+  'shared-ownership-bid': '공유지분 공매와 우선매수', 'onbid-cancel-suspend': '공매 취소·정지',
+  'farmland-forest-bid': '농지·임야 취득 자격', 'auction-balance-loan': '잔금 대출과 기한', 'site-visit-documents': '현장 답사와 서류 확인'
 };
 // 위험 신호 제목 → 설명해 주는 가이드
 const RISK_GUIDE = [
-  [/대항력|유치권|법정지상권|공유지분|주의 단어|비정상적으로 낮|분묘|맹지|위반 건축물/, 'rights-analysis-basics'],
-  [/명도|관리비/, 'eviction-and-court-order'], [/권리 물건/, 'asset-types-onbid'], [/농지취득|토지거래허가/, 'balance-payment-registration']
+  [/배분요구|대항력|임차인|임차/, 'tenant-opposing-power-dividend'],
+  [/공유지분/, 'shared-ownership-bid'], [/유찰/, 'onbid-fail-discount-timing'],
+  [/유치권|법정지상권|주의 단어|비정상적으로 낮|분묘|맹지|위반 건축물/, 'rights-analysis-basics'],
+  [/명도|관리비/, 'eviction-and-court-order'], [/권리 물건/, 'asset-types-onbid'],
+  [/농지취득|토지거래허가/, 'farmland-forest-bid']
 ];
 const riskGuide = (h) => { const m = RISK_GUIDE.find(([re]) => re.test(h)); return m ? m[1] : null; };
+// 홈·부동산 화면의 '공매 학교' 카드: content/guides의 순서·제목을 그대로 따라가요.
+const SCHOOL_SHORT = {
+  'onbid-signup-certificate': '온비드 가입·인증서 준비', 'onbid-deposit-refund': '보증금 10%와 돌려받기', 'asset-types-onbid': '압류·수탁·국유재산 차이',
+  'rights-analysis-basics': '권리분석: 지워지는 권리·남는 권리', 'eviction-and-court-order': '명도 비용과 기간', 'car-auction-cost': '자동차 공매 이전등록 비용',
+  'luxury-goods-receipt': '금·명품·시계 공매 주의점', 'balance-payment-registration': '잔금과 등기 셀프 처리', 'small-budget-practice': '100만 원 이하로 연습하기',
+  'max-bid-formula': '최대 입찰가 계산 공식', 'auction-sites-kamco-onbid': '경매·공매 사이트 차이',
+  'onbid-fail-discount-timing': '유찰과 가격이 내려가는 규칙', 'tenant-opposing-power-dividend': '대항력 임차인과 배분요구',
+  'shared-ownership-bid': '공유지분 공매와 우선매수', 'onbid-cancel-suspend': '공매 취소·정지',
+  'farmland-forest-bid': '농지·임야 취득 자격', 'auction-balance-loan': '잔금 대출과 기한', 'site-visit-documents': '현장 답사와 서류 확인'
+};
+const RE_SCHOOL = ['onbid-deposit-refund', 'asset-types-onbid', 'rights-analysis-basics', 'tenant-opposing-power-dividend', 'shared-ownership-bid',
+  'eviction-and-court-order', 'balance-payment-registration', 'max-bid-formula', 'auction-balance-loan', 'site-visit-documents'];
+function schoolCards(list, slugs) {
+  const by = new Map(list.map((g) => [g.slug, g]));
+  return slugs.filter((s) => by.has(s)).map((s) => { const g = by.get(s);
+    return `<a class="school-card" href="/guides/${g.slug}" data-gslug="${g.slug}"><span class="sc-num">${g.order}</span><b>${esc(SCHOOL_SHORT[g.slug] || g.title)}</b><span class="sc-done" aria-hidden="true">읽음</span></a>`;
+  }).join('');
+}
+async function applySchoolCards(guides) {
+  if (!guides.list || !guides.list.length) return;
+  const n = guides.list.length;
+  const jobs = [['index.html', guides.list.map((g) => g.slug), `공매 학교 ${n}편`, `가이드 ${n}편 전체 보기 →`], ['realestate.html', RE_SCHOOL, null, `공매 가이드 ${n}편 전체 보기 →`]];
+  for (const [f, slugs, h2, link] of jobs) {
+    const fp = path.join(DIST, f);
+    let h;
+    try { h = await fs.readFile(fp, 'utf8'); } catch { continue; }
+    h = h.replace(/<div class="scroller school-row">[\s\S]*?<\/div>/, `<div class="scroller school-row">${schoolCards(guides.list, slugs)}</div>`);
+    if (h2) h = h.replace(/<h2>공매 학교 10단계<\/h2>/, `<h2>${h2}</h2>`);
+    h = h.replace(/<a class="link-btn school-all" href="\/guides\/">[^<]*<\/a>/, `<a class="link-btn school-all" href="/guides/">${link}</a>`);
+    await fs.writeFile(fp, h);
+  }
+}
 // 이 물건에 맞는 가이드 3편
 function guidesFor(it) {
   const G = it.cat === 'goods' || it.cat === 'car';
@@ -1679,7 +1717,7 @@ async function main() {
   if (SITE) {
     const CANON = {
       'index.html': '/', 'realestate.html': '/realestate', 'guide.html': '/guide', 'report.html': '/report',
-      'about.html': '/about', 'terms.html': '/terms', 'privacy.html': '/privacy'
+      'about.html': '/about', 'contact.html': '/contact', 'terms.html': '/terms', 'privacy.html': '/privacy'
     };
     for (const [f, pathname] of Object.entries(CANON)) {
       const fp = path.join(DIST, f);
@@ -1890,7 +1928,7 @@ async function main() {
   log(`모아보기 페이지 ${coll.count}개`);
   // 정보성 가이드 10편 (/guides/). 원고는 content/guides/*.md 에 있어요.
   const guides = await buildGuides({ ROOT, DIST, SITE, ASSET_V });
-  if (guides.count) log(`가이드 페이지 ${guides.count}편 (/guides/)`);
+  if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
   for (const it of items) it._coll = coll.collOf(it);
   setResBench(results);
 
@@ -1912,6 +1950,11 @@ async function main() {
       else if (e.name.endsWith('.html') && !/^google|^naver/.test(e.name)) {
         let h = await fs.readFile(f, 'utf8'); const h0 = h;
         if (!h.includes('pages\\.dev$')) h = h.replace(/<head>/i, '<head>\n' + tag);
+        // 푸터의 문의·삭제 요청(/contact) 링크 (모든 페이지)
+        if (h.includes('href="/about"') && !h.includes('href="/contact"')) {
+          h = h.replace(/<a href="\/about">사이트 소개·문의<\/a>/g, '<a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a>');
+          h = h.replace(/<a href="\/about">About · Contact<\/a>/g, '<a href="/about">About</a> · <a href="/contact">Contact</a>');
+        }
         // 오른쪽 위 언어 바꾸기 버튼 (모든 페이지)
         if (!h.includes('/lang.js')) h = h.replace(/<\/body>/i, `<script src="/lang.js?v=${ASSET_V}" defer></script>\n</body>`);
         // 의견·요청 보내기 버튼과 '도움이 됐나요?' (모든 페이지)
@@ -1928,17 +1971,21 @@ async function main() {
 
   if (SITE) {
     // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
-    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`), ...ARC_SOLD.map((x) => `${SITE}/item/${x.id}`)];
+    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`), ...ARC_SOLD.map((x) => `${SITE}/item/${x.id}`)];
     log(`사이트맵 ${urls.length}개 (낙찰 결과 ${ARC_SOLD.length}개 포함, 검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     // lastmod: 물건 페이지는 공고 수정일, 나머지는 이번 빌드 날짜 (검색로봇이 바뀐 페이지부터 다시 가져가게)
     const today0 = String(updatedAt || new Date().toISOString()).slice(0, 10);
     const modOf = new Map(items.map((it) => [`${SITE}/item/${it.id}`, String(it.mod || it.st || '').slice(0, 10)]));
+    // 가이드는 원고의 updated 날짜를 lastmod로 써요 (매시간 바뀌는 날짜로 보이지 않게)
+    for (const g of guides.list || []) modOf.set(`${SITE}/guides/${g.slug}`, String(g.updated || '').slice(0, 10));
+    if (guides.list && guides.list.length) modOf.set(`${SITE}/guides/`, String(guides.list.map((g) => g.updated || '').sort().pop() || '').slice(0, 10));
     for (const x of ARC_SOLD) modOf.set(`${SITE}/item/${x.id}`, String(x.d || '').slice(0, 10));
     await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => { const m = modOf.has(u) ? modOf.get(u) : today0; return `<url><loc>${esc(u)}</loc>${/^\d{4}-\d{2}-\d{2}$/.test(m) ? `<lastmod>${m}</lastmod>` : ''}</url>`; }).join('\n')}\n</urlset>\n`);
     // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
     const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);
     const rfc = (d) => { const t = new Date(d); return isNaN(t) ? new Date().toUTCString() : t.toUTCString(); };
-    await fs.writeFile(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>공매24 · 새로 올라온 공매 물건</title><link>${SITE}/</link><description>온비드 공매 물건을 매시간 모아 보여드려요.</description><language>ko</language><lastBuildDate>${rfc(updatedAt)}</lastBuildDate>\n${newest.map((it) => `<item><title>${esc(`${it.t} - 최저 ${won(it.min)}${it.rate ? ` (감정가의 ${it.rate}%)` : ''}`)}</title><link>${SITE}/item/${esc(it.id)}</link><guid>${SITE}/item/${esc(it.id)}</guid><pubDate>${rfc(it.st || updatedAt)}</pubDate><description>${esc(`${CAT_NAME[it.cat] || ''} 공매 · 입찰 마감 ${kdate(it.en)}`)}</description></item>`).join('\n')}\n</channel></rss>\n`);
+    await fs.writeFile(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>공매24 · 새로 올라온 공매 물건</title><link>${SITE}/</link><description>온비드 공매 물건을 매시간 모아 보여드려요.</description><language>ko</language><lastBuildDate>${rfc(updatedAt)}</lastBuildDate>\n${newest.map((it) => `<item><title>${esc(`${it.t} - 최저 ${won(it.min)}${it.rate ? ` (감정가의 ${it.rate}%)` : ''}`)}</title><link>${SITE}/item/${esc(it.id)}</link><guid>${SITE}/item/${esc(it.id)}</guid><pubDate>${rfc(it.st || updatedAt)}</pubDate><description>${esc(`${CAT_NAME[it.cat] || ''} 공매 · 입찰 마감 ${kdate(it.en)}`)}</description></item>`).join('\n')}
+${(guides.list || []).slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated)) || a.order - b.order).slice(0, 10).map((g) => `<item><title>${esc(`[공매 가이드] ${g.title}`)}</title><link>${SITE}/guides/${esc(g.slug)}</link><guid>${SITE}/guides/${esc(g.slug)}</guid><pubDate>${rfc(g.updated || updatedAt)}</pubDate><description>${esc(g.description || '')}</description></item>`).join('\n')}\n</channel></rss>\n`);
     await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
   } else {
     await fs.writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nAllow: /\n');

@@ -1244,3 +1244,16 @@ span.push-steps{display:block;padding-left:0}
 .cl-next{min-height:48px;border-radius:12px;font-weight:700}
 .cl-acts{display:flex;flex-direction:column;gap:8px}
 .cl-acts .btn-primary,.cl-acts .btn-outline{width:100%;white-space:nowrap;display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none}
+/* 해설·FAQ (홈·부동산 화면 아래) */
+.editorial{margin-top:18px}
+.editorial .article{word-break:keep-all}
+.editorial .article h2{font-size:19px;line-height:1.35}
+.editorial .article h3{font-size:15.5px;margin:16px 0 6px;color:var(--ink)}
+.editorial .article p small{color:var(--muted)}
+.editorial .article table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 4px}
+.editorial .article th,.editorial .article td{border:1px solid var(--line);padding:8px 9px;text-align:left;vertical-align:top}
+.editorial .article th{background:#FAF8F4;font-weight:700}
+.editorial .article .faq dt{font-weight:700;margin-top:14px;font-size:15px;color:var(--ink)}
+.editorial .article .faq dd{margin:4px 0 0;font-size:14.5px;line-height:1.7;color:#3A3F47}
+.editorial .more-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.editorial .more-links a{padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13.5px;font-weight:600;text-decoration:none}

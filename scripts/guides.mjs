@@ -1,4 +1,4 @@
-// 공매24 가이드 10편 빌드
+// 공매24 공매 가이드 빌드 (content/guides/*.md 수만큼)
 // content/guides/*.md (front matter + 본문)을 읽어 dist/guides/index.html 과
 // dist/guides/{slug}.html 을 기존 정적 페이지(/guide, /about)와 같은 머리·꼬리·스타일로 만듭니다.
 import fs from 'node:fs/promises';
@@ -241,7 +241,7 @@ ${pager}
 <a href="/realestate">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </nav>
 
-<p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+<p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 ${SRC_KO}
 
 ${BOTTOM_NAV('..')}
@@ -275,7 +275,7 @@ function listPage(all, { SITE, ASSET_V }) {
 
   return `${head({
     title: `공매 가이드 ${all.length}편: 온비드 공매 입문부터 입찰가 계산까지`,
-    desc: `온비드 공매를 처음 시작하는 사람을 위한 가이드 ${all.length}편을 한곳에 모았습니다. 회원가입·인증서, 입찰보증금과 환급, 압류·국유·수탁재산 차이, 권리분석, 명도 비용, 차량·귀금속 동산, 잔금과 등기, 소액 연습, 최대 입찰가 공식까지 순서대로 읽어 보세요.`,
+    desc: `온비드 공매를 처음 시작하는 사람을 위한 가이드 ${all.length}편을 한곳에 모았습니다. 회원가입·인증서, 입찰보증금과 환급, 압류·국유·수탁재산 차이, 권리분석, 명도 비용, 차량·귀금속 동산, 잔금과 등기, 소액 연습, 최대 입찰가 공식, 유찰·저감률, 임차인 배분요구, 공유지분, 농지 자격, 잔금 대출, 현장 답사까지 순서대로 읽어 보세요.`,
     canonical, SITE, ASSET_V, type: 'website', extra: jsonLd(itemList) })}
 <body>
 <div class="app">
@@ -285,7 +285,7 @@ ${topbar('..')}
 <header class="guide-hero">
 <p class="kicker">공매24 가이드 · ${all.length}편</p>
 <h1>공매 가이드 ${all.length}편</h1>
-<p>온비드 공매를 처음 시작할 때 순서대로 읽으면 좋은 글 ${all.length}편입니다. 가입과 인증서부터 보증금, 권리분석, 명도, 잔금·등기, 최대 입찰가 계산까지 실제 숫자와 예시로 정리했어요.</p>
+<p>온비드 공매를 처음 시작할 때 순서대로 읽으면 좋은 글 ${all.length}편입니다. 가입과 인증서부터 보증금, 권리분석, 명도, 잔금·등기, 최대 입찰가 계산, 유찰·저감률, 임차인 배분요구, 공유지분, 농지 자격, 잔금 대출까지 실제 숫자와 예시로 정리했어요.</p>
 <nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a></nav>
 </header>
 
@@ -294,7 +294,7 @@ ${cards}
 <script>try{var r=JSON.parse(localStorage.getItem('ar_gread')||'{}');document.querySelectorAll('[data-gslug]').forEach(function(a){if(r[a.dataset.gslug])a.classList.add('done');});}catch(e){}</script>
 </section>
 
-<p class="disclaimer">이 가이드는 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다르니 입찰 전 온비드 원문 공고를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+<p class="disclaimer">이 가이드는 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다르니 입찰 전 온비드 원문 공고를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 ${SRC_KO}
 
 ${BOTTOM_NAV('..')}
@@ -331,6 +331,7 @@ export async function buildGuides({ ROOT, DIST, SITE, ASSET_V }) {
   return {
     count: guides.length,
     slugs: guides.map((g) => g.slug),
+    list: guides.map((g) => ({ slug: g.slug, order: g.order, title: g.title, description: g.description, category: g.category, updated: g.updated })),
     urls: [`${SITE}/guides/`, ...guides.map((g) => `${SITE}/guides/${g.slug}`)]
   };
 }
