@@ -445,9 +445,18 @@
         : (r.loan ? '대출 약 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', ' + r.by + ' 기준) + 현금 ' + eok(r.need) : '대출 없이 현금 ' + eok(r.need) + ' 필요' + (r.by ? ' (' + r.by + ')' : ''));
       el.className += r.ok ? ' ok' : ' no';
       el.innerHTML = '<b>' + (r.ok ? '내 조건으로 계산상 살 수 있어요' : '내 조건으로는 ' + eok(r.short) + ' 부족해요') + '</b><span>' + detail + '</span>' +
+        (r.ok ? '' : '<a class="af-alt" href="' + (G ? '/' : '/realestate') + '?tab=afford">이 금액이면 살 수 있는 비슷한 물건 보기 →</a>') +
         '<a href="' + (G ? '/' : '/realestate') + '#afford">내 조건 바꾸기</a>' + (r.kind === 'loan' ? '<em>최저가 낙찰 가정 · 취득세·등기비 포함 · 실제 대출 한도는 은행 확인 필요</em>' : '');
     }
     box.parentNode.insertBefore(el, box.nextSibling);
+    // 비슷한 물건 카드에도 '내 돈으로 가능 / ○○ 부족' 표시
+    if (P) document.querySelectorAll('.mini[data-af]').forEach(function (a) {
+      try { var x = JSON.parse(a.getAttribute('data-af')), rr = A.calc(x, P); if (!rr) return;
+        var near = !rr.ok && rr.short <= Math.max(3e7, P.cash * 0.2);
+        if (!rr.ok && !near) return;
+        var sp = document.createElement('span'); sp.className = 'afb ' + (rr.ok ? 'ok' : 'near'); sp.textContent = rr.ok ? '✓ 내 돈으로 가능' : eok(rr.short).replace('원', '') + ' 부족'; a.appendChild(sp);
+      } catch (e) { /* 무시 */ }
+    });
   })();
 
   // 2) 낙찰가 예측: 입찰이 끝나기 전에 내 예상을 적어 두면, 마감 뒤 첫 화면에서 실제 낙찰가와 비교해 드려요

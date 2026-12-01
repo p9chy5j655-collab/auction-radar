@@ -1049,3 +1049,52 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .my-afford span{color:var(--ink2)}
 .my-afford a{font-size:13px;font-weight:700;color:#1D4ED8;text-decoration:none}
 .my-afford em{font-style:normal;font-size:11.5px;color:var(--muted)}
+
+/* ===== 내 예산: 입구 카드 · 알약 · 입력 창 · 요약 띠 · 카드 표시 ===== */
+.af-entry{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 2px;padding:12px 14px;border:1px solid #C7D7FE;border-radius:16px;background:linear-gradient(90deg,#EEF4FF,#F8FAFF);text-align:left;cursor:pointer;color:var(--ink);font:inherit}
+.af-entry:hover{border-color:#93B4FD}
+.af-ico{flex:none;width:36px;height:36px;border-radius:12px;background:#1D4ED8;color:#fff;font-weight:900;font-size:18px;display:grid;place-items:center}
+.af-et{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.af-et b{font-size:15.5px;font-weight:800}
+.af-et span{font-size:12.5px;color:var(--ink2)}
+.af-arr{flex:none;font-size:18px;font-weight:800;color:#1D4ED8}
+.af-pill{height:32px;padding:0 10px;border-radius:999px;border:1px solid #C7D7FE;background:#EEF4FF;color:#1D4ED8;font-weight:800;font-size:12.5px;white-space:nowrap;cursor:pointer}
+.af-pill[hidden]{display:none}
+/* 입력 창: 휴대폰은 아래에서 올라오고, PC는 가운데 */
+.af-back{position:fixed;inset:0;background:rgba(20,18,14,.45);z-index:60}
+.af-back[hidden]{display:none}
+.afford.af-sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;margin:0 auto;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;border:0;padding:8px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.15);animation:afUp .22s ease-out}
+.afford.af-sheet[hidden]{display:none}
+@keyframes afUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.af-grab{width:40px;height:4px;border-radius:2px;background:#D5D8DE;margin:4px auto 10px}
+.af-sheet .af-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.af-sheet .af-head h2{margin:2px 0 0;font-size:20px}
+.af-sheet .af-form{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.af-more{border-top:1px solid var(--line);padding-top:6px}
+.af-more[open]{display:flex;flex-direction:column;gap:12px}
+.af-priv{margin:0}
+.af-go{width:100%}
+body.af-lock{overflow:hidden}
+@media (min-width:960px){
+  .afford.af-sheet{top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,-50%);width:520px;border-radius:22px;animation:none}
+  .af-grab{display:none}
+  .af-sheet .af-form{display:flex}
+}
+/* '내 예산' 탭 위 요약 띠 */
+.af-strip{margin:4px 16px 12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.af-strip[hidden]{display:none}
+.af-strip .af-max{margin:0}
+.af-gchips{display:flex;gap:6px;flex-wrap:wrap}
+.af-gchips .chip em{font-style:normal;font-weight:800;margin-left:2px}
+.af-gchips .chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* 모든 카드에 붙는 작은 표시 */
+.afb{display:inline-flex;align-self:flex-start;align-items:center;font-size:12px;font-weight:800;border-radius:6px;padding:2px 7px;margin-top:2px;white-space:nowrap}
+.afb.ok{background:#EEF4FF;color:#1D4ED8}
+.afb.near{background:#FFF4EC;color:#C2410C}
+.lot .afb{font-size:10.5px;padding:1px 5px;margin-top:3px}
+@media (min-width:960px){.af-strip{margin:4px 0 14px}}
+.af-sheet .af-form{align-items:stretch}
+.af-sheet .af-form > *{flex:none}
+.af-sheet .af-go{min-height:52px;height:52px;justify-self:stretch;min-width:0}
+.af-sheet .af-more summary{min-height:40px}
+.my-afford a.af-alt{font-size:14px}.mini .afb{margin:2px 0 0}
