@@ -17,52 +17,92 @@ async function loadJson(context, p) {
   } catch { return null; }
 }
 
+function arcShard(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 64; }
+const CAT_NAME = { home: '아파트·주택', shop: '상가·업무', land: '토지', etc: '부동산', goods: '동산', car: '차량' };
+const SUB_NAME = { gold: '금·귀금속', luxury: '명품·시계', elec: '전자기기', machine: '기계·장비', living: '생활·가구', goods_etc: '동산', car: '자동차', bike: '오토바이', heavy: '중장비·선박' };
+const pct = (a, b) => (a && b ? Math.round((a / b) * 100) : 0);
+
 export async function onRequest(context) {
   const res = await context.next();
   if (res.status !== 404) return res;
   const raw = decodeURIComponent(String(context.params.id || '')).replace(/\.html$/, '');
-  const [closed, sold] = await Promise.all([loadJson(context, '/data/closed.json'), loadJson(context, '/data/sold.json')]);
-  const c = closed && closed[raw];
-  if (!c) return res; // 처음 보는 주소는 일반 404 안내
-  const [t, , cat, sub, sd, appr, min, en, sgg] = c;
-  const G = cat === 'goods' || cat === 'car';
-  const s = sold && sold[raw];
-  let result;
-  if (s && !s[6] && s[0]) {
-    result = `<div class="cl-res ok"><span>낙찰됐어요${s[4] ? ` · ${md(s[4])}` : ''}</span><b>${esc(won(s[0]))}</b><em>${s[2] ? `감정가의 ${s[2]}%` : ''}${s[3] ? ` · ${s[3]}명 경쟁` : ''}</em></div>`;
-  } else if (s && s[6]) {
-    result = `<div class="cl-res"><span>유찰됐어요${s[4] ? ` · ${md(s[4])}` : ''}</span><b>아무도 사지 않았어요</b><em>보통 다음 회차에 최저가를 낮춰 다시 나와요. 온비드에서 같은 물건을 찾아보세요.</em></div>`;
-  } else {
-    result = `<div class="cl-res"><span>${en ? `${md(en)} 입찰 마감` : '입찰 마감'}</span><b>결과를 집계하고 있어요</b><em>낙찰 결과는 보통 마감 뒤 며칠 안에 공개돼요.</em></div>`;
+  // 1) 결과 보관소(1년) → 2) 예전 방식(최근 40일)
+  const shard = await loadJson(context, `/data/arc/${String(arcShard(raw)).padStart(2, '0')}.json`);
+  let a = shard && shard[raw];
+  if (!a) {
+    const [closed, sold] = await Promise.all([loadJson(context, '/data/closed.json'), loadJson(context, '/data/sold.json')]);
+    const c = closed && closed[raw];
+    if (!c || c.length < 9) return res; // 처음 보는 주소는 일반 404 안내
+    const s0 = sold && sold[raw];
+    a = { t: c[0], c: c[2], s: c[3], sd: c[4], ap: c[5], mn: c[6], en: c[7], sg: c[8], r: s0 ? (s0[6] ? [0, 0, 0, s0[4], 1] : [s0[0], s0[2], s0[3], s0[4], 0]) : undefined };
   }
+  const t = a.t, cat = a.c, sub = a.s || '', sd = a.sd || '', appr = a.ap || 0, min = a.mn || 0, en = a.en || '', sgg = a.sg || '';
+  const G = cat === 'goods' || cat === 'car';
+  const what = SUB_NAME[sub] || CAT_NAME[cat] || '물건';
+  const r = a.r;
+  const won_ = r && !r[4] && r[0] ? r[0] : 0; // 낙찰가
+  const rate = won_ ? (r[1] || pct(won_, appr)) : 0;
+  const nx = a.nx; // 다음 회차 [아이디, 최저가, 마감일]
+  let result;
+  if (won_) {
+    result = `<div class="cl-res ok"><span>낙찰됐어요${r[3] ? ` · ${md(r[3])} 개찰` : ''}</span><b>${esc(won(won_))}</b><em>${rate ? `감정가의 ${rate}%` : ''}${r[2] ? ` · ${r[2]}명 경쟁` : ''}</em></div>`;
+  } else if (r && r[4]) {
+    result = `<div class="cl-res"><span>유찰됐어요${r[3] ? ` · ${md(r[3])} 개찰` : ''}</span><b>아무도 사지 않았어요</b><em>${nx ? `다음 회차가 진행 중이에요${nx[1] ? ` · 최저 ${esc(won(nx[1]))}` : ''}${nx[2] ? ` · ${md(nx[2])} 마감` : ''}` : '보통 다음 회차에 최저가를 낮춰 다시 나와요.'}</em></div>`;
+  } else {
+    result = `<div class="cl-res"><span>${en ? `${md(en)} 입찰 마감` : '입찰 마감'}</span><b>결과를 기다리고 있어요</b><em>낙찰 결과는 보통 마감 뒤 며칠 안에 공개되고, 이 페이지에 자동으로 올라와요.</em></div>`;
+  }
+  // 사실만 정리한 해설
+  const L = [];
+  if (won_) {
+    if (min && won_ > min) L.push(`최저가 ${won(min)}보다 ${won(won_ - min)}(${pct(won_, min) - 100}%) 더 높게 낙찰됐어요.`);
+    else if (min && won_ === min) L.push(`최저가 그대로 낙찰됐어요.`);
+    if (a.fl) L.push(`이 물건은 ${a.fl}번 유찰된 뒤에 팔렸어요.`);
+    else if (appr && min && min >= appr) L.push(`첫 회차(감정가 그대로)에서 바로 팔렸어요.`);
+    if (a.bm && rate) {
+      const [n, med, local] = a.bm;
+      L.push(`같은 시기 ${local && sd ? sd + ' ' : ''}${what} ${n}건은 감정가의 중간 ${med}%에 낙찰됐어요. 이 물건(${rate}%)은 ${rate > med + 3 ? '그보다 높게' : rate < med - 3 ? '그보다 낮게' : '비슷한 수준에'} 팔렸어요.`);
+    }
+    if (r[2] >= 5) L.push(`${r[2]}명이 입찰해 경쟁이 많았던 물건이에요.`);
+    else if (r[2] === 1) L.push(`혼자 입찰해 낙찰된 물건이에요.`);
+  }
+  const rows = [
+    ['감정가', appr ? won(appr) : ''], ['마지막 최저가', min ? `${won(min)}${appr && min < appr ? ` (${pct(min, appr)}%)` : ''}` : ''],
+    ['낙찰가', won_ ? `${won(won_)}${rate ? ` (${rate}%)` : ''}` : ''], ['입찰한 사람', r && r[2] ? `${r[2]}명` : ''],
+    ['유찰 횟수', a.fl ? `${a.fl}번` : (won_ ? '없음' : '')], ['입찰 마감', en ? `${en.slice(0, 4)}년 ${md(en)}` : ''],
+    ['개찰일', r && r[3] ? `${r[3].slice(0, 4)}년 ${md(r[3])}` : ''], ['종류', a.u || what], ['면적', a.ar ? `${a.ar}㎡` : ''], ['위치', [sd, sgg].filter(Boolean).join(' ')]
+  ].filter((x) => x[1]);
+  const index = !!won_;
   const back = G ? '/' : '/realestate';
   const kw = String(t).replace(/\d{4}년식|\d+(\.\d+)?㎡|공매/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(' ');
-  const title = `${t} - 마감된 공매 물건 | 공매24`;
-  const desc = `${t} 공매는 마감됐어요.${s && s[0] && !s[6] ? ` ${won(s[0])}에 낙찰.` : ''} 지금 진행 중인 비슷한 공매 물건을 확인하세요.`;
+  const title = won_ ? `${t} 낙찰가 ${won(won_)}${rate ? `(감정가의 ${rate}%)` : ''} | 공매24 낙찰 결과` : `${t} - 마감된 공매 물건 | 공매24`;
+  const desc = won_ ? `${t} 공매 결과: 감정가 ${won(appr)}, 최저가 ${won(min)}에서 ${won(won_)}에 낙찰${r[2] ? `(${r[2]}명 경쟁)` : ''}. 같은 시기 비슷한 물건 낙찰 수준과 비교해 보세요.` : `${t} 공매는 마감됐어요. 지금 진행 중인 비슷한 공매 물건을 확인하세요.`;
   const html = `<!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(desc)}"><meta name="robots" content="noindex,follow">
-<meta property="og:title" content="${esc(t)} · 마감된 공매"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="https://gongmae24.com/og.png">
+<meta name="description" content="${esc(desc)}"><meta name="robots" content="${index ? 'index,follow' : 'noindex,follow'}"><link rel="canonical" href="https://gongmae24.com/item/${esc(encodeURIComponent(raw))}">
+<meta property="og:title" content="${esc(t)} · ${won_ ? `${esc(won(won_))}에 낙찰` : '마감된 공매'}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="https://gongmae24.com/og.png">
 <meta name="theme-color" content="#F3EFE7"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="/style.css">
 </head><body class="item-page closed-page">
 <div class="app">
-<div class="topbar"><a class="icon-btn" href="${back}" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a><span class="topbar-title">마감된 물건</span><span style="width:44px"></span></div>
+<div class="topbar"><a class="icon-btn" href="${back}" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a><span class="topbar-title">${won_ ? '낙찰 결과' : '마감된 물건'}</span><span style="width:44px"></span></div>
 <section class="card-block cl-head">
-<span class="cl-badge">입찰 마감</span>
+<span class="cl-badge">${won_ ? '공매 낙찰 결과' : r && r[4] ? '유찰' : '입찰 마감'}</span>
 <h1>${esc(t)}</h1>
-<p class="muted">${esc([sd, sgg].filter(Boolean).join(' '))}${appr ? ` · 감정가 ${esc(won(appr))}` : ''}${min ? ` · 마지막 최저가 ${esc(won(min))}` : ''}</p>
+<p class="muted">${esc([[sd, sgg].filter(Boolean).join(' '), appr ? `감정가 ${won(appr)}` : '', min ? `마지막 최저가 ${won(min)}` : ''].filter(Boolean).join(' · '))}</p>
 ${result}
+${nx ? `<a class="btn-primary cl-next" href="/item/${esc(encodeURIComponent(nx[0]))}">다음 회차 물건 보기${nx[1] ? ` · 최저 ${esc(won(nx[1]))}` : ''}</a>` : ''}
 </section>
+${L.length ? `<section class="card-block insight"><h2>공매24 해설</h2><ul>${L.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="muted small">온비드 공개 결과를 정리한 사실이에요. 앞으로의 낙찰가를 보장하지 않아요.</p></section>` : ''}
+<section class="card-block"><h2>${won_ ? '결과 한눈에' : '물건 정보'}</h2><dl class="rs-tbl">${rows.map((x) => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${a.ad ? `<p class="muted small">공고 이름: ${esc(a.ad)}</p>` : ''}</section>
 <section class="card-block">
-<h2>지금 진행 중인 비슷한 물건</h2>
+<h2>지금 진행 중인 비슷한 물건</h2>${won_ ? '<p class="muted small">이 결과를 참고해서 입찰가를 생각해 보세요.</p>' : ''}
 <div class="cl-sim" id="clSim"><p class="muted small">불러오는 중…</p></div>
 <div class="cl-acts">
 <a class="btn-primary" href="${G ? `/?q=${encodeURIComponent(kw)}` : '/realestate'}">${G ? '비슷한 물건 더 보기' : '진행 중인 부동산 보기'}</a>
-<a class="btn-outline" href="/">첫 화면</a>
+<a class="btn-outline" href="/report">최근 낙찰 결과 모아보기</a>
 </div>
 </section>
 <p class="disclaimer">결과는 공개 자료를 정리한 참고 정보예요. 정확한 내용은 온비드에서 확인하세요.</p>
@@ -85,6 +125,10 @@ ${result}
 })();
 </script>
 <script src="/lang.js" defer></script>
+<script src="/feedback.js" defer></script>
 </body></html>`;
-  return new Response(html, { status: 410, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Robots-Tag': 'noindex' } });
+  const h = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' };
+  if (!index) h['X-Robots-Tag'] = 'noindex';
+  // 낙찰 결과는 계속 남는 페이지(200), 결과가 없거나 유찰이면 검색에서는 빼요
+  return new Response(html, { status: index || nx || !r ? 200 : 410, headers: h });
 }

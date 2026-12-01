@@ -499,6 +499,9 @@ function ymdKst(offsetDays) {
   return d.toISOString().slice(0, 10).replace(/-/g, '');
 }
 const SOLD_RAW = new Map();
+let ARC_SOLD = [];
+// 결과 보관소 조각 번호 (functions/item/[id].js와 같은 계산)
+function arcShard(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 64; }
 async function fetchResults() {
   const out = [];
   const seenPb = new Set();
@@ -1730,6 +1733,47 @@ async function main() {
     for (const [id, v] of Object.entries(seen)) if (!live.has(id)) closed[id] = v;
     await fs.writeFile(path.join(DIST, 'data', 'closed.json'), JSON.stringify(closed));
     log(`낙찰 결과 알림용: 본 적 있는 물건 ${Object.keys(seen).length}건 중 결과 ${Object.keys(sold).length}건`);
+    // 낙찰 결과 보관소: 사이트에 올라왔던 물건이 끝나면 결과(낙찰가·경쟁·유찰)를 1년 동안 남겨요.
+    // 물건 주소(/item/아이디)는 마감 뒤에도 '낙찰 결과' 페이지로 계속 열려요 (functions/item/[id].js).
+    // 파일 하나가 커지지 않게 64조각(data/arc/00~63.json)으로 나눠요. 조각 번호는 arcShard()로 같게 계산해요.
+    const arcFile = path.join(CACHE, 'archive.json');
+    let arc = {};
+    try { arc = JSON.parse(await fs.readFile(arcFile, 'utf8')); } catch { /* 처음 */ }
+    for (const [id, v] of Object.entries(seen)) {
+      const a = arc[id] || {};
+      // 진행 중일 때 본 정보는 계속 최신으로 덮어써요
+      if (v.length >= 9) Object.assign(a, { t: v[0], c: v[2], s: v[3] || undefined, sd: v[4] || undefined, ap: v[5] || undefined, mn: v[6] || undefined, en: v[7] || undefined, sg: v[8] || undefined });
+      a.ls = Math.max(a.ls || 0, v[1]);
+      if (!a.fs) a.fs = v[1];
+      arc[id] = a;
+    }
+    for (const it of items) { const a = arc[it.id]; if (a) { a.fl = it.fails || undefined; a.ar = it.area || undefined; a.u = it.use || it.sub && SUB_NAME[it.sub] || undefined; a.ad = it.addr ? String(it.addr).slice(0, 60) : undefined; } }
+    let nRes = 0;
+    for (const [id, r] of SOLD_RAW) {
+      const a = arc[id]; if (!a) continue;
+      if (!a.r || a.r[4] !== (r.d ? r.d.slice(0, 10) : '')) nRes++;
+      a.r = r.f ? [0, 0, r.b || 0, r.d ? r.d.slice(0, 10) : '', 1] : [r.p, (r.a || a.ap) ? Math.round(r.p / (r.a || a.ap) * 100) : 0, r.b || 0, r.d ? r.d.slice(0, 10) : '', 0];
+      if (r.a && !a.ap) a.ap = r.a;
+      // 그때의 같은 지역·종류 낙찰 수준 (해설 비교용)
+      const b = benchOf({ cat: a.c, sub: a.s, sd: a.sd });
+      a.bm = b ? [b.n, b.med, b.local ? 1 : 0] : undefined;
+    }
+    // 같은 물건이 다음 회차로 다시 나와 있으면 그 주소를 이어 줘요
+    const liveByMng = new Map(items.map((it) => [String(it.id).replace(/_[^_]*$/, ''), it]));
+    const live2 = new Set(items.map((it) => it.id));
+    for (const [id, a] of Object.entries(arc)) {
+      const n = liveByMng.get(id.replace(/_[^_]*$/, ''));
+      a.nx = n && n.id !== id ? [n.id, n.min || 0, n.en ? String(n.en).slice(0, 10) : ''] : undefined;
+      // 결과 없이 60일 지난 것, 1년 지난 것은 지워요
+      if (today - (a.ls || 0) > (a.r && !a.r[4] ? 365 : 60)) delete arc[id];
+    }
+    await fs.writeFile(arcFile, JSON.stringify(arc));
+    const shards = Array.from({ length: 64 }, () => ({}));
+    for (const [id, a] of Object.entries(arc)) if (!live2.has(id)) shards[arcShard(id)][id] = a;
+    await fs.mkdir(path.join(DIST, 'data', 'arc'), { recursive: true });
+    for (let i = 0; i < 64; i++) await fs.writeFile(path.join(DIST, 'data', 'arc', String(i).padStart(2, '0') + '.json'), JSON.stringify(shards[i]));
+    ARC_SOLD = Object.entries(arc).filter(([id, a]) => !live2.has(id) && a.r && !a.r[4] && a.r[0]).map(([id, a]) => ({ id, d: a.r[3] })).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 20000);
+    log(`낙찰 결과 보관소: ${Object.keys(arc).length}건 (낙찰 결과 페이지 ${ARC_SOLD.length}건, 이번에 새로 들어온 결과 ${nRes}건)`);
   }
   // 목록에 보이는 물건의 사진만 받아요 (파일 수·용량 관리)
   if (!demo) {
@@ -1884,11 +1928,12 @@ async function main() {
 
   if (SITE) {
     // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
-    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
-    log(`사이트맵 ${urls.length}개 (검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
+    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`), ...ARC_SOLD.map((x) => `${SITE}/item/${x.id}`)];
+    log(`사이트맵 ${urls.length}개 (낙찰 결과 ${ARC_SOLD.length}개 포함, 검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     // lastmod: 물건 페이지는 공고 수정일, 나머지는 이번 빌드 날짜 (검색로봇이 바뀐 페이지부터 다시 가져가게)
     const today0 = String(updatedAt || new Date().toISOString()).slice(0, 10);
     const modOf = new Map(items.map((it) => [`${SITE}/item/${it.id}`, String(it.mod || it.st || '').slice(0, 10)]));
+    for (const x of ARC_SOLD) modOf.set(`${SITE}/item/${x.id}`, String(x.d || '').slice(0, 10));
     await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => { const m = modOf.has(u) ? modOf.get(u) : today0; return `<url><loc>${esc(u)}</loc>${/^\d{4}-\d{2}-\d{2}$/.test(m) ? `<lastmod>${m}</lastmod>` : ''}</url>`; }).join('\n')}\n</urlset>\n`);
     // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
     const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);

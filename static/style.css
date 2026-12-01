@@ -1232,3 +1232,15 @@ span.push-steps{display:block;padding-left:0}
 .fb-why label{font-size:13px;font-weight:700;color:var(--ink)}
 .about-acts{display:flex;gap:8px;flex-wrap:wrap}
 .about-acts .btn-primary,.about-acts .btn-outline{flex:1 1 180px;width:auto;text-decoration:none;display:flex;align-items:center;justify-content:center}
+/* 낙찰 결과 페이지 */
+.rs-tbl{display:grid;grid-template-columns:auto 1fr;margin:10px 0 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14.5px}
+.rs-tbl dt,.rs-tbl dd{margin:0;padding:10px 12px;border-top:1px solid #ECE7DD}
+.rs-tbl dt{color:var(--muted);background:#FAF8F4;white-space:nowrap}
+.rs-tbl dd{font-weight:600;color:var(--ink)}
+.rs-tbl dt:first-of-type,.rs-tbl dt:first-of-type+dd{border-top:0}
+.cl-next{display:flex;align-items:center;justify-content:center;margin-top:12px;text-decoration:none}
+.closed-page .insight ul{margin:8px 0 6px;padding-left:18px;line-height:1.6}
+.closed-page .cl-badge{align-self:flex-start;width:fit-content}
+.cl-next{min-height:48px;border-radius:12px;font-weight:700}
+.cl-acts{display:flex;flex-direction:column;gap:8px}
+.cl-acts .btn-primary,.cl-acts .btn-outline{width:100%;white-space:nowrap;display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none}
