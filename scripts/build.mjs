@@ -1204,7 +1204,7 @@ const RE_SCHOOL = ['onbid-deposit-refund', 'asset-types-onbid', 'rights-analysis
   'eviction-and-court-order', 'balance-payment-registration', 'max-bid-formula', 'auction-balance-loan', 'site-visit-documents'];
 function schoolCards(list, slugs) {
   const by = new Map(list.map((g) => [g.slug, g]));
-  return slugs.filter((s) => by.has(s)).map((s) => { const g = by.get(s);
+  return slugs.filter((s) => by.has(s)).map((s) => by.get(s)).sort((a, b) => a.order - b.order).map((g) => {
     return `<a class="school-card" href="/guides/${g.slug}" data-gslug="${g.slug}"><span class="sc-num">${g.order}</span><b>${esc(SCHOOL_SHORT[g.slug] || g.title)}</b><span class="sc-done" aria-hidden="true">읽음</span></a>`;
   }).join('');
 }
