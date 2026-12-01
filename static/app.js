@@ -487,7 +487,7 @@
     $('heading').textContent = head;
     $('sub').textContent = st.tab === 'cond' && cond ? condText(cond) : cur.sub;
     $('count').textContent = list.length.toLocaleString('ko-KR') + '건';
-    afStrip();
+    afStrip(); likedBar(list);
     var shown = list.slice(0, st.shown);
     var ex = extraHtml(list);
     if (ex) $('count').textContent = list.length.toLocaleString('ko-KR') + '건 + 다른 물건';
@@ -1223,6 +1223,84 @@
     afRenderEntry();
     if (location.hash === '#afford') afOpen();
   }
+
+  // ---------- 관심 물건: 비교하기 · 마감일 캘린더에 넣기 ----------
+  function likedBar(list) {
+    var bar = document.getElementById('likedBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'likedBar'; bar.className = 'liked-bar'; $('list').parentNode.insertBefore(bar, $('list')); }
+    if (st.tab !== 'liked' || !list.length) { bar.hidden = true; bar.innerHTML = ''; return; }
+    var live = list.filter(function (i) { return i.en && new Date(i.en).getTime() > Date.now(); });
+    bar.hidden = false;
+    bar.innerHTML = (list.length >= 2 ? '<button type="button" class="btn-primary lb-cmp" data-cmp="1">나란히 비교하기</button>' : '<span class="muted small">하트를 2개 이상 누르면 나란히 비교할 수 있어요.</span>') +
+      (live.length && window.GCAL ? '<button type="button" class="btn-outline lb-cal" data-calall="1">마감일 ' + live.length + '건 캘린더에 넣기</button>' : '');
+  }
+  var cmpSel = [];
+  function cmpRows(items) {
+    var minOf = function (arr) { var v = arr.filter(function (x) { return x != null; }); return v.length ? Math.min.apply(null, v) : null; };
+    var best = { min: minOf(items.map(function (i) { return i.min; })), rate: minOf(items.map(function (i) { return i.rate != null && !lowball(i) ? i.rate : null; })), mkt: minOf(items.map(function (i) { return i.mkt ? i.mkt.ratio : null; })) };
+    var hit = function (ok, txt) { return ok ? '<b class="cmp-best">' + txt + '</b>' : txt; };
+    var rows = [
+      ['', function (i) { return '<a class="cmp-ph" href="' + itemUrl(i) + '">' + cover(i, 'cmp-img') + '</a><a class="cmp-t" href="' + itemUrl(i) + '">' + esc(i.t) + '</a>'; }],
+      ['종류·지역', function (i) { return esc(catLabel(i) + (i.sd ? ' · ' + shortSido(i.sd) + (i.sgg && !isGd(i) ? ' ' + i.sgg : '') : '')); }],
+      ['최저 입찰가', function (i) { return hit(i.min === best.min && items.length > 1, wonU(i.min)); }],
+      ['감정가', function (i) { return i.appr ? wonU(i.appr) : '비공개'; }],
+      ['감정가 대비', function (i) { return i.rate == null ? '-' : hit(i.rate === best.rate && items.length > 1, i.rate + '%' + (i.rate >= 100 ? ' (그대로)' : '')); }],
+      ['유찰', function (i) { return i.fails ? i.fails + '번' : '첫 회차'; }],
+      ['마감', function (i) { var h = hoursLeft(i); return h === Infinity ? '-' : h <= 0 ? '마감됨' : (h < 48 ? '<b class="cmp-warn">' : '') + kdateS(i.en) + ' (' + (h < 24 ? Math.max(1, Math.round(h)) + '시간 남음' : 'D-' + Math.ceil(h / 24)) + ')' + (h < 48 ? '</b>' : ''); }],
+      ['주변 시세 대비', function (i) { return i.mkt ? hit(i.mkt.ratio === best.mkt && items.length > 1, i.mkt.ratio + '%') : '-'; }],
+      ['위험 신호', function (i) { var n = (i.risk || 0) + (lowball(i) ? 1 : 0); return n ? '<b class="cmp-warn">' + n + '개</b>' : '없음'; }]
+    ];
+    if (afP && AF) rows.push(['내 예산', function (i) {
+      var r = afOf(i); if (!r) return '-';
+      return (r.ok ? '<b class="cmp-ok">가능</b>' : '<b class="cmp-warn">' + afEok(r.short) + ' 부족</b>') + '<small>' + (r.loan ? (r.type || '대출') + ' ' + afEok(r.loan) + ' · 월 ' + won(r.monthly) + ' + ' : '') + '현금 ' + afEok(r.need) + '</small>';
+    }]);
+    rows.push(['', function (i) { return '<a class="cmp-go" href="' + itemUrl(i) + '">자세히 보기 →</a>'; }]);
+    return rows;
+  }
+  function kdateS(d) { var t = new Date(d); return (t.getMonth() + 1) + '.' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }
+  function cmpOpen() {
+    var all = allItems.filter(function (i) { return liked[i.id]; });
+    if (all.length < 2) { toast('하트를 2개 이상 눌러 주세요.'); return; }
+    cmpSel = cmpSel.filter(function (id) { return all.some(function (i) { return i.id === id; }); });
+    if (cmpSel.length < 2) cmpSel = all.slice(0, 3).map(function (i) { return i.id; });
+    var sh = document.getElementById('cmpSheet');
+    if (!sh) {
+      sh = document.createElement('section'); sh.id = 'cmpSheet'; sh.className = 'cmp-sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', '관심 물건 비교');
+      var bk = document.createElement('div'); bk.id = 'cmpBack'; bk.className = 'af-back';
+      document.body.appendChild(bk); document.body.appendChild(sh);
+      bk.onclick = cmpClose;
+      sh.addEventListener('click', function (e) {
+        if (e.target.closest('[data-cmpx]')) { cmpClose(); return; }
+        var c = e.target.closest('[data-cmpid]'); if (!c) return;
+        var id = c.dataset.cmpid, k = cmpSel.indexOf(id);
+        if (k >= 0) { if (cmpSel.length <= 2) { toast('2개 이상은 골라야 비교할 수 있어요.'); return; } cmpSel.splice(k, 1); }
+        else { if (cmpSel.length >= 3) cmpSel.shift(); cmpSel.push(id); }
+        cmpPaint();
+      });
+    }
+    cmpPaint();
+    sh.hidden = false; $('cmpBack').hidden = false; document.body.classList.add('af-lock');
+  }
+  function cmpPaint() {
+    var sh = $('cmpSheet'), all = allItems.filter(function (i) { return liked[i.id]; });
+    var items = cmpSel.map(function (id) { return all.filter(function (i) { return i.id === id; })[0]; }).filter(Boolean);
+    var rows = cmpRows(items);
+    sh.innerHTML = '<div class="af-grab" aria-hidden="true"></div><div class="cmp-head"><h2>나란히 비교</h2><button type="button" class="icon-btn" data-cmpx="1" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      (all.length > 2 ? '<p class="muted small">비교할 물건을 2~3개 골라 주세요.</p><div class="cmp-pick">' + all.map(function (i) { return '<button type="button" class="chip" data-cmpid="' + esc(i.id) + '" aria-pressed="' + (cmpSel.indexOf(i.id) >= 0) + '">' + esc(i.t.length > 16 ? i.t.slice(0, 15) + '…' : i.t) + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="cmp-wrap"><table class="cmp-tbl" style="--n:' + items.length + '"><tbody>' + rows.map(function (r) {
+        return '<tr>' + (r[0] ? '<th scope="row">' + r[0] + '</th>' : '<th></th>') + items.map(function (i) { return '<td>' + r[1](i) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="muted small cmp-note">굵은 파란 글씨는 고른 물건 중 가장 유리한 값이에요. 위험 신호와 내 예산 결과는 참고용이니 온비드 공고문을 꼭 확인하세요.</p>';
+  }
+  function cmpClose() { var sh = $('cmpSheet'); if (sh) sh.hidden = true; var b = $('cmpBack'); if (b) b.hidden = true; document.body.classList.remove('af-lock'); }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-cmp]')) { cmpOpen(); return; }
+    if (e.target.closest('[data-calall]') && window.GCAL) {
+      var evs = allItems.filter(function (i) { return liked[i.id] && i.en && new Date(i.en).getTime() > Date.now(); }).map(function (i) { return window.GCAL.evOf({ id: i.id, t: i.t, en: i.en, minTxt: wonU(i.min) }); }).filter(Boolean);
+      if (evs.length) { window.GCAL.download(evs, 'gongmae24-관심물건-마감.ics'); toast('캘린더 파일을 받았어요. 열면 ' + evs.length + '건이 한 번에 들어가요.'); }
+    }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cmpClose(); });
 
   function loadFail() {
     $('updated').textContent = '물건을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';

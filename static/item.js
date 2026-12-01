@@ -429,6 +429,19 @@
     }, { passive: true });
   }
 
+  // 4) 마감 알림: 구글 캘린더에 넣기 / 아이폰·기타 캘린더(.ics)
+  (function () {
+    var C = window.GCAL, box = document.querySelector('.item-head .price-box');
+    if (!C || !box || !it.en || new Date(it.en).getTime() < Date.now()) return;
+    var ev = C.evOf({ id: it.id, t: it.t, en: it.en, minTxt: it.min ? won(it.min) : '' });
+    if (!ev) return;
+    var el = document.createElement('div');
+    el.className = 'cal-add';
+    el.innerHTML = '<span class="cal-k">마감 알림 받기</span><a class="cal-btn" target="_blank" rel="noopener" href="' + C.gcalUrl(ev) + '">구글 캘린더</a><button type="button" class="cal-btn" id="calIcs">아이폰·기타 캘린더</button>';
+    box.parentNode.insertBefore(el, box.nextSibling);
+    el.querySelector('#calIcs').onclick = function () { C.download([ev], 'gongmae24-' + it.id + '.ics'); };
+  })();
+
   // 3) 내 조건으로 계산: 첫 화면에서 넣어 둔 연봉·현금으로 이 물건을 살 수 있는지 한 줄로 보여줘요
   (function () {
     var A = window.AFFORD, box = document.querySelector('.item-head .price-box');
