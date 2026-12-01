@@ -66,6 +66,8 @@ act[day] = { ...prev, visits, views, search, naver, google, pages, results, buil
 await fs.writeFile(actFile, JSON.stringify(act, null, 1));
 
 // 점수표: 어제 실적 vs 어제 목표, 7일 평균 vs 7일 평균 목표, 빨간불 연속 일수
+// 핵심 검색어 10위 안 개수: 매주 월요일 아침 작업이 ops/kw-rank.json에 {날짜: 개수}로 적어요
+let KW = {}; try { KW = JSON.parse(await fs.readFile('ops/kw-rank.json', 'utf8')); } catch { /* 아직 없음 */ }
 const rowOf = (d) => plan.rows.find((r) => r.date === d);
 const days7 = Array.from({ length: 7 }, (_, i) => kst(s.getTime() - i * 864e5 + 12 * 3600e3));
 const KEYS = [['visits', '일 방문'], ['search', '검색 유입'], ['pages', '검색 노출 페이지'], ['results', '낙찰 결과 페이지'], ['kw10', '검색어 10위 안(개)']];
@@ -76,7 +78,7 @@ for (const [k, name] of KEYS) {
   const t = rowOf(day)?.[k];
   // 검색어 순위는 매주 월요일 작업이 kw10을 직접 기록해요 → 마지막 기록을 써요
   let v = act[day]?.[k];
-  if (k === 'kw10' && v == null) { const last = Object.keys(act).sort().reverse().find((d) => d <= day && act[d].kw10 != null); v = last ? act[last].kw10 : null; }
+  if (k === 'kw10' && v == null) { const last = Object.keys(KW).sort().reverse().find((d) => d <= day); v = last ? KW[last] : null; if (v != null) act[day].kw10 = v; }
   const p = t ? (v == null ? null : Math.round((v / t) * 100)) : (v == null ? null : 100);
   let a7 = 0, t7 = 0; for (const d of days7) { const r = rowOf(d); if (r && act[d]?.[k] != null) { a7 += act[d][k]; t7 += r[k]; } }
   const p7 = t7 ? Math.round((a7 / t7) * 100) : null;
