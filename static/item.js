@@ -442,11 +442,12 @@
     } else {
       var r = A.calc(it, P); if (!r) return;
       var detail = r.kind === 'cash' ? '현금 ' + eok(r.need) + ' 필요' + (it.cat === 'car' && it.sub !== 'heavy' ? ' (취득세 약 7% 포함)' : '')
-        : (r.loan ? '대출 약 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', ' + r.by + ' 기준) + 현금 ' + eok(r.need) : '대출 없이 현금 ' + eok(r.need) + ' 필요' + (r.by ? ' (' + r.by + ')' : ''));
+        : r.kind === 'credit' ? '신용대출 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', 5년) + 현금 ' + eok(r.need) + ' · 취득세 약 7% 포함'
+        : (r.loan ? (r.type || '대출') + ' 약 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', ' + r.by + ' 기준) + 현금 ' + eok(r.need) : '대출 없이 현금 ' + eok(r.need) + ' 필요' + (r.by ? ' (' + r.by + ')' : ''));
       el.className += r.ok ? ' ok' : ' no';
       el.innerHTML = '<b>' + (r.ok ? '내 조건으로 계산상 살 수 있어요' : '내 조건으로는 ' + eok(r.short) + ' 부족해요') + '</b><span>' + detail + '</span>' +
         (r.ok ? '' : '<a class="af-alt" href="' + (G ? '/' : '/realestate') + '?tab=afford">이 금액이면 살 수 있는 비슷한 물건 보기 →</a>') +
-        '<a href="' + (G ? '/' : '/realestate') + '#afford">내 조건 바꾸기</a>' + (r.kind === 'loan' ? '<em>최저가 낙찰 가정 · 취득세·등기비 포함 · 실제 대출 한도는 은행 확인 필요</em>' : '');
+        '<a href="' + (G ? '/' : '/realestate') + '#afford">내 조건 바꾸기</a>' + (r.kind !== 'cash' ? '<em>최저가 낙찰 가정 · 실제 대출 한도와 금리는 금융회사 심사에 따라 달라요</em>' : '');
     }
     box.parentNode.insertBefore(el, box.nextSibling);
     // 비슷한 물건 카드에도 '내 돈으로 가능 / ○○ 부족' 표시

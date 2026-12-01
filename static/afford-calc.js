@@ -4,9 +4,15 @@
 (function () {
   var RULES = {
     asOf: '2026-12-01',
-    rate: 4.9,                 // 기본 주담대 금리(%) — 이용자가 바꿀 수 있어요 (2026년 10월 은행 주담대 평균 약 4.9%)
-    years: 30,                 // 원리금 균등 30년 가정
+    // 대출 종류별 기본 금리(%) — 이용자가 바꿀 수 있어요
+    rate: 4.9,                 // 주택 경락잔금(주택담보대출): 한국은행 2026년 9월 은행 신규 주담대 평균 4.88%
+    rateNonHouse: 5.9,         // 상가·토지·오피스텔 경락잔금: 공식 통계가 없어 주담대 +1%p로 가정 (2금융권 이용이 많아요)
+    rateCredit: 6.5,           // 차량용 신용대출: 한국은행 2026년 9월 은행 일반신용대출 평균 6.49%
+    years: 30,                 // 담보대출 원리금 균등 30년 가정
+    creditYears: 5,            // 신용대출은 DSR 계산에서 5년 만기로 봐요
+    creditMaxIncome: 1.0,      // 신용대출은 보통 연봉 이내
     dsr: 0.40,                 // 은행권 DSR 40%
+    dsrNonBank: 0.50,          // 2금융권 DSR 50% (비주택 경락잔금에 적용)
     stressMetro: 3.0,          // 스트레스 DSR 가산금리: 수도권·규제지역 3.0%p
     stressLocal: 0.75,         // 지방 0.75%p (2026-12-31까지)
     stressLocalAfter: 1.5,     // 유예가 끝난 뒤 가정값
@@ -41,11 +47,23 @@
     if (it.cat === 'goods' || it.cat === 'car') {
       if (['right', 'stock'].indexOf(it.sub) >= 0) return null;
       var tax = it.cat === 'car' && it.sub !== 'heavy' ? RULES.carTax : 0;
-      var need = Math.round(price * (1 + tax));
-      return { ok: cash >= need, need: need, loan: 0, short: Math.max(0, need - cash), kind: 'cash' };
+      var total = Math.round(price * (1 + tax));
+      // 차는 '신용대출도 쓸래요'를 켠 경우에만 대출을 더해요 (동산은 현금만)
+      if (it.cat === 'car' && P.carLoan && P.income) {
+        var rc = (P.rateC || RULES.rateCredit) / 100, nC = RULES.creditYears * 12;
+        var roomC = Math.max(0, (P.income || 0) * RULES.dsr - (P.debt || 0) * 12);
+        var byDsrC = pv(roomC / 12, rc / 12, nC), byCapC = (P.income || 0) * RULES.creditMaxIncome;
+        var gap = Math.max(0, total - Math.min(cash, total));
+        var loanC = Math.max(0, Math.ceil(Math.min(byDsrC, byCapC, gap) / 1e5) * 1e5);
+        if (loanC > gap) loanC = gap;
+        var needC = total - loanC;
+        return { ok: cash >= needC, need: needC, loan: loanC, short: Math.max(0, needC - cash), kind: loanC ? 'credit' : 'cash', type: loanC ? '신용대출' : '', by: Math.min(byDsrC, byCapC) < gap ? (byDsrC < byCapC ? '소득(DSR)' : '연봉 한도') : '모자란 만큼', monthly: loanC ? Math.round(pmt(loanC, rc / 12, nC)) : 0, costs: total - price };
+      }
+      return { ok: cash >= total, need: total, loan: 0, short: Math.max(0, total - cash), kind: 'cash', costs: total - price };
     }
-    var house = isHouse(it), reg = isReg(it), metro = isMetro(it);
-    var rate = (P.rate || RULES.rate) / 100;
+    var reg = isReg(it), metro = isMetro(it);
+    var house = isHouse(it);
+    var rate = (house ? (P.rate || RULES.rate) : (P.rateN || RULES.rateNonHouse)) / 100;
     // 1) 담보 기준 한도 (LTV)
     var ltv;
     if (house) {
@@ -59,7 +77,7 @@
     var byCap = Infinity;
     if (house && (metro || reg)) for (var i = 0; i < RULES.caps.length; i++) if (price <= RULES.caps[i][0]) { byCap = RULES.caps[i][1]; break; }
     // 3) 소득 기준 한도 (DSR, 스트레스 금리 적용)
-    var yearly = Math.max(0, (P.income || 0) * RULES.dsr - (P.debt || 0) * 12);
+    var yearly = Math.max(0, (P.income || 0) * (house ? RULES.dsr : RULES.dsrNonBank) - (P.debt || 0) * 12);
     var byDsr = pv(yearly / 12, (rate + stressOf(it) / 100) / 12, RULES.years * 12);
     var lims = [['담보(LTV)', byLtv], ['낙찰가 80%', byAuction], ['주택가격별 한도', byCap], ['소득(DSR)', byDsr]];
     var loan = Infinity, by = '';
@@ -73,7 +91,7 @@
     var cashNeed = Math.max(need, depositNeed);
     return {
       ok: cash >= cashNeed, need: cashNeed, loan: loan, by: by, costs: costs, short: Math.max(0, cashNeed - cash),
-      monthly: loan ? Math.round(pmt(loan, rate / 12, RULES.years * 12)) : 0, reg: reg, metro: metro, house: house, kind: 'loan'
+      monthly: loan ? Math.round(pmt(loan, rate / 12, RULES.years * 12)) : 0, reg: reg, metro: metro, house: house, kind: 'loan', type: house ? '경락잔금(주택)' : '경락잔금(상가·토지)'
     };
   }
   // 이 조건으로 살 수 있는 집값 최대치 (지역 유형별 대략값)

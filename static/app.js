@@ -274,7 +274,7 @@
     t.push({ id: 'metro', label: '수도권 80% 이하', head: '수도권 집·상가, 감정가 80% 이하', sub: '서울·경기·인천의 집·상가 중 감정가의 80% 이하로 시작하는 물건이에요.', hidden: true });
     if (MODE === 'goods') t.push({ id: 'cheap', label: '시세보다 낮게', head: '같은 단지 실거래가보다 낮게 시작하는 아파트', sub: '최저가가 같은 단지 비슷한 면적 실거래 중간값의 85% 이하예요.', hidden: true });
     if (cond) t.unshift({ id: 'cond', label: '맞춤', head: '나에게 맞는 물건', sub: '' });
-    if (afP) t.unshift({ id: 'afford', label: '내 예산', head: '내 돈으로 살 수 있는 물건', sub: MODE === 'goods' ? '현금으로 바로 살 수 있는 동산·차예요. 차는 취득세 약 7%까지 더했어요.' : '대출 규칙(LTV·DSR)까지 계산한 대략값이에요. 실제 한도는 은행 심사에서 더 적을 수 있어요.' });
+    if (afP) t.unshift({ id: 'afford', label: '내 예산', head: '내 돈으로 살 수 있는 물건', sub: MODE === 'goods' ? (afP.carLoan ? '동산은 현금으로, 차는 신용대출(5년)까지 더해 계산했어요. 차는 취득세 약 7% 포함.' : '현금으로 바로 살 수 있는 동산·차예요. 차는 취득세 약 7%까지 더했어요.') : '집은 은행 경락잔금, 상가·토지는 비주택 경락잔금(2금융권 기준)으로 계산한 대략값이에요. 실제 한도는 심사에서 더 적을 수 있어요.' });
     var n = allItems.filter(function (i) { return liked[i.id]; }).length;
     if (n || st.tab === 'liked') t.push({ id: 'liked', label: '관심 ' + n, head: '관심 등록한 물건', sub: '동산·부동산 모두 모아 보여드려요. 마감이 지나면 사라져요.' });
     return t;
@@ -1161,7 +1161,7 @@
   function afReset() {
     AF.clear(); afP = null; afCache = {}; afKey = '';
     ['afCash', 'afIncome', 'afDebt'].forEach(function (k) { var i = $(k); if (i) i.value = ''; });
-    var f = $('afFirst'); if (f) f.checked = false; $('afRate').value = AF.RULES.rate; afPreview();
+    var f = $('afFirst'); if (f) f.checked = false; $('afRate').value = AF.RULES.rate; $('afRateN').value = AF.RULES.rateNonHouse; $('afRateC').value = AF.RULES.rateCredit; if ($('afCarLoan')) $('afCarLoan').checked = false; afPreview();
     afClose(); if (st.tab === 'afford') st.tab = 'top';
     afRenderEntry(); renderHero(); if (typeof renderPick === 'function') renderPick(); render();
     toast('입력한 예산을 지웠어요.');
@@ -1170,7 +1170,8 @@
   var afHomes = 'none', afT = 0;
   function afRead() {
     var cash = (parseFloat($('afCash').value) || 0) * 1e4;
-    return { income: (parseFloat($('afIncome').value) || 0) * 1e4, cash: cash, debt: (parseFloat($('afDebt').value) || 0) * 1e4, homes: afHomes, first: afHomes === 'none' && $('afFirst').checked, rate: parseFloat($('afRate').value) || AF.RULES.rate };
+    return { income: (parseFloat($('afIncome').value) || 0) * 1e4, cash: cash, debt: (parseFloat($('afDebt').value) || 0) * 1e4, homes: afHomes, first: afHomes === 'none' && $('afFirst').checked,
+      rate: parseFloat($('afRate').value) || AF.RULES.rate, rateN: parseFloat($('afRateN').value) || AF.RULES.rateNonHouse, rateC: parseFloat($('afRateC').value) || AF.RULES.rateCredit, carLoan: !!($('afCarLoan') && $('afCarLoan').checked) };
   }
   function afPreview() {
     clearTimeout(afT);
@@ -1186,7 +1187,10 @@
     var setHomes = function (h) { afHomes = h; f.querySelectorAll('[data-homes]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.homes === h); b.classList.toggle('on', b.dataset.homes === h); }); $('afFirstWrap').hidden = h !== 'none'; };
     if (afP) { $('afIncome').value = afP.income ? Math.round(afP.income / 1e4) : ''; $('afCash').value = Math.round(afP.cash / 1e4) || ''; $('afDebt').value = afP.debt ? Math.round(afP.debt / 1e4) : ''; $('afFirst').checked = !!afP.first; }
     $('afRate').value = (afP && afP.rate) || AF.RULES.rate;
-    $('afRuleNote').textContent = AF.RULES.asOf + ' 기준 규칙: 은행 DSR 40%, 스트레스 금리 수도권 +' + AF.RULES.stressMetro + '%p·지방 +' + AF.RULES.stressLocal + '%p, 규제지역 LTV 40%(생애최초 70%)·비규제 70%(지방 생애최초 80%), 수도권·규제지역 주담대 15억 이하 6억 한도, 30년 원리금 균등 상환.';
+    $('afRateN').value = (afP && afP.rateN) || AF.RULES.rateNonHouse;
+    $('afRateC').value = (afP && afP.rateC) || AF.RULES.rateCredit;
+    if ($('afCarLoan')) $('afCarLoan').checked = !!(afP && afP.carLoan);
+    $('afRuleNote').textContent = AF.RULES.asOf + ' 기준. 집: 은행 경락잔금, DSR 40%, 규제지역 LTV 40%(생애최초 70%)·비규제 70%(지방 생애최초 80%), 수도권·규제지역 15억 이하 6억 한도. 상가·토지·오피스텔: LTV 70%, 2금융권 DSR 50%, 금리는 주담대+1%p 가정. 차: 신용대출 5년·연봉 이내. 스트레스 금리 수도권 +' + AF.RULES.stressMetro + '%p·지방 +' + AF.RULES.stressLocal + '%p. 기본 금리는 한국은행 2026년 9월 평균(주담대 4.88%, 신용대출 6.49%)이에요.';
     setHomes((afP && afP.homes) || 'none');
     f.addEventListener('click', function (e) { var b = e.target.closest('[data-homes]'); if (b) { setHomes(b.dataset.homes); afPreview(); } });
     f.addEventListener('input', afPreview);

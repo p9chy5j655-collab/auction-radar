@@ -1099,3 +1099,6 @@ body.af-lock{overflow:hidden}
 .af-sheet .af-more summary{min-height:40px}
 .my-afford a.af-alt{font-size:14px}.mini .afb{margin:2px 0 0}
 .af-acts{display:flex;gap:12px}.af-reset{color:var(--muted)!important}
+.af-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.af-rl{grid-column:1 / -1;font-size:14px;font-weight:700}
+.af-f.sm > span:first-child{font-size:12px;font-weight:600;color:var(--ink2)}

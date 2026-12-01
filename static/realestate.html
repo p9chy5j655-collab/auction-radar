@@ -166,7 +166,12 @@
 <label class="af-f"><span>지금 갚는 대출 (월)</span><span class="input-row sm"><input id="afDebt" type="number" inputmode="numeric" min="0" placeholder="0"><span>만원</span></span></label>
 <div class="af-f"><span>집이 있나요?</span><div class="chips" id="afHomes"><button type="button" class="chip" data-homes="none">없어요</button><button type="button" class="chip" data-homes="sell">1채, 팔 예정</button><button type="button" class="chip" data-homes="own">있어요</button></div></div>
 <label class="af-check" id="afFirstWrap"><input type="checkbox" id="afFirst"> 생애 처음 집을 사요 (대출 한도가 더 높아요)</label>
-<label class="af-f"><span>대출 금리</span><span class="input-row sm"><input id="afRate" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+<label class="af-check"><input type="checkbox" id="afCarLoan"> 차는 신용대출도 써서 살래요</label>
+<div class="af-rates"><span class="af-rl">대출 금리 (대출 종류별)</span>
+<label class="af-f sm"><span>집 경락잔금</span><span class="input-row sm"><input id="afRate" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+<label class="af-f sm"><span>상가·토지 경락잔금</span><span class="input-row sm"><input id="afRateN" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+<label class="af-f sm"><span>신용대출 (차)</span><span class="input-row sm"><input id="afRateC" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+</div>
 <p class="muted small" id="afRuleNote"></p>
 </details>
 <p class="muted small af-priv">입력값은 서버로 보내지 않고, 이 창을 닫으면 사라져요. 결과는 참고용 계산이에요.</p>
