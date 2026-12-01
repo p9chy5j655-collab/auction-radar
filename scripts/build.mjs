@@ -1870,6 +1870,8 @@ async function main() {
         if (!h.includes('pages\\.dev$')) h = h.replace(/<head>/i, '<head>\n' + tag);
         // 오른쪽 위 언어 바꾸기 버튼 (모든 페이지)
         if (!h.includes('/lang.js')) h = h.replace(/<\/body>/i, `<script src="/lang.js?v=${ASSET_V}" defer></script>\n</body>`);
+        // 의견·요청 보내기 버튼과 '도움이 됐나요?' (모든 페이지)
+        if (!h.includes('/feedback.js')) h = h.replace(/<\/body>/i, `<script src="/feedback.js?v=${ASSET_V}" defer></script>\n</body>`);
         if (h !== h0) await fs.writeFile(f, h);
       }
     } };

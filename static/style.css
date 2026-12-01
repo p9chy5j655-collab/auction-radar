@@ -1215,3 +1215,20 @@ span.push-steps{display:block;padding-left:0}
 .ma-form .af-more[open]{display:flex;flex-direction:column;gap:10px}
 .ma-homes{display:flex;gap:6px;flex-wrap:wrap}
 .ma-homes .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* 의견 보내기 · 도움이 됐나요 */
+.fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 16px 10px;padding:14px 16px;border:1px dashed #D5D8DE;border-radius:14px;background:#fff}
+.fb-foot span{font-size:14px;color:var(--ink2);font-weight:600}
+.fb-foot .btn-outline{width:auto;height:44px;padding:0 16px;flex:none}
+@media (min-width:960px){.fb-foot{margin:18px 0 10px}}
+.fb-kinds{display:flex;gap:6px;flex-wrap:wrap}
+.fb-kinds .chip[aria-checked="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.fb-form{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.fb-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;line-height:1.5;resize:vertical;min-height:120px}
+.fb-react{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
+.fb-react button[data-rv]{width:40px;height:36px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:17px;cursor:pointer}
+.fb-react button[data-rv]:hover{border-color:#B8BEC8}
+.fb-thx{font-weight:700;color:var(--ink2)}
+.fb-why{display:flex;flex-direction:column;gap:6px;width:100%}
+.fb-why label{font-size:13px;font-weight:700;color:var(--ink)}
+.about-acts{display:flex;gap:8px;flex-wrap:wrap}
+.about-acts .btn-primary,.about-acts .btn-outline{flex:1 1 180px;width:auto;text-decoration:none;display:flex;align-items:center;justify-content:center}
