@@ -442,35 +442,98 @@
     el.querySelector('#calIcs').onclick = function () { C.download([ev], 'gongmae24-' + it.id + '.ics'); };
   })();
 
-  // 3) 내 조건으로 계산: 첫 화면에서 넣어 둔 연봉·현금으로 이 물건을 살 수 있는지 한 줄로 보여줘요
+  // 3) 내 돈으로 살 수 있을까: 이 화면에서 바로 현금·연봉(·입찰가)을 넣고 이 물건을 살 수 있는지 계산해요
+  //    입력값은 이 창에만 기억하고(첫 화면 '내 예산'과 같은 값), 서버로 보내지 않아요
   (function () {
     var A = window.AFFORD, box = document.querySelector('.item-head .price-box');
     if (!A || !box || !it.min || it.sub === 'right' || it.sub === 'stock') return;
-    var P = A.load(), G = it.cat === 'goods' || it.cat === 'car';
-    var el = document.createElement('div');
-    el.className = 'my-afford';
+    var G = it.cat === 'goods' || it.cat === 'car', CAR = it.cat === 'car' && it.sub !== 'heavy', GOODS = it.cat === 'goods';
+    var P = A.load();
     var eok = function (v) { return v >= 1e8 ? (Math.round(v / 1e7) / 10).toLocaleString('ko-KR') + '억원' : won(v); };
-    if (!P) {
-      el.innerHTML = '<a href="' + (G ? '/' : '/realestate') + '#afford">내 돈으로 살 수 있을까? 연봉·현금 넣고 계산해 보기 →</a>';
-    } else {
-      var r = A.calc(it, P); if (!r) return;
-      var detail = r.kind === 'cash' ? '현금 ' + eok(r.need) + ' 필요' + (it.cat === 'car' && it.sub !== 'heavy' ? ' (취득세 약 7% 포함)' : '')
-        : r.kind === 'credit' ? '신용대출 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', 5년) + 현금 ' + eok(r.need) + ' · 취득세 약 7% 포함'
-        : (r.loan ? (r.type || '대출') + ' 약 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', ' + r.by + ' 기준) + 현금 ' + eok(r.need) : '대출 없이 현금 ' + eok(r.need) + ' 필요' + (r.by ? ' (' + r.by + ')' : ''));
-      el.className += r.ok ? ' ok' : ' no';
-      el.innerHTML = '<b>' + (r.ok ? '내 조건으로 계산상 살 수 있어요' : '내 조건으로는 ' + eok(r.short) + ' 부족해요') + '</b><span>' + detail + '</span>' +
-        (r.ok ? '' : '<a class="af-alt" href="' + (G ? '/' : '/realestate') + '?tab=afford">이 금액이면 살 수 있는 비슷한 물건 보기 →</a>') +
-        '<a href="' + (G ? '/' : '/realestate') + '#afford">내 조건 바꾸기</a>' + (r.kind !== 'cash' ? '<em>최저가 낙찰 가정 · 실제 대출 한도와 금리는 금융회사 심사에 따라 달라요</em>' : '');
-    }
+    var man = function (v) { return v ? String(Math.round(v / 1e4)) : ''; };
+    var el = document.createElement('section');
+    el.className = 'my-afford';
+    el.setAttribute('aria-label', '내 돈으로 살 수 있을까');
+    var homes = (P && P.homes) || 'none';
+    el.innerHTML =
+      '<div class="ma-head"><b>내 돈으로 살 수 있을까?</b><button type="button" class="link-btn ma-tog" aria-expanded="false">' + (P ? '조건 바꾸기' : '계산해 보기') + '</button></div>' +
+      '<div class="ma-res" aria-live="polite"></div>' +
+      '<form class="ma-form" hidden autocomplete="off">' +
+      '<div class="ma-grid">' +
+      '<label class="af-f sm"><span>쓸 수 있는 현금</span><span class="input-row sm"><input name="cash" type="number" inputmode="numeric" min="0" placeholder="예: 3000" value="' + man(P && P.cash) + '"><span>만원</span></span></label>' +
+      (GOODS ? '' : '<label class="af-f sm"><span>연봉 (세전)</span><span class="input-row sm"><input name="income" type="number" inputmode="numeric" min="0" placeholder="예: 5000" value="' + man(P && P.income) + '"><span>만원</span></span></label>') +
+      '<label class="af-f sm"><span>입찰가 (기본: 최저가)</span><span class="input-row sm"><input name="bid" type="number" inputmode="numeric" min="' + Math.ceil(it.min / 1e4) + '" value="' + Math.ceil(it.min / 1e4) + '"><span>만원</span></span></label>' +
+      '</div>' +
+      (GOODS ? '' : '<details class="af-more"><summary>더 정확하게 (대출·집·금리)</summary>' +
+        '<label class="af-f sm"><span>지금 갚는 대출 (월)</span><span class="input-row sm"><input name="debt" type="number" inputmode="numeric" min="0" placeholder="0" value="' + man(P && P.debt) + '"><span>만원</span></span></label>' +
+        (CAR ? '<label class="af-check"><input type="checkbox" name="carLoan"' + (P && P.carLoan ? ' checked' : '') + '> 신용대출도 써서 살래요</label>' +
+          '<label class="af-f sm"><span>신용대출 금리</span><span class="input-row sm"><input name="rateC" type="number" step="0.1" value="' + ((P && P.rateC) || A.RULES.rateCredit) + '"><span>%</span></span></label>'
+        : '<div class="af-f sm"><span>집이 있나요?</span><div class="chips ma-homes">' + [['none', '없어요'], ['sell', '1채, 팔 예정'], ['own', '있어요']].map(function (h) { return '<button type="button" class="chip' + (homes === h[0] ? ' on' : '') + '" data-mh="' + h[0] + '" aria-pressed="' + (homes === h[0]) + '">' + h[1] + '</button>'; }).join('') + '</div></div>' +
+          '<label class="af-check ma-first"' + (homes !== 'none' ? ' hidden' : '') + '><input type="checkbox" name="first"' + (P && P.first ? ' checked' : '') + '> 생애 처음 집을 사요</label>' +
+          '<label class="af-f sm"><span>' + (it.cat === 'home' ? '집 경락잔금 금리' : '상가·토지 경락잔금 금리') + '</span><span class="input-row sm"><input name="' + (it.cat === 'home' ? 'rate' : 'rateN') + '" type="number" step="0.1" value="' + (it.cat === 'home' ? ((P && P.rate) || A.RULES.rate) : ((P && P.rateN) || A.RULES.rateNonHouse)) + '"><span>%</span></span></label>') +
+        '</details>') +
+      '<p class="muted small">입력값은 서버로 보내지 않고 이 창을 닫으면 사라져요. 첫 화면 \'내 예산\'에도 그대로 쓰여요.</p>' +
+      '</form>';
     box.parentNode.insertBefore(el, box.nextSibling);
-    // 비슷한 물건 카드에도 '내 돈으로 가능 / ○○ 부족' 표시
-    if (P) document.querySelectorAll('.mini[data-af]').forEach(function (a) {
-      try { var x = JSON.parse(a.getAttribute('data-af')), rr = A.calc(x, P); if (!rr) return;
-        var near = !rr.ok && rr.short <= Math.max(3e7, P.cash * 0.2);
-        if (!rr.ok && !near) return;
-        var sp = document.createElement('span'); sp.className = 'afb ' + (rr.ok ? 'ok' : 'near'); sp.textContent = rr.ok ? '✓ 내 돈으로 가능' : eok(rr.short).replace('원', '') + ' 부족'; a.appendChild(sp);
-      } catch (e) { /* 무시 */ }
+    var f = el.querySelector('.ma-form'), res = el.querySelector('.ma-res'), tog = el.querySelector('.ma-tog');
+    var num = function (n) { var i = f.elements[n]; return i ? (parseFloat(i.value) || 0) : 0; };
+    function read() {
+      var Q = Object.assign({}, A.load() || {});
+      Q.cash = num('cash') * 1e4;
+      if (f.elements.income) Q.income = num('income') * 1e4;
+      if (f.elements.debt) Q.debt = num('debt') * 1e4;
+      if (f.elements.carLoan) Q.carLoan = f.elements.carLoan.checked;
+      if (f.elements.rateC) Q.rateC = num('rateC') || A.RULES.rateCredit;
+      if (f.elements.rate) Q.rate = num('rate') || A.RULES.rate;
+      if (f.elements.rateN) Q.rateN = num('rateN') || A.RULES.rateNonHouse;
+      if (f.querySelector('.ma-homes')) { Q.homes = homes; Q.first = homes === 'none' && !!(f.elements.first && f.elements.first.checked); }
+      if (!Q.homes) Q.homes = 'none';
+      return Q;
+    }
+    function show(Q) {
+      if (!Q || !Q.cash) { res.innerHTML = '<span class="ma-hint">' + (G ? '현금' : '현금과 연봉') + '만 넣으면 ' + (GOODS ? '바로' : '대출까지 더해') + ' 이 물건을 살 수 있는지 계산해 드려요.</span>'; el.className = 'my-afford'; return; }
+      var bid = Math.max(it.min, num('bid') * 1e4 || it.min);
+      var r = A.calc(it, Q, bid); if (!r) { res.innerHTML = ''; return; }
+      var detail = r.kind === 'cash' ? '현금 ' + eok(r.need) + ' 필요' + (CAR ? ' (취득세 약 7% 포함)' : '')
+        : r.kind === 'credit' ? '신용대출 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', 5년) + 현금 ' + eok(r.need) + ' · 취득세 약 7% 포함'
+        : (r.loan ? (r.type || '대출') + ' 약 ' + eok(r.loan) + ' (월 약 ' + won(r.monthly) + ', ' + r.by + ' 기준) + 현금 ' + eok(r.need) + ' · 취득세·등기비 포함' : '대출 없이 현금 ' + eok(r.need) + ' 필요' + (r.by ? ' (' + r.by + ')' : ''));
+      el.className = 'my-afford ' + (r.ok ? 'ok' : 'no');
+      res.innerHTML = '<b>' + (bid > it.min ? won(bid) + '에 낙찰되면 ' : '최저가로 낙찰되면 ') + (r.ok ? '내 조건으로 계산상 살 수 있어요' : '내 조건으로는 ' + eok(r.short) + ' 부족해요') + '</b><span>' + detail + '</span>' +
+        (!GOODS && !Q.income && !CAR ? '<span class="ma-hint">연봉을 넣으면 대출 한도(DSR)까지 계산해요.</span>' : '') +
+        (r.ok ? '' : '<a class="af-alt" href="' + (G ? '/' : '/realestate') + '?tab=afford">이 금액이면 살 수 있는 비슷한 물건 보기 →</a>') +
+        (r.kind !== 'cash' ? '<em>실제 대출 한도와 금리는 금융회사 심사에 따라 달라요. 참고용 계산이에요.</em>' : '');
+    }
+    var t = 0;
+    function update() { clearTimeout(t); t = setTimeout(function () { var Q = read(); if (Q.cash) A.save(Q); show(Q); badges(Q); }, 150); }
+    f.addEventListener('input', update);
+    f.addEventListener('change', update);
+    f.addEventListener('submit', function (e) { e.preventDefault(); update(); });
+    f.addEventListener('click', function (e) {
+      var h = e.target.closest('[data-mh]'); if (!h) return;
+      homes = h.getAttribute('data-mh');
+      f.querySelectorAll('[data-mh]').forEach(function (b) { var on = b.getAttribute('data-mh') === homes; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      var fw = f.querySelector('.ma-first'); if (fw) fw.hidden = homes !== 'none';
+      update();
     });
+    tog.addEventListener('click', function () {
+      f.hidden = !f.hidden; tog.setAttribute('aria-expanded', String(!f.hidden)); tog.textContent = f.hidden ? (A.load() ? '조건 바꾸기' : '계산해 보기') : '접기';
+      if (!f.hidden) { var c = f.elements.cash; if (c && !c.value) c.focus(); }
+    });
+    if (!P) { f.hidden = false; tog.textContent = '접기'; tog.setAttribute('aria-expanded', 'true'); }
+    show(P);
+    // 비슷한 물건 카드에도 '내 돈으로 가능 / ○○ 부족' 표시
+    function badges(Q) {
+      document.querySelectorAll('.mini[data-af]').forEach(function (a) {
+        var old = a.querySelector('.afb'); if (old) old.remove();
+        if (!Q || !Q.cash) return;
+        try { var x = JSON.parse(a.getAttribute('data-af')), rr = A.calc(x, Q); if (!rr) return;
+          var near = !rr.ok && rr.short <= Math.max(3e7, Q.cash * 0.2);
+          if (!rr.ok && !near) return;
+          var sp = document.createElement('span'); sp.className = 'afb ' + (rr.ok ? 'ok' : 'near'); sp.textContent = rr.ok ? '✓ 내 돈으로 가능' : eok(rr.short).replace('원', '') + ' 부족'; a.appendChild(sp);
+        } catch (e) { /* 무시 */ }
+      });
+    }
+    badges(P);
   })();
 
   // 2) 낙찰가 예측: 입찰이 끝나기 전에 내 예상을 적어 두면, 마감 뒤 첫 화면에서 실제 낙찰가와 비교해 드려요
