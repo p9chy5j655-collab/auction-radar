@@ -48,3 +48,21 @@ self.addEventListener('notificationclick', (e) => {
     })
   );
 });
+
+// 브라우저가 알림 주소를 바꾸면(만료·재설치 등) 새 주소로 다시 등록하고, 예전 주소의 관심 물건·조건을 이어받아요
+self.addEventListener('pushsubscriptionchange', (e) => {
+  const old = e.oldSubscription;
+  e.waitUntil(
+    fetch('/api/config', { cache: 'no-cache' }).then((r) => r.json()).then((c) => {
+      if (!c || !c.vapidPublicKey) return null;
+      const t = c.vapidPublicKey.replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
+      const key = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) key[i] = bin.charCodeAt(i);
+      return e.newSubscription || self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    }).then((sub) => {
+      if (!sub) return null;
+      return fetch('/api/push-subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON(), oldEndpoint: old && old.endpoint }) });
+    }).catch(() => null)
+  );
+});

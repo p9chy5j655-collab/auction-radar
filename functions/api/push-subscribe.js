@@ -62,7 +62,14 @@ export async function onRequestPost(context) {
   const key = PREFIX + (await sha256hex(sub.endpoint));
   let prev = null;
   try { prev = JSON.parse((await kv.get(key)) || 'null'); } catch { prev = null; }
+  // 브라우저가 알림 주소를 바꾼 경우: 예전 주소에 저장된 관심 물건·조건을 이어받고 예전 기록은 지워요
+  if (body && typeof body.oldEndpoint === 'string' && /^https:\/\//.test(body.oldEndpoint) && body.oldEndpoint !== sub.endpoint) {
+    const oldKey = PREFIX + (await sha256hex(body.oldEndpoint));
+    try { const o = JSON.parse((await kv.get(oldKey)) || 'null'); if (o && !prev) prev = o; } catch { /* 무시 */ }
+    await kv.delete(oldKey).catch(() => {});
+  }
   const rec = recordOf(body, sub, prev);
+  if (prev) { rec.sent = prev.sent || {}; rec.day = prev.day || null; rec.pending = prev.pending || []; }
   await kv.put(key, JSON.stringify(rec), { expirationTtl: TTL });
   return json({ ok: true, liked: rec.likedIds.length, cond: !!rec.alertCond });
 }

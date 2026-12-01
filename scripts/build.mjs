@@ -1538,6 +1538,10 @@ async function writeChanges(items, listed) {
       if (listedSet.has(it.id)) now.news.push(pick(it));
     }
   }
+  // 마감 하루 전 알림용: 12~30시간 뒤 마감하는 물건 (발송기가 관심 물건만 골라 한 번씩 보내요)
+  const tNow = Date.now();
+  now.soon = items.filter((it) => { const e = it.en ? new Date(it.en).getTime() : 0; return e > tNow + 12 * 3600e3 && e < tNow + 30 * 3600e3; })
+    .map((it) => ({ id: it.id, t: it.t, min: it.min, en: it.en })).slice(0, 3000);
   // 처음 켜는 날(지난 기록 없음)에는 수천 건이 한꺼번에 알림으로 가지 않게, 기준만 저장하고 넘어가요
   now.news = now.news.slice(0, 300);
   now.drops = now.drops.slice(0, 300);

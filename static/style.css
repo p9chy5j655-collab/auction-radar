@@ -1189,3 +1189,8 @@ body.af-lock{overflow:hidden}
 .viewbar .seg button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .viewbar .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);border:0;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 #viewbar{scroll-margin-top:76px}
+/* 알림 안내 (아이폰 홈 화면 추가·앱 안 브라우저) */
+.push-msg b{display:block;color:var(--ink);margin-bottom:4px}
+.push-steps{margin:4px 0 0;padding-left:20px;font-size:13px;line-height:1.6;color:var(--ink2)}
+span.push-steps{display:block;padding-left:0}
+.push-ext{margin-top:6px;font-weight:800}

@@ -46,38 +46,66 @@ export async function onRequestPost(context) {
   if (!changes || !changes.generatedAt) return json({ ok: false, error: 'no_changes' }, 200);
 
   const last = await kv.get('state:lastBuild');
-  if (!body.force && last === changes.generatedAt) {
+  const inProgress = await kv.get('state:cursor');
+  if (!body.force && last === changes.generatedAt && !inProgress) {
     return json({ ok: true, skipped: true, generatedAt: changes.generatedAt });
   }
 
-  const list = await kv.list({ prefix: 'sub:', limit: 1000 });
-  const target = body.only ? list.keys.filter((k) => k.name === 'sub:' + body.only) : list.keys;
-  let sent = 0, failed = 0, removed = 0, matched = 0;
+  // 한 번 호출에 보낼 수 있는 요청 수에 한도가 있어서(무료 요금제), 구독자를 40명씩 나눠 처리하고
+  // 다 돌 때까지 같은 빌드를 이어서 처리해요 (state:cursor). 다 돌면 그 빌드는 '보냄'으로 표시해요.
+  const BATCH = 40;
+  let cur = null;
+  try { cur = JSON.parse((await kv.get('state:cursor')) || 'null'); } catch { cur = null; }
+  if (!cur || cur.gen !== changes.generatedAt || body.force) cur = { gen: changes.generatedAt, cursor: undefined };
+  const list = body.only ? { keys: [{ name: 'sub:' + body.only }], list_complete: true } : await kv.list({ prefix: 'sub:', limit: BATCH, cursor: cur.cursor });
+  const quiet = isQuiet();
+  const today = kstDay();
+  let sent = 0, failed = 0, removed = 0, matched = 0, queued = 0;
   const errors = [];
 
-  for (const k of target.slice(0, 60)) {
+  for (const k of list.keys) {
     const raw = await kv.get(k.name);
     if (!raw) continue;
     let rec;
     try { rec = JSON.parse(raw); } catch { continue; }
-    const msgs = buildMessages(rec, changes);
-    if (!msgs.length) continue;
+    rec.sent = rec.sent || {};
+    rec.pending = Array.isArray(rec.pending) ? rec.pending : [];
+    if (!rec.day || rec.day.d !== today) rec.day = { d: today, n: 0 };
+    // 새 알림 + 밤사이 미뤄 둔 알림 (최근 것 우선, 같은 tag는 하나만)
+    const fresh = buildMessages(rec, changes);
+    let queue = [...fresh, ...rec.pending].filter((m, i, arr) => arr.findIndex((x) => x.payload.tag === m.payload.tag) === i);
+    if (!queue.length) continue;
     matched++;
-    let okAll = true;
-    for (const m of msgs) {
+    let gone = false, okAny = false;
+    const keep = [];
+    for (const m of queue) {
+      // 밤 10시~아침 8시, 또는 오늘 3건을 이미 보냈으면 보관했다가 다음에 보내요
+      if (quiet || rec.day.n >= 3) { keep.push(m); continue; }
       const r = await sendPush(rec, m, env);
-      if (r.ok) sent++;
-      else if (r.gone) { await kv.delete(k.name); removed++; okAll = false; break; }
-      else { failed++; okAll = false; if (errors.length < 5) errors.push(r.status + ' ' + (r.body || '').slice(0, 80)); }
+      if (r.ok) { sent++; okAny = true; rec.day.n++; }
+      else if (r.gone) { gone = true; break; }
+      else { failed++; keep.push(m); if (errors.length < 5) errors.push(r.status + ' ' + (r.body || '').slice(0, 80)); }
     }
-    // 살아 있는 구독은 만료 시계를 다시 감아요
-    if (okAll) await kv.put(k.name, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 200 }).catch(() => {});
+    if (gone) { await kv.delete(k.name); removed++; continue; }
+    rec.pending = keep.slice(0, 5);
+    queued += rec.pending.length;
+    // 오래된 '보냄' 표시는 정리해요 (14일)
+    const cutoff = Date.now() - 14 * 86400e3;
+    for (const [tag, at] of Object.entries(rec.sent)) if (at < cutoff) delete rec.sent[tag];
+    await kv.put(k.name, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 200 }).catch(() => {});
   }
 
-  // 모두 실패했으면 다음에 다시 시도할 수 있게 '보냈다' 표시를 남기지 않아요
-  if (failed === 0 || sent > 0) await kv.put('state:lastBuild', changes.generatedAt, { expirationTtl: 60 * 60 * 24 * 7 });
-  return json({ ok: true, generatedAt: changes.generatedAt, subs: list.keys.length, matched, sent, failed, removed, errors });
+  if (!list.list_complete && list.cursor && !body.only) {
+    await kv.put('state:cursor', JSON.stringify({ gen: changes.generatedAt, cursor: list.cursor }), { expirationTtl: 60 * 60 * 24 });
+  } else {
+    await kv.delete('state:cursor').catch(() => {});
+    if (failed === 0 || sent > 0) await kv.put('state:lastBuild', changes.generatedAt, { expirationTtl: 60 * 60 * 24 * 7 });
+  }
+  return json({ ok: true, generatedAt: changes.generatedAt, batch: list.keys.length, more: !list.list_complete, quiet, matched, sent, queued, failed, removed, errors });
 }
+
+function kstDay() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
+function isQuiet() { const h = new Date(Date.now() + 9 * 3600e3).getUTCHours(); return h >= 22 || h < 8; }
 
 // ---------- 어떤 사람에게 무슨 알림을 보낼지 ----------
 function won(v) {
@@ -116,7 +144,10 @@ function buildMessages(rec, changes) {
   (rec.likedIds || []).forEach((id) => { liked[id] = 1; });
 
   // 같은 물건이 유찰돼 다음 회차(새 번호)로 내려온 경우도 잡아요 (d.from: 예전 회차 번호들)
-  const drops = (changes.drops || []).filter((d) => liked[d.id] || (d.from || []).some((f) => liked[f]));
+  const sent = rec.sent || (rec.sent = {});
+  const mark = (tag) => { sent[tag] = Date.now(); };
+  const drops = (changes.drops || []).filter((d) => (liked[d.id] || (d.from || []).some((f) => liked[f])) && !sent['drop-' + d.id + '-' + d.min]);
+  drops.forEach((d) => mark('drop-' + d.id + '-' + d.min));
   if (drops.length) {
     const d = drops[0];
     const more = drops.length > 1 ? ` 외 ${drops.length - 1}건` : '';
@@ -130,9 +161,26 @@ function buildMessages(rec, changes) {
     });
   }
 
+  // 관심 물건 마감 하루 전 (물건마다 한 번)
+  const soon = (changes.soon || []).filter((x) => liked[x.id] && !sent['soon-' + x.id]);
+  if (soon.length) {
+    const x = soon[0];
+    soon.forEach((y) => mark('soon-' + y.id));
+    const end = new Date(new Date(x.en).getTime() + 9 * 3600e3);
+    msgs.push({
+      payload: {
+        title: '내일 입찰 마감이에요',
+        body: `${short(x.t)} · ${end.getUTCMonth() + 1}/${end.getUTCDate()} ${String(end.getUTCHours()).padStart(2, '0')}:${String(end.getUTCMinutes()).padStart(2, '0')} 마감${soon.length > 1 ? ` 외 ${soon.length - 1}건` : ''}`,
+        url: `${SITE}/item/${encodeURIComponent(x.id)}`,
+        tag: 'soon-' + x.id
+      }
+    });
+  }
+
   const c = rec.alertCond;
   if (c) {
-    const news = (changes.news || []).filter((n) => !liked[n.id] && matchesCond(n, c));
+    const news = (changes.news || []).filter((n) => !liked[n.id] && !sent['new-' + n.id] && matchesCond(n, c));
+    news.forEach((n) => mark('new-' + n.id));
     if (news.length) {
       const n = news[0];
       msgs.push({
