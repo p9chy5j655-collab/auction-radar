@@ -588,6 +588,7 @@
     $('facts').innerHTML = '<button data-go="top" data-gocat="all"><b>' + gN.toLocaleString('ko-KR') + '점</b><span>명품·차·금 등 동산</span></button>' +
       '<a href="/realestate"><b>' + rN.toLocaleString('ko-KR') + '건</b><span>집·땅·상가</span></a>' +
       '<button data-go="closing" data-gocat="all"><b>' + soon.toLocaleString('ko-KR') + '건</b><span>48시간 안에 마감</span></button>';
+    var mes = document.getElementById('mapEntryS'); if (mes) mes.textContent = '집·땅·상가 ' + rN.toLocaleString('ko-KR') + '건의 위치를 한눈에';
     // 검색 예시는 실제 있는 이름으로
     if (words.length >= 2) $('q').placeholder = words.slice(0, 3).join(', ') + '…';
   }

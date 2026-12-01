@@ -29,7 +29,11 @@
   function shortSido(sd) {
     return String(sd || '').replace(/특별자치시|특별자치도|특별시|광역시|도$/g, '').replace(/^충청북$/, '충북').replace(/^충청남$/, '충남').replace(/^전라북$|^전북$/, '전북').replace(/^전라남$/, '전남').replace(/^경상북$/, '경북').replace(/^경상남$/, '경남') || '기타';
   }
+  // 강조 기준: '내 예산'을 넣었으면 그걸로(살 수 있는 물건), 아니면 맞춤 조건으로
+  function afP() { try { return window.AFFORD && window.AFFORD.load(); } catch (e) { return null; } }
   function condMatch(it) {
+    var P = afP();
+    if (P) { var r = window.AFFORD.calc(it, P); return !!(r && r.ok); }
     var c = cond;
     if (!c) return false;
     var cat = it.cat || '';
@@ -136,6 +140,11 @@
     draw();
   }
 
+  function legend() {
+    var lg = document.querySelector('#mapPanel .map-legend'); if (!lg) return;
+    var P = afP();
+    lg.innerHTML = '<span class="lg hot"></span>' + (P ? '내 예산으로 살 수 있는 물건' : cond ? '내 조건에 맞는 물건' : '강조할 조건 없음 (내 예산을 넣어 보세요)') + '<span class="lg cold"></span>그 외 물건';
+  }
   function setView(view) {
     var panel = $('mapPanel');
     var on = view === 'map';
@@ -150,7 +159,7 @@
     for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-view') === view ? 'true' : 'false');
     try { history.replaceState(null, '', location.pathname + '?view=' + view + location.hash); } catch (e) { /* 무시 */ }
     if (!on) return;
-    cond = store('ar_cond', null);
+    cond = store('ar_cond', null); legend();
     loadSdk().then(function () {
       initMap();
       if (ready) { map.relayout(); draw(); }
@@ -165,7 +174,7 @@
     var want = new URLSearchParams(location.search).get('view');
     fetch('data/items.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
       items = (d.items || []).filter(function (i) { return i.cat !== 'goods' && i.cat !== 'car' && i.lat && i.lng; });
-      if (want === 'map') setView('map');
+      if (want === 'map') { setView('map'); setTimeout(function () { var v = $('viewbar'); if (v && location.hash === '#viewbar') v.scrollIntoView({ block: 'start' }); }, 300); }
     }).catch(function () { /* 목록만 보여줘요 */ });
     bar.addEventListener('click', function (e) {
       var b = e.target.closest('[data-view]');

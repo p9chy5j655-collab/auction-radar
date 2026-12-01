@@ -1176,3 +1176,16 @@ body.af-lock{overflow:hidden}
 .push-box .btn-outline,.push-item .btn-outline{height:44px;align-self:flex-start}
 .push-msg{color:var(--ink2)}
 .push-item{margin-top:10px;background:#F7FAFC;border:1px solid #DCE3EA;border-radius:14px}
+/* ===== 지도 입구 (첫 화면) · 목록/지도 전환 ===== */
+.map-entry{display:flex;align-items:center;gap:12px;margin:10px 0 2px;padding:10px 14px 10px 10px;border:1px solid var(--line);border-radius:16px;background:#fff;text-decoration:none;color:var(--ink)}
+.map-entry:hover{border-color:#C9CED6}
+.map-thumb{flex:none;width:66px;height:45px;border-radius:10px;overflow:hidden}
+.map-thumb svg{width:100%;height:100%;display:block}
+.map-et{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.map-et b{font-size:15.5px;font-weight:800}
+.map-et span{font-size:12.5px;color:var(--ink2)}
+.viewbar .seg{display:inline-grid;grid-template-columns:1fr 1fr;background:#ECE8E0;border-radius:12px;padding:3px;gap:2px}
+.viewbar .seg button{height:38px;min-width:92px;padding:0 14px;border:0;border-radius:9px;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700;color:var(--ink2)}
+.viewbar .seg button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.viewbar .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);border:0;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+#viewbar{scroll-margin-top:76px}
