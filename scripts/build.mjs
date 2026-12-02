@@ -904,7 +904,7 @@ function bldCard(it) {
     ['주용도', b.p],
     ['구조', b.s],
     ['사용승인일', b.a ? `${b.a.slice(0, 4)}.${b.a.slice(4, 6)}.${b.a.slice(6, 8)}${age != null ? ` (${age}년 전)` : ''}` : ''],
-    ['연면적', b.ta ? `${b.ta.toLocaleString('ko-KR')}㎡ (약 ${Math.round(b.ta / 3.3058)}평)` : ''],
+    ['연면적(건물 전체)', b.ta ? `${b.ta.toLocaleString('ko-KR')}㎡ (약 ${Math.round(b.ta / 3.3058)}평)` : ''],
     ['건축면적', b.aa ? `${b.aa.toLocaleString('ko-KR')}㎡` : ''],
     ['대지면적', b.pa ? `${b.pa.toLocaleString('ko-KR')}㎡` : ''],
     ['층수', [b.gf ? `지상 ${b.gf}층` : '', b.uf ? `지하 ${b.uf}층` : ''].filter(Boolean).join(' · ')],
