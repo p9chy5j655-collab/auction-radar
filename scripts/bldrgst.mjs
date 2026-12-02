@@ -212,7 +212,8 @@ export async function attachBldRgst(items, key, log = console.log) {
       let row = pickTitleRow(rows, it);
       let rec = row ? compact(row) : null;
       // 표제부가 없으면 총괄표제부로 한 번 더 (아파트 단지처럼 동별 표제부가 없는 경우)
-      if (!rec && RECAP_URL) {
+      // 토지 물건은 건물이 없어 총괄표제부까지 부를 필요가 없어요 (호출 수 절약)
+      if (!rec && RECAP_URL && it.cat !== 'land' && !/^토지/.test(String(it.use || ''))) {
         calls++;
         const r2 = await getJson(RECAP_URL, params);
         row = pickTitleRow(r2.items, it);
