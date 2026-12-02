@@ -1,16 +1,89 @@
 {
-  "_설명": "경매·공매 정보 사이트 월 방문 추정치(Semrush·Similarweb 공개 페이지). null = 아직 모름 → 우리보다 크다고 보고 순위 계산(보수적). 매일 아침 작업이 하루 1~2개씩 채워요.",
-  "sites": [
-    {"name": "법원경매정보", "domain": "courtauction.go.kr", "monthly": null, "src": "", "at": ""},
-    {"name": "온비드", "domain": "onbid.co.kr", "monthly": null, "src": "", "at": ""},
-    {"name": "지지옥션", "domain": "ggi.co.kr", "monthly": null, "src": "", "at": ""},
-    {"name": "탱크옥션", "domain": "tankauction.com", "monthly": null, "src": "", "at": ""},
-    {"name": "스피드옥션", "domain": "speedauction.co.kr", "monthly": null, "src": "", "at": ""},
-    {"name": "옥션원", "domain": "auction1.co.kr", "monthly": 209660, "src": "Semrush", "at": "2025-04"},
-    {"name": "경매마당", "domain": "madangs.com", "monthly": 98670, "src": "Semrush", "at": "2025-11"},
-    {"name": "디지털태인", "domain": "taein.co.kr", "monthly": null, "src": "", "at": ""},
-    {"name": "두인경매", "domain": "dooinauction.com", "monthly": null, "src": "", "at": ""},
-    {"name": "굿옥션", "domain": "goodauction.com", "monthly": null, "src": "", "at": ""},
-    {"name": "경매나라", "domain": "narauction.com", "monthly": 2980, "src": "Semrush", "at": "2025-10"}
-  ]
+ "_설명": "경매·공매 정보 사이트 월 방문 추정치(Semrush·Similarweb 공개 페이지). null = 아직 모름 → 우리보다 크다고 보고 순위 계산(보수적). 매일 아침 작업이 하루 1~2개씩 채워요.",
+ "sites": [
+ {
+  "name": "법원경매정보",
+  "domain": "courtauction.go.kr",
+  "monthly": null,
+  "src": "",
+  "at": ""
+ },
+ {
+  "name": "온비드",
+  "domain": "onbid.co.kr",
+  "monthly": null,
+  "src": "",
+  "at": ""
+ },
+ {
+  "name": "지지옥션",
+  "domain": "ggi.co.kr",
+  "monthly": null,
+  "src": "",
+  "at": ""
+ },
+ {
+  "name": "탱크옥션",
+  "domain": "tankauction.com",
+  "monthly": null,
+  "src": "공개 페이지 검색 결과 없음(2026-12-03)",
+  "at": ""
+ },
+ {
+  "name": "스피드옥션",
+  "domain": "speedauction.co.kr",
+  "monthly": null,
+  "src": "공개 페이지 검색 결과 없음(2026-12-03)",
+  "at": ""
+ },
+ {
+  "name": "옥션원",
+  "domain": "auction1.co.kr",
+  "monthly": 209660,
+  "src": "Semrush",
+  "at": "2025-04"
+ },
+ {
+  "name": "경매마당",
+  "domain": "madangs.com",
+  "monthly": 98670,
+  "src": "Semrush",
+  "at": "2025-11"
+ },
+ {
+  "name": "디지털태인",
+  "domain": "taein.co.kr",
+  "monthly": null,
+  "src": "",
+  "at": ""
+ },
+ {
+  "name": "두인경매",
+  "domain": "dooinauction.com",
+  "monthly": null,
+  "src": "",
+  "at": ""
+ },
+ {
+  "name": "굿옥션",
+  "domain": "goodauction.com",
+  "monthly": null,
+  "src": "",
+  "at": ""
+ },
+ {
+  "name": "경매나라",
+  "domain": "narauction.com",
+  "monthly": 2980,
+  "src": "Semrush",
+  "at": "2025-10"
+ },
+ {
+  "name": "미스고",
+  "domain": "",
+  "monthly": null,
+  "src": "",
+  "at": ""
+ }
+ ]
 }

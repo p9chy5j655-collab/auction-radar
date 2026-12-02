@@ -11,6 +11,7 @@ import { buildCollections } from './collections.mjs';
 import { buildGuides } from './guides.mjs';
 import { SRC_KO, SRC_MARK, PHOTO_CREDIT } from './sources.mjs';
 import { attachBldRgst } from './bldrgst.mjs';
+import { buildStats } from './stats.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -97,14 +98,15 @@ function pickHeader(text, json) {
   return { code, msg };
 }
 
-async function callApi(base, params, { tries = 3, raw = false } = {}) {
+// 온비드가 느리거나 잠깐 막힐 때를 대비해 4번까지 다시 시도해요 (2초→5초→12초, 약간씩 흔들어서).
+async function callApi(base, params, { tries = 4, raw = false } = {}) {
   const url = new URL(base);
   url.searchParams.set('serviceKey', serviceKey());
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   let lastErr;
   for (let i = 0; i < tries; i++) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(i ? 60000 : 45000) });
       const text = await res.text();
       let json = null;
       if (/^\s*[{[]/.test(text)) { try { json = JSON.parse(text); } catch { /* XML로 처리 */ } }
@@ -129,7 +131,11 @@ async function callApi(base, params, { tries = 3, raw = false } = {}) {
       return { items, total };
     } catch (e) {
       lastErr = e;
-      await sleep(1000 * (i + 1));
+      if (i < tries - 1) {
+        const wait = [2000, 5000, 12000][i] ?? 12000;
+        log(`API 다시 시도 ${i + 1}/${tries - 1} (${wait / 1000}초 뒤): ${String(e.message || e).slice(0, 120)}`);
+        await sleep(wait + Math.floor(Math.random() * 1000));
+      }
     }
   }
   throw lastErr;
@@ -341,6 +347,27 @@ function normalize(r, kind) {
   };
 }
 
+// 목록 받기에 실패하면 직전에 성공한 목록(.cache/list-종류.json, 3일 이내)을 그대로 써서 사이트가 멈추지 않게 해요.
+// 마감 지난 물건은 아래에서 어차피 빠지므로, 잠깐 옛 목록을 써도 틀린 물건이 남지 않아요.
+async function fetchListSafe(base, kind) {
+  const file = path.join(CACHE, `list-${kind}.json`);
+  try {
+    const out = await fetchList(base, kind);
+    if (out.length) await fs.mkdir(CACHE, { recursive: true }).then(() => fs.writeFile(file, JSON.stringify(out))).catch(() => {});
+    return out;
+  } catch (e) {
+    const st = await fs.stat(file).catch(() => null);
+    if (st && Date.now() - st.mtimeMs < 3 * 864e5) {
+      const old = JSON.parse(await fs.readFile(file, 'utf8'));
+      log(`${kind} 목록 받기 실패 → 직전 목록 ${old.length}건(${new Date(st.mtimeMs).toISOString()}) 유지:`, String(e.message || e).slice(0, 160));
+      FALLBACK_KINDS.push(kind);
+      return old;
+    }
+    throw e;
+  }
+}
+const FALLBACK_KINDS = [];
+
 async function fetchList(base, kind) {
   const out = [];
   for (const pv of ['N', 'Y']) {
@@ -551,6 +578,7 @@ function ymdKst(offsetDays) {
 }
 const SOLD_RAW = new Map();
 let ARC_SOLD = [];
+let STATS = { urls: [], rss: [] }; // 공매 낙찰 통계 리포트(/stats)
 // 결과 보관소 조각 번호 (functions/item/[id].js와 같은 계산)
 function arcShard(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 64; }
 async function fetchResults() {
@@ -1077,6 +1105,7 @@ ${block('이번 주 가장 신기한 공매 물건', odd, (it) => `감정가의 
 ${block('감정가 대비 가장 싼 부동산 TOP 5', half, (it) => `감정가의 ${it.rate}%`)}
 ${block('주변 시세보다 싼 아파트·주택', cheap, (it) => `시세의 ${it.mkt.ratio}%`)}
 ${results.length ? `<section class="card-block"><h2>최근 이렇게 낙찰됐어요</h2>${results.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
+<section class="card-block"><h2>공매 낙찰 통계</h2><p class="muted small">지역·종류별 낙찰가율·경쟁률·유찰률을 공매24가 매주 집계해요.</p><a class="btn-primary" href="/stats/weekly">이번 주 낙찰 통계 보기</a></section>
 <section class="card-block">
 <h2>블로그·카톡에 공유하기</h2>
 <p class="muted small">아래 내용을 그대로 복사해 붙여넣을 수 있어요.</p>
@@ -1749,9 +1778,9 @@ async function main() {
     log('인증키가 없어 예시 데이터로 만듭니다.');
     items = sampleItems();
   } else {
-    items = await fetchList(RLST_URL, 're');
-    if (GOODS_URL) { try { items.push(...(await fetchList(GOODS_URL, 'goods'))); } catch (e) { log('동산 목록 실패', e.message); } }
-    if (CAR_URL) { try { items.push(...(await fetchList(CAR_URL, 'car'))); } catch (e) { log('차량 목록 실패', e.message); } }
+    items = await fetchListSafe(RLST_URL, 're');
+    if (GOODS_URL) { try { items.push(...(await fetchListSafe(GOODS_URL, 'goods'))); } catch (e) { log('동산 목록 실패', e.message); } }
+    if (CAR_URL) { try { items.push(...(await fetchListSafe(CAR_URL, 'car'))); } catch (e) { log('차량 목록 실패', e.message); } }
   }
 
   // 지금 입찰 가능한 물건만 (마감 지난 것 제외)
@@ -1840,7 +1869,7 @@ async function main() {
         if (hit && (!hit.rank || rk.rank < hit.rank)) hit.rank = rk.rank;
       }
     }
-    if (RESULT_URL) results = await fetchResults();
+    if (RESULT_URL) { try { results = await fetchResults(); } catch (e) { log('낙찰 결과 받기 실패(이번 빌드는 결과 없이 진행)', e.message); } }
   }
   const rates = regionRates(results);
   const gRates = goodsRates(results);
@@ -1964,6 +1993,12 @@ async function main() {
     await fs.mkdir(path.join(DIST, 'data', 'arc'), { recursive: true });
     for (let i = 0; i < 64; i++) await fs.writeFile(path.join(DIST, 'data', 'arc', String(i).padStart(2, '0') + '.json'), JSON.stringify(shards[i]));
     ARC_SOLD = Object.entries(arc).filter(([id, a]) => !live2.has(id) && a.r && !a.r[4] && a.r[0]).map(([id, a]) => ({ id, d: a.r[3] })).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 20000);
+    // 공매 낙찰 통계(주간판·월간판) — 결과 보관소 전체(.cache/archive.json) 기준
+    try {
+      STATS = buildStats(arc, { SITE, esc, CAT_NAME, ASSET_V, SRC_KO });
+      for (const f of STATS.files) { await fs.mkdir(path.dirname(path.join(DIST, f.path)), { recursive: true }); await fs.writeFile(path.join(DIST, f.path), f.html); }
+      log(`낙찰 통계 페이지 ${STATS.files.length}개 (월간판: ${STATS.months.join(',') || '아직 없음'})`);
+    } catch (e) { log('낙찰 통계 페이지 건너뜀', e.message); }
     log(`낙찰 결과 보관소: ${Object.keys(arc).length}건 (낙찰 결과 페이지 ${ARC_SOLD.length}건, 이번에 새로 들어온 결과 ${nRes}건)`);
   }
   // 목록에 보이는 물건의 사진만 받아요 (파일 수·용량 관리)
@@ -2128,7 +2163,7 @@ async function main() {
 
   if (SITE) {
     // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
-    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`), ...ARC_SOLD.map((x) => `${SITE}/item/${x.id}`)];
+    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, ...STATS.urls.map((u) => `${SITE}${u}`), `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`), ...ARC_SOLD.map((x) => `${SITE}/item/${x.id}`)];
     log(`사이트맵 ${urls.length}개 (낙찰 결과 ${ARC_SOLD.length}개 포함, 검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     // lastmod: 물건 페이지는 공고 수정일, 나머지는 이번 빌드 날짜 (검색로봇이 바뀐 페이지부터 다시 가져가게)
     const today0 = String(updatedAt || new Date().toISOString()).slice(0, 10);
@@ -2141,7 +2176,7 @@ async function main() {
     // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
     const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);
     const rfc = (d) => { const t = new Date(d); return isNaN(t) ? new Date().toUTCString() : t.toUTCString(); };
-    await fs.writeFile(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>공매24 · 새로 올라온 공매 물건</title><link>${SITE}/</link><description>온비드 공매 물건을 매시간 모아 보여드려요.</description><language>ko</language><lastBuildDate>${rfc(updatedAt)}</lastBuildDate>\n${newest.map((it) => `<item><title>${esc(`${it.t} - 최저 ${won(it.min)}${it.rate ? ` (감정가의 ${it.rate}%)` : ''}`)}</title><link>${SITE}/item/${esc(it.id)}</link><guid>${SITE}/item/${esc(it.id)}</guid><pubDate>${rfc(it.st || updatedAt)}</pubDate><description>${esc(`${CAT_NAME[it.cat] || ''} 공매 · 입찰 마감 ${kdate(it.en)}`)}</description></item>`).join('\n')}
+    await fs.writeFile(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>공매24 · 새로 올라온 공매 물건</title><link>${SITE}/</link><description>온비드 공매 물건을 매시간 모아 보여드려요.</description><language>ko</language><lastBuildDate>${rfc(updatedAt)}</lastBuildDate>\n${STATS.rss.map((x) => `<item><title>${esc(x.title)}</title><link>${SITE}${x.link}</link><guid isPermaLink="false">${SITE}${x.link}#${esc(x.date)}</guid><pubDate>${rfc(x.date + 'T09:00:00+09:00')}</pubDate><description>${esc(x.desc)}</description></item>\n`).join('')}${newest.map((it) => `<item><title>${esc(`${it.t} - 최저 ${won(it.min)}${it.rate ? ` (감정가의 ${it.rate}%)` : ''}`)}</title><link>${SITE}/item/${esc(it.id)}</link><guid>${SITE}/item/${esc(it.id)}</guid><pubDate>${rfc(it.st || updatedAt)}</pubDate><description>${esc(`${CAT_NAME[it.cat] || ''} 공매 · 입찰 마감 ${kdate(it.en)}`)}</description></item>`).join('\n')}
 ${(guides.list || []).slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated)) || a.order - b.order).slice(0, 10).map((g) => `<item><title>${esc(`[공매 가이드] ${g.title}`)}</title><link>${SITE}/guides/${esc(g.slug)}</link><guid>${SITE}/guides/${esc(g.slug)}</guid><pubDate>${rfc(g.updated || updatedAt)}</pubDate><description>${esc(g.description || '')}</description></item>`).join('\n')}\n</channel></rss>\n`);
     await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
   } else {

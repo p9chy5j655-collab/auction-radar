@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '7 * * * *'   # 매시간 7분 (UTC 기준, 한국 시간도 매시간)
   workflow_dispatch:       # Actions 탭에서 수동 실행
+    inputs:
+      retry:
+        description: '자동 재실행 표시 (실패 뒤 다시 돌린 실행이면 1)'
+        required: false
+        default: '0'
   push:
     branches: [main]
 
@@ -125,3 +130,19 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
         run: node scripts/indexnow.mjs
+
+  # 빌드가 실패하면(온비드가 느리거나 잠깐 끊긴 경우 등) 3분 뒤 한 번만 자동으로 다시 돌려요.
+  # 다시 돌린 실행(retry=1)이 또 실패하면 더 돌리지 않아요 → 다음 정시 실행이 이어받아요.
+  auto-retry:
+    needs: build-deploy
+    if: failure() && github.event.inputs.retry != '1'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: 3분 뒤 다시 실행
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 180
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/update.yml/dispatches" -f ref=main -f "inputs[retry]=1"
