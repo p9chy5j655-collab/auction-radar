@@ -82,6 +82,15 @@ function compact(r, extra = {}) {
   };
 }
 
+// 인증키 미등록·활용신청 전에는 {OpenAPI_ServiceResponse:{cmmMsgHeader:{...}}} 형태로 오기도 해요
+function headerOf(j) {
+  const h = j.response?.header || j.header || j.cmmMsgHeader || j.OpenAPI_ServiceResponse?.cmmMsgHeader || {};
+  return {
+    code: String(h.resultCode ?? h.returnReasonCode ?? ''),
+    msg: String(h.resultMsg ?? h.returnAuthMsg ?? h.errMsg ?? '')
+  };
+}
+
 async function getJson(url, params) {
   const u = new URL(url);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
@@ -92,11 +101,14 @@ async function getJson(url, params) {
       const brief = text.replace(/\s+/g, ' ').slice(0, 220);
       if (/^\s*\{/.test(text)) {
         const j = JSON.parse(text);
-        const h = j.response?.header || j.header || {};
-        const code = String(h.resultCode ?? '');
-        const msg = String(h.resultMsg ?? '');
+        const { code, msg } = headerOf(j);
         if (code === '03' || /NODATA/i.test(msg)) return { items: [], total: 0, code, msg, brief };
-        if (code && !['00', '0', '000'].includes(code)) throw new Error(`API ${code} ${msg}`.slice(0, 160));
+        if (code && !['00', '0', '000'].includes(code)) {
+          const err = new Error(`API ${code} ${msg}`.slice(0, 160));
+          // 서비스키 미등록·기한만료는 다시 불러도 같아요 (재시도로 호출 수를 낭비하지 않게)
+          if (/^\d*[1-3]?\d?$/.test(code) && /SERVICE_KEY|등록되지 않은|기한|30\b/.test(msg)) err.fatal = true;
+          throw err;
+        }
         const body = j.response?.body || j.body || {};
         let it = body.items?.item ?? body.items ?? [];
         if (!Array.isArray(it)) it = it && typeof it === 'object' ? [it] : [];
@@ -120,7 +132,7 @@ async function getJson(url, params) {
       }
       return { items: out, total: out.length, code, msg, brief };
     } catch (e) {
-      if (i === 2) throw e;
+      if (e.fatal || i === 2) throw e;
       await new Promise((r) => setTimeout(r, 800 * (i + 1)));
     }
   }
@@ -148,7 +160,7 @@ export async function attachBldRgst(items, key, log = console.log) {
 
   let store = {};
   let meta = { day: kstDay(), calls: 0, limited: false };
-  const CACHE_V = 2; // 캐시 형식이 바뀌면 올려요 (예전 결과로 다시 채워지는 걸 막음)
+  const CACHE_V = 3; // 캐시 형식이 바뀌면 올려요 (예전 결과로 다시 채워지는 걸 막음)
   try {
     const j = JSON.parse(await fs.readFile(CACHE_FILE, 'utf8'));
     if (j && j.v === CACHE_V) { store = j.d || {}; meta = { ...meta, ...(j.m || {}) }; }
