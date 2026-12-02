@@ -47,26 +47,38 @@ export async function onRequestPost(context) {
   if (!changes || !changes.generatedAt) return json({ ok: false, error: 'no_changes' }, 200);
 
   const last = await kv.get('state:lastBuild');
-  const inProgress = await kv.get('state:cursor');
-  if (!body.force && last === changes.generatedAt && !inProgress) {
+  if (!body.force && last === changes.generatedAt) {
     return json({ ok: true, skipped: true, generatedAt: changes.generatedAt });
   }
 
   // 한 번 호출에 보낼 수 있는 요청 수에 한도가 있어서(무료 요금제), 구독자를 40명씩 나눠 처리하고
   // 다 돌 때까지 같은 빌드를 이어서 처리해요 (state:cursor). 다 돌면 그 빌드는 '보냄'으로 표시해요.
+  // 주의: 이 KV에는 지도 좌표('geo:') 키가 수백 개 들어 있어요. 통째로 나열하면 앞쪽이 모두 geo:라서
+  // 구독자가 목록에 아예 안 나오고(알림이 안 감), 매번 '다음 쪽' 표시를 쓰게 돼요(하루 144번 쓰기).
+  // 그래서 구독 키만 따로 나열해요.
   const BATCH = 40;
+  const PREFIXES = ['sub:', 'mail:'];
   let cur = null;
   try { cur = JSON.parse((await kv.get('state:cursor')) || 'null'); } catch { cur = null; }
-  if (!cur || cur.gen !== changes.generatedAt || body.force) cur = { gen: changes.generatedAt, cursor: undefined };
-  // 웹 알림('sub:')과 이메일 알림('mail:')을 한 목록으로 훑어요 (그 밖의 키는 건너뛰어요)
-  const list = body.only ? { keys: [{ name: 'sub:' + body.only }], list_complete: true } : await kv.list({ limit: BATCH, cursor: cur.cursor });
-  list.keys = list.keys.filter((k) => k.name.startsWith('sub:') || k.name.startsWith('mail:'));
+  const hadCursor = !!(cur && cur.gen);
+  if (!cur || cur.gen !== changes.generatedAt || body.force) cur = { gen: changes.generatedAt };
+  const pages = [];
+  if (body.only) {
+    pages.push({ prefix: 'sub:', keys: [{ name: 'sub:' + body.only }], list_complete: true, cursor: '' });
+  } else {
+    for (const p of PREFIXES) {
+      const l = await kv.list({ prefix: p, limit: BATCH, cursor: cur[p] || undefined });
+      pages.push({ prefix: p, keys: l.keys, list_complete: l.list_complete, cursor: l.cursor });
+    }
+  }
+  const keys = pages.flatMap((pg) => pg.keys);
+  const more = pages.some((pg) => !pg.list_complete && pg.cursor);
   const quiet = isQuiet();
   const today = kstDay();
   let sent = 0, failed = 0, removed = 0, matched = 0, queued = 0;
   const errors = [];
 
-  for (const k of list.keys) {
+  for (const k of keys) {
     const raw = await kv.get(k.name);
     if (!raw) continue;
     let rec;
@@ -97,16 +109,21 @@ export async function onRequestPost(context) {
     // 오래된 '보냄' 표시는 정리해요 (14일)
     const cutoff = Date.now() - 14 * 86400e3;
     for (const [tag, at] of Object.entries(rec.sent)) if (at < cutoff) delete rec.sent[tag];
-    await kv.put(k.name, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 200 }).catch(() => {});
+    // 내용이 달라졌을 때만 다시 써요 (발송 실패로 대기만 하는 구독자가 매 10분 쓰기를 만들지 않게)
+    const after = JSON.stringify(rec);
+    if (after !== raw) await kv.put(k.name, after, { expirationTtl: 60 * 60 * 24 * 200 }).catch(() => {});
   }
 
-  if (!list.list_complete && list.cursor && !body.only) {
-    await kv.put('state:cursor', JSON.stringify({ gen: changes.generatedAt, cursor: list.cursor }), { expirationTtl: 60 * 60 * 24 });
-  } else {
-    await kv.delete('state:cursor').catch(() => {});
+  if (more && !body.only) {
+    // 아직 남은 구독자가 있을 때만 '다음 쪽'을 저장해요 (네트워크 요청 한도 때문에 40명씩)
+    const next = { gen: changes.generatedAt };
+    for (const pg of pages) if (!pg.list_complete && pg.cursor) next[pg.prefix] = pg.cursor;
+    await kv.put('state:cursor', JSON.stringify(next), { expirationTtl: 60 * 60 * 24 });
+  } else if (!body.only) {
+    if (hadCursor) await kv.delete('state:cursor').catch(() => {});
     if (failed === 0 || sent > 0) await kv.put('state:lastBuild', changes.generatedAt, { expirationTtl: 60 * 60 * 24 * 7 });
   }
-  return json({ ok: true, generatedAt: changes.generatedAt, batch: list.keys.length, more: !list.list_complete, quiet, matched, sent, queued, failed, removed, errors });
+  return json({ ok: true, generatedAt: changes.generatedAt, batch: keys.length, more, quiet, matched, sent, queued, failed, removed, errors });
 }
 
 async function sendAlertMail(rec, m, env) {

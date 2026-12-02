@@ -69,7 +69,17 @@ export async function onRequestPost(context) {
     await kv.delete(oldKey).catch(() => {});
   }
   const rec = recordOf(body, sub, prev);
-  if (prev) { rec.sent = prev.sent || {}; rec.day = prev.day || null; rec.pending = prev.pending || []; }
+  if (prev) {
+    rec.sent = prev.sent || {}; rec.day = prev.day || null; rec.pending = prev.pending || [];
+    // 달라진 것이 없으면 다시 쓰지 않아요. 화면을 열 때마다 하는 '하루 한 번 동기화'가
+    // KV 무료 쓰기 한도(하루 1,000건)를 갈아먹지 않게 하려는 것이에요.
+    const unchanged = prev.endpoint === rec.endpoint && (prev.ua || '') === rec.ua
+      && JSON.stringify(prev.likedIds || []) === JSON.stringify(rec.likedIds)
+      && JSON.stringify(prev.alertCond || null) === JSON.stringify(rec.alertCond);
+    if (unchanged && prev.at && Date.now() - prev.at < 190 * 86400e3) {
+      return json({ ok: true, liked: rec.likedIds.length, cond: !!rec.alertCond, unchanged: true });
+    }
+  }
   await kv.put(key, JSON.stringify(rec), { expirationTtl: TTL });
   return json({ ok: true, liked: rec.likedIds.length, cond: !!rec.alertCond });
 }

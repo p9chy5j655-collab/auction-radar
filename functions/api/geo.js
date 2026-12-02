@@ -1,7 +1,10 @@
 // 부동산 주소 → 위경도(카카오 로컬 API) 변환 통로.
 // 사이트를 만드는 GitHub Actions가 빌드할 때 이 주소로 물어봐요.
 // 카카오 REST 키는 Cloudflare에만 두고, 결과는 KV에 오래 저장해서 같은 주소를 다시 묻지 않아요.
+// 다만 KV 무료 한도(하루 쓰기 1,000건)를 지키려고, 한 번에 여러 주소를 물을 때는 KV에 쓰지 않아요.
+// (빌드는 좌표를 dist/data/geo.json 좌표표로 사이트에 실어 두고, 다음 빌드가 그 표를 먼저 읽어요)
 const MAX_BATCH = 30;
+const KV_SMALL = 12;            // 이만큼 이하로 물었을 때만 KV에 남겨요
 const TTL = 60 * 60 * 24 * 120; // 120일
 
 async function sha256hex(s) {
@@ -33,7 +36,9 @@ async function kakao(q, key) {
   return x && y ? [y, x] : null;
 }
 
-async function lookup(queries, env) {
+async function lookup(queries, env, opt) {
+  // many=true(대량 채우기)면 결과만 돌려주고 KV에는 쓰지 않아요
+  const write = !(opt && opt.nokv) && queries.length <= KV_SMALL;
   const out = {};
   const kv = env.PUSH_SUBS;
   const cacheKey = {};
@@ -66,7 +71,8 @@ async function lookup(queries, env) {
         const v = got[k];
         out[q] = v;
         calls++;
-        if (kv) kv.put(cacheKey[q], v ? JSON.stringify(v) : '0', { expirationTtl: TTL }).catch(() => {});
+        // 찾은 좌표만, 그리고 소량일 때만 KV에 남겨요 (실패는 좌표표에만 기록)
+        if (write && kv && v) kv.put(cacheKey[q], JSON.stringify(v), { expirationTtl: TTL }).catch(() => {});
       }
     }
   }
@@ -80,7 +86,7 @@ export async function onRequestPost(context) {
   const list = Array.isArray(body && body.q) ? body.q.slice(0, MAX_BATCH).map(clean).filter(Boolean) : [];
   if (!list.length) return json({ ok: false, error: 'no_query' }, 400);
   if (!env.KAKAO_REST_KEY) return json({ ok: false, error: 'no_key' }, 503);
-  const { out, calls } = await lookup(list, env);
+  const { out, calls } = await lookup(list, env, { nokv: !!(body && body.nokv) });
   return json({ ok: true, r: out, calls });
 }
 

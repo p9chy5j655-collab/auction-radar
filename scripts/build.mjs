@@ -1499,6 +1499,8 @@ ${SRC_KO}
 // ---------- 지도 좌표 · 알림용 변화 기록 ----------
 // 온비드 물건명(addr)은 보통 '서울특별시 종로구 효제동 264, 265-7…'처럼 지번으로 시작해요.
 // 지번 부분만 잘라 카카오 주소 검색에 물어보고, 결과를 .cache/geo.json에 모아 둡니다.
+// 이 표는 dist/data/geo.json으로도 사이트에 실어서, 깃헙 캐시가 비어 있는 날에도 다음 빌드가 이 표를 먼저 읽고
+// 주소를 다시 묻지 않게 해요 (주소를 물을 때마다 KV에 쓰기가 생겨 하루 한도를 넘기던 문제를 막습니다).
 function geoQuery(it) {
   const a = String(it.addr || '').replace(/\s+/g, ' ').trim();
   const m = a.match(/^((서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주)\S*(\s+\S+?(시|군|구|읍|면|동|리|가|로|길))+\s+(산\s*)?\d+(-\d+)?)/);
@@ -1509,6 +1511,19 @@ async function attachGeo(listed) {
   const file = path.join(CACHE, 'geo.json');
   let cache = {};
   try { cache = JSON.parse(await fs.readFile(file, 'utf8')) || {}; } catch { cache = {}; }
+  // ① 지난 배포에 실린 좌표표(/data/geo.json)를 먼저 받아 옵니다 (깃헙 캐시가 비었을 때의 안전망)
+  try {
+    const res = await fetch(`${SITE}/data/geo.json`, { headers: { 'Cache-Control': 'no-cache' } });
+    if (res.ok) {
+      const live = await res.json();
+      let added = 0;
+      if (live && typeof live === 'object') for (const [k, v] of Object.entries(live)) {
+        // 좌표를 못 찾았던 주소(0)는 다시 한 번 물어볼 수 있게 넘겨요
+        if (!(k in cache) && Array.isArray(v)) { cache[k] = v; added++; }
+      }
+      if (added) log(`지도 좌표: 지난 배포 좌표표에서 ${added}건 채움 (합계 ${Object.keys(cache).length}개)`);
+    }
+  } catch (e) { log('지도 좌표: 지난 배포 좌표표를 못 읽음', e.message); }
   const re = listed.filter((it) => it.cat !== 'goods' && it.cat !== 'car');
   const pend = [];
   for (const it of re) {
@@ -1519,6 +1534,9 @@ async function attachGeo(listed) {
   }
   const MAX = Number(process.env.GEO_MAX_CALLS || 3000);
   const uniq = pend.slice(0, MAX);
+  // 한 번에 많은 주소를 채워야 할 때(캐시가 빈 날)는 KV에 쓰지 않고 좌표표로만 남겨요
+  const nokv = uniq.length > 60;
+  if (nokv) log(`지도 좌표: 새 주소 ${uniq.length}건은 좌표표로만 채우고 KV에는 쓰지 않아요`);
   let asked = 0;
   for (let i = 0; i < uniq.length; i += 25) {
     const part = uniq.slice(i, i + 25);
@@ -1526,7 +1544,7 @@ async function attachGeo(listed) {
       const res = await fetch(`${SITE}/api/geo`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: part })
+        body: JSON.stringify({ q: part, nokv })
       });
       if (!res.ok) { log('지도 좌표: 주소 변환 통로 응답', res.status); break; }
       const j = await res.json();
@@ -1544,6 +1562,11 @@ async function attachGeo(listed) {
     delete it._geoq;
   }
   try { await fs.mkdir(CACHE, { recursive: true }); await fs.writeFile(file, JSON.stringify(cache)); } catch { /* 캐시를 못 써도 빌드는 계속 */ }
+  // ② 좌표표를 사이트에 실어 둡니다 (다음 빌드·다른 실행이 이 파일을 먼저 읽어요)
+  try {
+    await fs.mkdir(path.join(DIST, 'data'), { recursive: true });
+    await fs.writeFile(path.join(DIST, 'data', 'geo.json'), JSON.stringify(cache));
+  } catch (e) { log('지도 좌표: 좌표표 쓰기 실패', e.message); }
   log(`지도 좌표: 부동산 ${re.length}건 중 ${hit}건 (새로 물어본 주소 ${asked}건, 캐시 ${Object.keys(cache).length}개)`);
 }
 
