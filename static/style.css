@@ -1260,3 +1260,9 @@ span.push-steps{display:block;padding-left:0}
 .editorial .article .faq dd{margin:4px 0 0;font-size:14.5px;line-height:1.7;color:#3A3F47}
 .editorial .more-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .editorial .more-links a{padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13.5px;font-weight:600;text-decoration:none}
+/* '내 돈으로 살 수 있을까'가 해설·건축물대장 아래 따로 놓일 때 */
+.my-afford.ma-standalone{margin:12px 16px}
+@media (min-width:960px){.my-afford.ma-standalone{margin:12px 0}}
+/* 감정가 기준선 이름이 막대 숫자와 겹치지 않게 차트 위 여백에 둬요 */
+.rv2-chart{padding-top:20px}
+.rv2-div span{top:-20px;left:50%;transform:translateX(-50%);background:transparent}

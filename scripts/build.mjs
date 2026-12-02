@@ -910,8 +910,8 @@ function bldCard(it) {
     ['층수', [b.gf ? `지상 ${b.gf}층` : '', b.uf ? `지하 ${b.uf}층` : ''].filter(Boolean).join(' · ')],
     ['건폐율·용적률', [b.bc != null ? `건폐율 ${b.bc}%` : '', b.vr != null ? `용적률 ${b.vr}%` : ''].filter(Boolean).join(' · ')],
     ['세대·호수', [b.hh ? `${b.hh.toLocaleString('ko-KR')}세대` : '', b.ho ? `${b.ho.toLocaleString('ko-KR')}호` : ''].filter(Boolean).join(' · ')],
-    ['건물명', [b.bn, b.dn].filter(Boolean).join(' ')]
-  ].filter((r) => r[1]);
+    ['건물명', [b.bn, b.dn].map((x) => String(x || '').trim()).filter(Boolean).join(' ')]
+  ].filter((r) => String(r[1] || '').trim());
   if (!rows.length) return '';
   return `<section class="card-block" id="bldSec">
 <h2>건축물대장 정보</h2>
@@ -1406,15 +1406,15 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 </div>
 </div>
 ${it.next && it.next.length ? `<div class="next-rounds"><b>다음 회차 일정</b>${it.next.map((n) => `<span>${esc(kdate(n.en))} 마감 · 최저 ${won(n.min)}${n.rate ? ` (${n.rate}%)` : ''}</span>`).join('')}<small>이번에 안 팔리면 이 일정으로 다시 나와요. 값이 내려가는 만큼 경쟁도 생길 수 있어요.</small></div>` : ''}
+${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
+${whyCard(it)}
+${G ? '' : bldCard(it)}
 <section class="card-block push-item" id="pushItemBox">
 <div class="push-head"><b>값이 내려가면 알려드릴까요?</b><span class="push-free">무료 · 광고 없음</span></div>
 <p class="muted small">이 물건이 유찰돼 최저 입찰가가 내려가거나 마감이 다가오면 브라우저 알림으로 알려드려요. 알림이 안 되는 기기(아이폰 사파리 등)는 이메일로 받을 수 있어요. 언제든 끌 수 있어요.</p>
 <button type="button" class="btn-outline" id="pushItem" data-id="${esc(it.id)}" aria-pressed="false">값이 내려가면 알려줘</button>
 <span class="muted small push-msg" id="pushItemMsg" hidden></span>
 </section>
-${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
-${whyCard(it)}
-${G ? '' : bldCard(it)}
 <details class="glossary"><summary>이 말이 무슨 뜻이에요?</summary>
 <dl>
 <div><dt>감정가</dt><dd>전문 감정평가사가 매긴 물건의 값이에요. 시세와 다를 수 있어요.</dd></div>

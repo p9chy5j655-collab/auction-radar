@@ -372,7 +372,8 @@
     }
   }
   function shortName(it) {
-    var t = String(it.t || '').replace(/\s*\((압수물|몰수품|압류물)\)$/, '').replace(/^\d{4}년식\s*/, '');
+    // 괄호 속 설명·끊긴 괄호는 빼고, '목걸이.팔찌'처럼 점으로 이은 이름은 '목걸이·팔찌'로 (첫 화면 큰 제목에 쓰여요)
+    var t = String(it.t || '').replace(/\s*\([^)]*\)/g, '').replace(/\s*\(.*$/, '').replace(/^\d{4}년식\s*/, '').replace(/\s*[.\/,]\s*/g, '·').replace(/·+$/, '').trim();
     var w = t.split(' '), out = '';
     for (var i = 0; i < w.length; i++) { var n = out ? out + ' ' + w[i] : w[i]; if (n.length > 10) break; out = n; }
     return out || t.slice(0, 10);

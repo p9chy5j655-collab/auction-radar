@@ -474,7 +474,9 @@
         '</details>') +
       '<p class="muted small">입력값은 서버로 보내지 않고 이 창을 닫으면 사라져요. 첫 화면 \'내 예산\'에도 그대로 쓰여요.</p>' +
       '</form>';
-    box.parentNode.insertBefore(el, box.nextSibling);
+    // 사실(해설·건축물대장)을 먼저 읽고 나서 계산하도록 그 아래에 둬요. 없으면 가격 상자 바로 아래.
+    var after = document.getElementById('bldSec') || document.querySelector('.insight');
+    if (after) { el.classList.add('ma-standalone'); after.parentNode.insertBefore(el, after.nextSibling); } else box.parentNode.insertBefore(el, box.nextSibling);
     var f = el.querySelector('.ma-form'), res = el.querySelector('.ma-res'), tog = el.querySelector('.ma-tog');
     var num = function (n) { var i = f.elements[n]; return i ? (parseFloat(i.value) || 0) : 0; };
     function read() {
