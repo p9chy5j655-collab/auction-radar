@@ -89,21 +89,24 @@ async function getJson(url, params) {
     try {
       const res = await fetch(u, { signal: AbortSignal.timeout(25000) });
       const text = await res.text();
+      const brief = text.replace(/\s+/g, ' ').slice(0, 220);
       if (/^\s*\{/.test(text)) {
         const j = JSON.parse(text);
         const h = j.response?.header || j.header || {};
         const code = String(h.resultCode ?? '');
         const msg = String(h.resultMsg ?? '');
-        if (code === '03' || /NODATA/i.test(msg)) return { items: [], total: 0 };
+        if (code === '03' || /NODATA/i.test(msg)) return { items: [], total: 0, code, msg, brief };
         if (code && !['00', '0', '000'].includes(code)) throw new Error(`API ${code} ${msg}`.slice(0, 160));
         const body = j.response?.body || j.body || {};
         let it = body.items?.item ?? body.items ?? [];
         if (!Array.isArray(it)) it = it && typeof it === 'object' ? [it] : [];
-        return { items: it, total: Number(body.totalCount || it.length) };
+        return { items: it, total: Number(body.totalCount || it.length), code, msg, brief };
       }
-      // XML로 온 경우
+      // XML로 온 경우 (오류도 200으로 오므로 resultCode를 반드시 확인해요)
       const code = (text.match(/<resultCode>([^<]*)</) || [])[1] || '';
-      if (code === '03') return { items: [], total: 0 };
+      const msg = (text.match(/<resultMsg>([^<]*)</) || [])[1] || '';
+      if (code === '03' || /NODATA/i.test(msg)) return { items: [], total: 0, code, msg, brief };
+      if (code && !['00', '0', '000'].includes(code)) throw new Error(`API ${code} ${msg}`.slice(0, 160));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const out = [];
       const re = /<item>([\s\S]*?)<\/item>/g;
@@ -115,7 +118,7 @@ async function getJson(url, params) {
         while ((f = fr.exec(m[1]))) o[f[1]] = f[2].trim();
         out.push(o);
       }
-      return { items: out, total: out.length };
+      return { items: out, total: out.length, code, msg, brief };
     } catch (e) {
       if (i === 2) throw e;
       await new Promise((r) => setTimeout(r, 800 * (i + 1)));
@@ -145,9 +148,10 @@ export async function attachBldRgst(items, key, log = console.log) {
 
   let store = {};
   let meta = { day: kstDay(), calls: 0, limited: false };
+  const CACHE_V = 2; // 캐시 형식이 바뀌면 올려요 (예전 결과로 다시 채워지는 걸 막음)
   try {
     const j = JSON.parse(await fs.readFile(CACHE_FILE, 'utf8'));
-    if (j && typeof j === 'object') { store = j.d || {}; meta = { ...meta, ...(j.m || {}) }; }
+    if (j && j.v === CACHE_V) { store = j.d || {}; meta = { ...meta, ...(j.m || {}) }; }
   } catch { /* 처음 */ }
   if (meta.day !== kstDay()) meta = { day: kstDay(), calls: 0, limited: false };
 
@@ -178,6 +182,7 @@ export async function attachBldRgst(items, key, log = console.log) {
 
   const budget = Math.max(0, Math.min(MAX_CALLS, MAX_DAY - (meta.calls || 0)));
   let calls = 0, newFetch = 0, fails = 0, authFail = 0, limited = !!meta.limited;
+  let sampleBrief = '';
   let stopped = '';
 
   if (limited) stopped = '오늘 호출 한도에 걸린 기록이 있어 건너뜀';
@@ -187,10 +192,11 @@ export async function attachBldRgst(items, key, log = console.log) {
   async function one(c) {
     if (calls >= budget || limited) return;
     const { p, k, it } = c;
-    const params = { serviceKey: key0, sigunguCd: p.sigunguCd, bjdongCd: p.bjdongCd, platGbCd: p.platGbCd, bun: p.bun, ji: p.ji, numOfRows: 50, pageNo: 1, _type: 'json' };
+    const params = { serviceKey: key0, sigunguCd: p.sigunguCd, bjdongCd: p.bjdongCd, platGbCd: p.platGbCd, bun: p.bun, ji: p.ji, startDate: '19000101', endDate: kstDay(), numOfRows: 50, pageNo: 1, _type: 'json' };
     calls++;
     try {
-      let { items: rows } = await getJson(TITLE_URL, params);
+      let { items: rows, brief } = await getJson(TITLE_URL, params);
+      if (!sampleBrief && brief) sampleBrief = `표제부 ${k}: ${brief}`;
       let row = pickTitleRow(rows, it);
       let rec = row ? compact(row) : null;
       // 표제부가 없으면 총괄표제부로 한 번 더 (아파트 단지처럼 동별 표제부가 없는 경우)
@@ -231,7 +237,8 @@ export async function attachBldRgst(items, key, log = console.log) {
   meta.calls = (meta.calls || 0) + calls;
   if (limited) meta.limited = true;
   await fs.mkdir(CACHE_DIR, { recursive: true });
-  await fs.writeFile(CACHE_FILE, JSON.stringify({ m: meta, d: store }));
+  await fs.writeFile(CACHE_FILE, JSON.stringify({ v: CACHE_V, m: meta, d: store }));
   log(`건축물대장: 호출 ${calls}건 · 새로 받음 ${newFetch}건 · 정보 붙은 물건 ${hits}건 · 오늘 누적 ${meta.calls}건${limited ? ' (한도/오류로 중단)' : ''}${stopped ? ` — ${stopped}` : ''}`);
+  if (!hits && sampleBrief) log(`건축물대장 응답 예시 — ${sampleBrief}`);
   return { calls, hits, newFetch, day: meta.calls, limited };
 }
