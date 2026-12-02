@@ -407,16 +407,18 @@
       : [shortSido(it.sd), it.sgg, it.emd].filter(Boolean).join(' ') + (it.fails ? ' · 유찰 ' + it.fails + '회' : '');
     // 건축물대장에서 확인한 주용도·사용승인 연도를 목록에서도 한 줄로 보여줬요
     var bldLine = (MODE !== 'goods' && it.bl) ? [it.bl.p, it.bl.a ? it.bl.a.slice(0, 4) + '년 사용승인' : '', it.bl.gf ? '지상 ' + it.bl.gf + '층' : ''].filter(Boolean).join(' · ') : '';
-    var rateTxt = it.rate != null && !lowball(it) ? (it.rate >= 100 ? '<em class="flat">감정가 그대로</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
+    var rateTxt = it.rate != null && !lowball(it) ? (it.rate >= 100 ? '<em class="flat">감정가 그대로</em>' : MODE === 'goods' ? '<em class="hot">' + (100 - it.rate) + '%↓</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
+    // 부동산: 같은 단지 실거래가와 비교한 값이 있으면 그걸 가격 옆에 크게 (시안: '시세의 45%')
+    if (MODE === 're' && it.mkt && it.mkt.ratio && !lowball(it)) rateTxt = '<em class="' + (it.mkt.ratio < 100 ? 'hot' : 'flat') + '">시세의 ' + it.mkt.ratio + '%</em>';
+    var apprLine = it.appr && it.rate != null && it.rate < 100 ? '<div class="card-meta">감정가 ' + won(it.appr) + '</div>' : '';
     return '<article class="card2">' +
       '<a class="card2-link" href="' + itemUrl(it) + '">' + cover(it, 'card2-ph') +
       '<div class="card2-body"><div class="badges">' + badgesOf(it) + '</div>' +
       '<div class="card-title">' + esc(it.t) + '</div>' +
       '<div class="card-meta">' + esc(region) + '</div>' +
       (bldLine ? '<div class="card-meta bld-line">' + esc(bldLine) + '</div>' : '') +
-      '<div class="price2"><b>' + won(it.min) + '</b>' + rateTxt + '</div>' +
+      '<div class="price2"><b>' + won(it.min) + '</b>' + rateTxt + '</div>' + apprLine +
       afBadge(it) +
-      (MODE === 're' && it.mkt && !lowball(it) ? '<div class="mkt">주변 시세의 ' + it.mkt.ratio + '%</div>' : '') +
       '</div></a>' +
       '<button class="heart" data-like="' + esc(it.id) + '" aria-pressed="' + isLiked + '" aria-label="관심 등록">' + HEART + '</button></article>';
   }
@@ -604,7 +606,7 @@
     // 버튼이 많으면 고르기 어려워서: 동산은 많은 순 6개, 부동산은 한 버튼으로 묶어요 (나머지는 '전체 물건'의 종류 필터에)
     var gc = GOODS_CATS.filter(function (g) { return g[0] !== 'oR' && cnt[g[0]]; }).sort(function (a, b) { return cnt[b[0]] - cnt[a[0]]; }).slice(0, 6);
     var reN = RE_CATS.reduce(function (s0, g) { return s0 + (cnt[g[0]] || 0); }, 0);
-    el.innerHTML = gc.map(function (g) {
+    el.innerHTML = '<button class="cat2" data-circle="all" aria-current="true">추천</button>' + gc.map(function (g) {
       var a = AK[g[0]] || 'box';
       return '<button class="cat2" data-circle="' + g[0] + '"><i aria-hidden="true" style="background:' + TINT[a] + '">' + ART[a] + '</i>' + esc(g[1]) + ' <em>' + cnt[g[0]].toLocaleString('ko-KR') + '</em></button>';
     }).join('') + (reN ? '<a class="cat2" href="/realestate"><i aria-hidden="true" style="background:' + TINT.apt + '">' + ART.apt + '</i>집·땅·상가 <em>' + reN.toLocaleString('ko-KR') + '</em></a>' : '');
@@ -1025,7 +1027,11 @@
     if (ds.fltclear) { st.flt = {}; st.shown = PAGE; render(); return; }
     if (ds.tab) { st.tab = ds.tab; st.shown = PAGE; render(); }
     else if (ds.cat) { st.cat = ds.cat; st.shown = PAGE; render(); }
-    else if (ds.circle) { st.cat = ds.circle; st.tab = 'top'; st.shown = PAGE; render(); $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (ds.circle) {
+      st.cat = ds.circle; st.tab = 'top'; st.shown = PAGE; render();
+      document.querySelectorAll('#circles .cat2').forEach(function (x) { if (x.getAttribute('data-circle') === ds.circle) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+      if (ds.circle !== 'all') $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     else if (ds.go) { e.preventDefault(); st.cat = ds.gocat || 'all'; go(ds.go); }
     else if (ds.like) {
       if (liked[ds.like]) delete liked[ds.like]; else { liked[ds.like] = Date.now(); toast('관심 물건에 담았어요.'); }

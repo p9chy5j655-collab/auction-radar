@@ -1405,7 +1405,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 <div><span class="muted small">마감까지</span><b class="red" id="countdown">-</b></div>
 </div>
 </div>
-${it.next && it.next.length ? `<div class="next-rounds"><b>다음 회차 일정</b>${it.next.map((n) => `<span>${esc(kdate(n.en))} 마감 · 최저 ${won(n.min)}${n.rate ? ` (${n.rate}%)` : ''}</span>`).join('')}<small>유찰되면 이 일정·가격으로 다시 나와요.</small></div>` : ''}
+${it.next && it.next.length ? `<div class="rounds" aria-label="회차별 최저 입찰가"><b class="rounds-h">회차별 최저 입찰가</b><div class="rounds-row">${it.appr ? `<div class="rd past"><span>감정가</span><b>${won(it.appr)}</b></div>` : ''}<div class="rd now"><span>지금 · ${esc(kdate(it.en).replace(/\s.*$/, ''))}</span><b>${won(it.min)}</b>${it.rate ? `<em>${it.rate}%</em>` : ''}</div>${it.next.slice(0, 2).map((n) => `<div class="rd"><span>유찰 시 · ${esc(kdate(n.en).replace(/\s.*$/, ''))}</span><b>${won(n.min)}</b>${n.rate ? `<em>${n.rate}%</em>` : ''}</div>`).join('')}</div><small>유찰되면 이 일정·가격으로 다시 나와요.</small></div>` : ''}
 ${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
 ${G ? '' : bldCard(it)}

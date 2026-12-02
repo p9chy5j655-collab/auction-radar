@@ -86,6 +86,12 @@
     }).catch(function () { /* 퀴즈 미리보기 없이 */ });
   }
 
-  function boot() { itemPage(); recentStrip(); quizTeaser(); }
+  // 시안처럼 종류 탭(추천·금·차·…)을 머리말 바로 아래 한 줄로
+  function catTabs() {
+    var c = document.getElementById('circles'), top = document.querySelector('.topbar2');
+    if (!c || !top || c.classList.contains('cat-tabs')) return;
+    c.classList.add('cat-tabs'); top.parentNode.insertBefore(c, top.nextSibling);
+  }
+  function boot() { catTabs(); itemPage(); recentStrip(); quizTeaser(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
