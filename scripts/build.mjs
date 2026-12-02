@@ -1344,6 +1344,10 @@ function itemPage(it, trades, similar, demo, updatedAt) {
 <meta name="description" content="${esc(desc)}">
 ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
 ${it.lowValue ? '<meta name="robots" content="noindex,follow">' : ''}
+${canonical ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+  { '@type': 'ListItem', position: 1, name: '공매24', item: SITE + '/' },
+  { '@type': 'ListItem', position: 2, name: it.cat === 'goods' || it.cat === 'car' ? '동산·차량 공매' : '부동산 공매', item: SITE + (it.cat === 'goods' || it.cat === 'car' ? '/' : '/realestate') },
+  { '@type': 'ListItem', position: 3, name: String(title).slice(0, 110), item: canonical }] }).replace(/</g, '\\u003c')}</script>` : ''}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(it.og ? SITE + it.og : (it.big || it.thumb) ? (SITE + (it.big || it.thumb)) : (SITE ? SITE + '/og.png' : '../og.png'))}">
@@ -1918,10 +1922,11 @@ async function main() {
   }
   // 검색엔진에 내보낼 가치가 낮은 페이지(권리·재고, 함정 물건, 목록 밖이면서 사진 없는 물건)는 검색 제외
   { const listedIds = new Set(listed.map((x) => x.id));
-    for (const it of items) it.lowValue = (['right', 'stock'].includes(it.sub) || !!it.trap || (!listedIds.has(it.id) && !it.thumb)
-      // 사진도, 공고 내용도, 시세 비교도, 건축물대장 정보도 없는 '숫자만 있는' 페이지는 검색에서 빼요
-      // (건축물대장에서 주용도·연식·면적·층수를 받아 온 물건은 내용이 있어 검색에 남겨요)
-      || (!it.thumb && !it.dtl && !it.mkt && !it.bl)) || undefined; }
+    // 사진도, 공고 내용도, 시세 비교도, 건축물대장 정보도 없는 '숫자만 있는' 페이지만 검색에서 빼요.
+    // (목록 밖 물건이라도 건축물대장·공고 내용·시세 중 하나가 있으면 내용이 있는 페이지라 검색에 내보내요)
+    for (const it of items) it.lowValue = (['right', 'stock'].includes(it.sub) || !!it.trap
+      || (!it.thumb && !it.dtl && !it.mkt && !it.bl)
+      || (!listedIds.has(it.id) && !it.thumb && !it.bl && !it.dtl)) || undefined; }
   // 카톡 공유 카드: 동산·차량(권리·재고 제외)과 우선순위 높은 부동산 600건만 만들어요 (scripts/og.py가 그림을 그려요)
   const OG_MAX_RE = Number(process.env.OG_MAX_RE || 600);
   const ogTargets = [...gList.filter((it) => !['right', 'stock'].includes(it.sub)), ...rList.slice(0, OG_MAX_RE)].filter((it) => it.min);
