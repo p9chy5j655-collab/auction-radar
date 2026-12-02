@@ -409,7 +409,7 @@
     var bldLine = (MODE !== 'goods' && it.bl) ? [it.bl.p, it.bl.a ? it.bl.a.slice(0, 4) + '년 사용승인' : '', it.bl.gf ? '지상 ' + it.bl.gf + '층' : ''].filter(Boolean).join(' · ') : '';
     var rateTxt = it.rate != null && !lowball(it) ? (it.rate >= 100 ? '<em class="flat">감정가 그대로</em>' : MODE === 'goods' ? '<em class="hot">' + (100 - it.rate) + '%↓</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
     // 부동산: 같은 단지 실거래가와 비교한 값이 있으면 그걸 가격 옆에 크게 (시안: '시세의 45%')
-    if (MODE === 're' && it.mkt && it.mkt.ratio && !lowball(it)) rateTxt = '<em class="' + (it.mkt.ratio < 100 ? 'hot' : 'flat') + '">시세의 ' + it.mkt.ratio + '%</em>';
+    if (MODE === 're' && it.mkt && it.mkt.ratio && !lowball(it)) rateTxt = '<em class="' + (it.mkt.ratio < 100 ? 'hot' : 'flat') + '">' + (it.mkt.est ? '주변 시세의 ' : '시세의 ') + it.mkt.ratio + '%</em>';
     var apprLine = it.appr && it.rate != null && it.rate < 100 ? '<div class="card-meta">감정가 ' + won(it.appr) + '</div>' : '';
     return '<article class="card2">' +
       '<a class="card2-link" href="' + itemUrl(it) + '">' + cover(it, 'card2-ph') +

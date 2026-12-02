@@ -40,6 +40,26 @@ const DTL_URL = {
   car: (process.env.ONBID_CAR_DTL_URL || `${B}/OnbidCarDtlSrvc2/getCarDtlInf2`).trim()
 };
 const TRADE_URL = 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade';
+// 아파트 말고도 주변 시세를 보여 주려고 종류별 매매 실거래가를 받아요 (각각 data.go.kr 활용신청 필요)
+const TRADE_KINDS = {
+  rh: { name: '연립·다세대', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade' },
+  sh: { name: '단독·다가구', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade' },
+  offi: { name: '오피스텔', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade' },
+  nrg: { name: '상업·업무용', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade' },
+  land: { name: '토지', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade' }
+};
+// 물건 → 비교할 실거래 종류
+function tradeKind(it) {
+  const u = `${it.use || ''} ${it.t || ''}`;
+  if (it.cat === 'land') return 'land';
+  if (/오피스텔/.test(u)) return 'offi';
+  if (it.cat === 'shop') return 'nrg';
+  if (it.cat !== 'home') return '';
+  if (/아파트|주상복합/.test(u)) return 'apt';
+  if (/다세대|연립|빌라|도시형/.test(u)) return 'rh';
+  if (/단독|다가구|상가주택/.test(u)) return 'sh';
+  return 'rh';
+}
 // 건축물대장(건축HUB) 표제부 — 활용신청이 안 돼 있으면 이 단계만 건너뛰고 나머지는 그대로 만들어져요
 const BLD_HUB_ON = (process.env.BLD_HUB || '1') !== '0';
 const PROP_CODES = '0007,0010,0005,0002,0008,0003,0006,0011,0013';
@@ -352,9 +372,10 @@ function recentMonths(n) {
 function normTrade(r) {
   const price = num(r.dealAmount ?? r['거래금액']);
   return {
-    apt: (r.aptNm ?? r['아파트'] ?? '').trim(),
-    emd: (r.umdNm ?? r['법정동'] ?? '').trim(),
-    area: num(r.excluUseAr ?? r['전용면적']),
+    apt: String(r.aptNm ?? r.mhouseNm ?? r.offiNm ?? r['아파트'] ?? '').trim(),
+    emd: String(r.umdNm ?? r['법정동'] ?? '').trim(),
+    area: num(r.excluUseAr ?? r.buildingAr ?? r.totalFloorAr ?? r.dealArea ?? r['전용면적']),
+    use: String(r.buildingUse ?? r.jimok ?? r.landUse ?? r.houseType ?? '').trim(),
     floor: num(r.floor ?? r['층']),
     ymd: `${r.dealYear ?? r['년']}-${String(r.dealMonth ?? r['월']).padStart(2, '0')}-${String(r.dealDay ?? r['일']).padStart(2, '0')}`,
     price: price ? price * 10000 : null,
@@ -365,8 +386,10 @@ function normTrade(r) {
 // 실거래가: 지역·월별로 받아 오래 쓰는 캐시 (trades.json)
 // 이번 달은 하루, 지난달들은 7일마다 새로 받아요. 받기에 실패하거나 하루 호출 한도(429)에 걸리면
 // 예전 자료를 그대로 써서 '시세 비교'가 통째로 사라지지 않게 해요.
-async function loadTrades(lawdCodes) {
-  const file = path.join(CACHE, 'trades.json');
+async function loadTrades(lawdCodes, kind = 'apt') {
+  const URL_ = kind === 'apt' ? TRADE_URL : TRADE_KINDS[kind].url;
+  const KP = kind === 'apt' ? '' : `${kind}:`;
+  const file = path.join(CACHE, kind === 'apt' ? 'trades.json' : `trades-${kind}.json`);
   let store = {};
   try { store = JSON.parse(await fs.readFile(file, 'utf8')); } catch {
     // 예전 방식(날짜별 파일)이 남아 있으면 가장 최근 것을 씨앗으로 써요
@@ -377,11 +400,12 @@ async function loadTrades(lawdCodes) {
   const now = Date.now();
   const ttl = (ym) => (ym === months[0] ? 864e5 : 7 * 864e5);
   const jobs = [];
-  for (const code of lawdCodes) for (const ym of months) { const e = store[`${code}:${ym}`]; if (!e || now - e.t > ttl(ym)) jobs.push([code, ym, !!e]); }
+  for (const code of lawdCodes) for (const ym of months) { const e = store[`${KP}${code}:${ym}`]; if (!e || now - e.t > ttl(ym)) jobs.push([code, ym, !!e]); }
   // 자료가 아예 없는 것부터 받아요
   jobs.sort((a, b) => a[2] - b[2]);
-  log(`실거래가: 새로 받을 것 ${jobs.length}건 (보관 중 ${Object.keys(store).length}건)`);
-  const MAX_CALLS = Number(process.env.TRADE_MAX_CALLS || 400);
+  const KN = kind === 'apt' ? '아파트' : TRADE_KINDS[kind].name;
+  log(`실거래가(${KN}): 새로 받을 것 ${jobs.length}건 (보관 중 ${Object.keys(store).length}건)`);
+  const MAX_CALLS = Number(process.env.TRADE_MAX_CALLS || (kind === 'apt' ? 400 : 120));
   let i = 0, ok = 0, fail = 0, limited = false;
   async function worker() {
     while (!limited && i < Math.min(jobs.length, MAX_CALLS)) {
@@ -389,16 +413,17 @@ async function loadTrades(lawdCodes) {
       try {
         const all = [];
         for (let page = 1; page <= 5; page++) {
-          const { items, total } = await callApi(TRADE_URL, { LAWD_CD: code, DEAL_YMD: ym, pageNo: page, numOfRows: 1000 }, { tries: 1 });
+          const { items, total } = await callApi(URL_, { LAWD_CD: code, DEAL_YMD: ym, pageNo: page, numOfRows: 1000 }, { tries: 1 });
           all.push(...items.map(normTrade));
           if (page * 1000 >= total) break;
         }
-        store[`${code}:${ym}`] = { t: Date.now(), d: all.filter((t) => t.price && !t.cancel) };
+        store[`${KP}${code}:${ym}`] = { t: Date.now(), d: all.filter((t) => t.price && !t.cancel) };
         ok++;
       } catch (e) {
         fail++;
-        if (/429|LIMITED_NUMBER|22\s/.test(e.message)) { limited = true; log('실거래가: 오늘 호출 한도에 걸려 남은 호출을 멈추고 보관 자료를 써요'); }
-        else if (fail <= 3) log('실거래가 실패', code, ym, e.message.slice(0, 100));
+        if (/429|LIMITED_NUMBER|22\s/.test(e.message)) { limited = true; log(`실거래가(${KN}): 오늘 호출 한도에 걸려 남은 호출을 멈추고 보관 자료를 써요`); }
+        else if (/SERVICE_KEY_IS_NOT_REGISTERED|SERVICE ACCESS DENIED|30\s|20\s|403/.test(e.message)) { limited = true; log(`실거래가(${KN}): 활용신청이 안 된 서비스예요 — data.go.kr에서 '국토교통부_${KN} 매매 실거래가' 활용신청 필요`); }
+        else if (fail <= 3) log(`실거래가(${KN}) 실패`, code, ym, e.message.slice(0, 100));
       }
     }
   }
@@ -408,9 +433,9 @@ async function loadTrades(lawdCodes) {
   await fs.mkdir(CACHE, { recursive: true });
   await fs.writeFile(file, JSON.stringify(store));
   for (const f of await fs.readdir(CACHE).catch(() => [])) if (/^trades-\d{8}\.json$/.test(f)) await fs.rm(path.join(CACHE, f), { force: true });
-  log(`실거래가: 받음 ${ok}건, 실패 ${fail}건${limited ? ' (한도)' : ''}`);
+  log(`실거래가(${KN}): 받음 ${ok}건, 실패 ${fail}건${limited ? ' (멈춤)' : ''}`);
   const cache = {};
-  for (const [k, e] of Object.entries(store)) cache[k] = e.d;
+  for (const [k, e] of Object.entries(store)) cache[KP ? k.slice(KP.length) : k] = e.d;
   return { cache, months };
 }
 
@@ -448,6 +473,29 @@ function attachMarket(items, trades, months) {
     if (ratio < 40 || ratio > 150) continue;
     it.mkt = { med, n: near.length, ratio, apt: near[0].apt };
     detail[it.id] = near.sort((a, b) => b.ymd.localeCompare(a.ymd)).slice(0, 6);
+  }
+  return detail;
+}
+
+// 같은 단지 비교가 없는 물건: 같은 법정동·같은 종류의 최근 3개월 실거래 ㎡당 중간값 × 이 물건 면적으로 '주변 시세(추정)'
+function attachNearMarket(items, byKind, months) {
+  const detail = {};
+  for (const it of items) {
+    if (it.mkt || !it.min || !it.pnu || it.pnu.length < 5 || isTrap(it)) continue;
+    const kind = tradeKind(it); const trades = byKind[kind]; if (!trades) continue;
+    const area = kind === 'land' ? (it.land || 0) : (it.bld || 0);
+    if (!area || area < 5) continue;
+    const code = it.pnu.slice(0, 5);
+    const pool = months.flatMap((ym) => trades[`${code}:${ym}`] || []).filter((t) => t.emd === it.emd && t.area > 0 && t.price
+      // 면적이 너무 다른 거래는 빼요 (㎡당 값이 크게 달라져요)
+      && t.area >= area * 0.4 && t.area <= area * 2.5);
+    if (pool.length < 3) continue;
+    const ppm = median(pool.map((t) => t.price / t.area));
+    const est = Math.round((ppm * area) / 1e4) * 1e4;
+    const ratio = Math.round((it.min / est) * 100);
+    if (!est || ratio < 15 || ratio > 250) continue;
+    it.mkt = { med: est, n: pool.length, ratio, est: 1, ppm: Math.round(ppm), kind, area: Math.round(area * 10) / 10 };
+    detail[it.id] = pool.sort((a, b) => b.ymd.localeCompare(a.ymd)).slice(0, 6);
   }
   return detail;
 }
@@ -868,6 +916,7 @@ function won(v) {
   return `${man.toLocaleString('ko-KR')}만원`;
 }
 const CAT_NAME = { home: '아파트·주택', shop: '상가·업무', land: '토지', etc: '기타 부동산', goods: '동산', car: '차량' };
+const KIND_NAME = { apt: '아파트', rh: '연립·다세대', sh: '단독·다가구', offi: '오피스텔', nrg: '상업·업무용', land: '토지' };
 const SUB_NAME = { right: '주식·채권·권리', gold: '금·귀금속', luxury: '명품·시계', elec: '전자기기', machine: '기계·장비', living: '생활·가구', stock: '재고·원자재', goods_etc: '기타 동산', car: '자동차', bike: '오토바이', heavy: '중장비·선박' };
 const catName = (it) => SUB_NAME[it.sub] || CAT_NAME[it.cat];
 const kdate = (iso) => {
@@ -957,7 +1006,7 @@ function insightLines(it) {
     if (it.min < it.appr) L.push(`감정가 ${won(it.appr)}짜리가 ${won(it.min)}(감정가의 ${it.rate}%)부터 시작해요${it.fails ? `. 지금까지 ${it.fails}번 팔리지 않아 값이 내려왔어요` : ''}.`);
     else L.push(`감정가 ${won(it.appr)} 그대로 시작하는 ${it.fails ? `${it.fails + 1}번째 회차` : '첫 회차'} 물건이에요.`);
   }
-  if (it.mkt && !isTrap(it)) L.push(`같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
+  if (it.mkt && !isTrap(it)) L.push(it.mkt.est ? `같은 동 최근 실거래 ㎡당 값으로 낸 주변 시세(추정)의 ${it.mkt.ratio}% 수준에서 시작해요.` : `같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
   else if (it.next && it.next.length) {
     const n = it.next.find((x) => x.min && it.min && x.min < it.min) || it.next[0];
     L.push(n.min && it.min && n.min < it.min ? `이번에 팔리지 않으면 ${kdate(n.en)} 마감 회차에 최저 ${won(n.min)}${n.rate ? `(${n.rate}%)` : ''}로 내려가 다시 나올 예정이에요.` : `이번에 팔리지 않아도 다음 회차(${kdate(n.en)} 마감)는 같은 가격으로 다시 나올 예정이에요.`);
@@ -978,7 +1027,7 @@ function plainSummary(it) {
   if (it.appr && it.min && it.appr > it.min) parts.push(`감정가보다 ${won(it.appr - it.min)} 싸게 시작해요`);
   else if (it.appr && it.min && it.appr === it.min) parts.push('감정가 그대로 시작해요');
   if (it.fails) parts.push(`지금까지 ${it.fails}번 팔리지 않았어요`);
-  if (it.mkt && !isTrap(it)) parts.push(`같은 단지 실거래 중간값의 ${it.mkt.ratio}% 수준이에요`);
+  if (it.mkt && !isTrap(it)) parts.push(it.mkt.est ? `주변 시세(추정)의 ${it.mkt.ratio}% 수준이에요` : `같은 단지 실거래 중간값의 ${it.mkt.ratio}% 수준이에요`);
   return parts.length ? `한 줄 요약: ${parts.join(', ')}.` : '';
 }
 
@@ -1333,7 +1382,7 @@ function itemPage(it, trades, similar, demo, updatedAt) {
     ['건물 면적', it.bld ? `${it.bld.toLocaleString('ko-KR')}㎡ (약 ${Math.round(it.bld / 3.3058)}평)` : ''],
     ['입찰 방식', it.how], ['집행기관', it.org], ['명도 책임', G ? '' : it.evc], ['진행 상태', it.stat]
   ].filter((r) => r[1]);
-  const tradeRows = trades.map((t) => `<tr><td>${esc(t.ymd.slice(2).replace(/-/g, '.'))}</td><td>${esc(t.apt)}</td><td>${t.area}㎡ · ${t.floor ?? '-'}층</td><td class="num">${won(t.price)}</td></tr>`).join('');
+  const tradeRows = trades.map((t) => `<tr><td>${esc(t.ymd.slice(2).replace(/-/g, '.'))}</td><td>${esc(t.apt || t.use || it.emd || '-')}</td><td>${t.area}㎡ · ${t.floor ?? '-'}층</td><td class="num">${won(t.price)}</td></tr>`).join('');
   const simCards = similar.map((s) => `<a class="mini" href="/item/${esc(s.id)}" data-af="${esc(JSON.stringify({ cat: s.cat, sub: s.sub || '', sd: s.sd || '', sgg: s.sgg || '', emd: s.emd || '', use: s.use || '', min: s.min || 0, appr: s.appr || 0 }))}">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="" loading="lazy" onerror="this.parentNode.classList.add('mini-noimg');this.remove()"></span>` : `<span class="mini-img mini-noimg cv cv-${esc(['goods', 'car'].includes(s.cat) ? (s.cat === 'car' ? 'car' : s.sub || 'goods_etc') : s.cat)}"></span>`}<span class="mini-rate">${s.rate ? (s.rate >= 100 ? '감정가 그대로' : `감정가의 ${s.rate}%`) : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
   return `<!doctype html>
 <html lang="ko">
@@ -1439,14 +1488,14 @@ ${!G && !isTrap(it) && it.rr && it.rr.n >= 5 && it.appr && it.min && it.appr * i
 </section>` : ''}
 
 ${it.mkt && !isTrap(it) ? `<section class="card-block" id="mktSec">
-<h2>같은 단지 시세와 비교</h2>
-<p class="muted small">같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.</p>
+<h2>${it.mkt.est ? '주변 시세와 비교' : '같은 단지 시세와 비교'}</h2>
+<p class="muted small">${it.mkt.est ? `같은 동(${esc(it.emd)}) ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 3개월 실거래 ${it.mkt.n}건의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
 <div class="compare">
-<div><span class="muted small">실거래 중간값</span><b>${won(it.mkt.med)}</b></div>
+<div><span class="muted small">${it.mkt.est ? '주변 시세(추정)' : '실거래 중간값'}</span><b>${won(it.mkt.med)}</b></div>
 <div><span class="muted small">최저 입찰가는</span><b class="${it.mkt.ratio <= 80 ? 'orange' : ''}">시세의 ${it.mkt.ratio}%</b></div>
 </div>
-<table class="trades"><thead><tr><th>거래일</th><th>단지</th><th>면적·층</th><th class="num">거래가</th></tr></thead><tbody>${tradeRows}</tbody></table>
-<p class="note">공매 물건과 같은 단지라는 보장은 없어요. 면적 기준(전용·공급)이 다를 수 있으니 참고만 하세요.</p>
+<table class="trades"><thead><tr><th>거래일</th><th>${it.mkt.est ? '이름·용도' : '단지'}</th><th>면적·층</th><th class="num">거래가</th></tr></thead><tbody>${tradeRows}</tbody></table>
+<p class="note">${it.mkt.est ? '위치·층·건물 상태에 따라 실제 값은 크게 다를 수 있어요. 참고용 추정이에요.' : '공매 물건과 같은 단지라는 보장은 없어요. 면적 기준(전용·공급)이 다를 수 있으니 참고만 하세요.'}</p>
 </section>` : ''}
 
 ${(it.cat === 'goods' || it.cat === 'car') && !['right', 'stock'].includes(it.sub) ? (() => {
@@ -1758,10 +1807,22 @@ async function main() {
   let tradeDetail = {};
   if (!demo && process.env.SKIP_TRADES !== '1') {
     const codes = [...new Set(items.filter((it) => it.cat === 'home' && it.pnu.length >= 5).map((it) => it.pnu.slice(0, 5)))];
+    let months = recentMonths(3); const byKind = {};
     try {
-      const { cache, months } = await loadTrades(codes);
-      tradeDetail = attachMarket(items, cache, months);
+      const r = await loadTrades(codes); months = r.months; byKind.apt = r.cache;
+      tradeDetail = attachMarket(items, r.cache, r.months);
     } catch (e) { log('실거래가 단계 건너뜀', e.message); }
+    // 다른 종류(빌라·단독·오피스텔·상가·토지): 물건이 있는 지역만 받아요
+    if (process.env.SKIP_TRADES_MORE !== '1') {
+      for (const kind of Object.keys(TRADE_KINDS)) {
+        const kc = [...new Set(items.filter((it) => tradeKind(it) === kind && it.pnu && it.pnu.length >= 5 && !isTrap(it)).map((it) => it.pnu.slice(0, 5)))];
+        if (!kc.length) continue;
+        try { byKind[kind] = (await loadTrades(kc, kind)).cache; } catch (e) { log(`실거래가(${TRADE_KINDS[kind].name}) 건너뜀`, e.message); }
+      }
+    }
+    const nearDetail = attachNearMarket(items, byKind, months);
+    Object.assign(tradeDetail, nearDetail);
+    { const re = items.filter((it) => ['home', 'shop', 'land'].includes(it.cat)); log(`주변 시세 비교: 부동산 ${re.length}건 중 ${re.filter((it) => it.mkt).length}건 (같은 단지 ${re.filter((it) => it.mkt && !it.mkt.est).length} · 같은 동 추정 ${re.filter((it) => it.mkt && it.mkt.est).length})`); }
   } else if (demo) {
     for (const it of items) if (it.demoTrades) { tradeDetail[it.id] = it.demoTrades; delete it.demoTrades; }
   }
