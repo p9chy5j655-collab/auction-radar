@@ -1516,12 +1516,16 @@ async function attachGeo(listed) {
     const res = await fetch(`${SITE}/data/geo.json`, { headers: { 'Cache-Control': 'no-cache' } });
     if (res.ok) {
       const live = await res.json();
-      let added = 0;
+      let added = 0, seen = 0;
       if (live && typeof live === 'object') for (const [k, v] of Object.entries(live)) {
         // 좌표를 못 찾았던 주소(0)는 다시 한 번 물어볼 수 있게 넘겨요
-        if (!(k in cache) && Array.isArray(v)) { cache[k] = v; added++; }
+        if (Array.isArray(v)) {
+          seen++;
+          if (!(k in cache)) { cache[k] = v; added++; }
+        }
       }
       if (added) log(`지도 좌표: 지난 배포 좌표표에서 ${added}건 채움 (합계 ${Object.keys(cache).length}개)`);
+      else log(`지도 좌표: 지난 배포 좌표표 ${seen}건 확인 (새로 채울 것 없음)`);
     }
   } catch (e) { log('지도 좌표: 지난 배포 좌표표를 못 읽음', e.message); }
   const re = listed.filter((it) => it.cat !== 'goods' && it.cat !== 'car');
