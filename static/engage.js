@@ -1,0 +1,91 @@
+/* 공매24 오래 머물게 하기
+ * 1) 첫 화면 위쪽에 '낙찰가 맞히기' 퀴즈 미리보기 (아래에 숨어 있던 퀴즈를 바로 열어요)
+ * 2) 첫 화면 '최근 본 물건' 줄 (이 기기에만 저장, 최대 12개)
+ * 3) 물건 상세 '다음 물건' 카드: 목록에서 보던 순서대로 다음 물건으로 넘어가요
+ */
+(function () {
+  'use strict';
+  var RK = 'ar_recent', TK = 'ar_trail';
+  function ls(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 무시 */ } }
+  function ss(k, d) { try { var v = sessionStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 무시 */ } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function won(v) {
+    if (!v) return '';
+    if (v >= 1e8) { var e = Math.floor(v / 1e8), m = Math.round((v % 1e8) / 1e4); return e + '억' + (m ? ' ' + m.toLocaleString('ko-KR') + '만' : '') + '원'; }
+    if (v >= 1e4) return Math.round(v / 1e4).toLocaleString('ko-KR') + '만원';
+    return v.toLocaleString('ko-KR') + '원';
+  }
+  var idOf = function (href) { var m = /\/item\/([^/?#]+?)(?:\.html)?(?:[?#]|$)/.exec(href || ''); return m ? decodeURIComponent(m[1]) : ''; };
+
+  // 목록에서 물건을 누르면, 화면에 보이던 물건 순서를 기억해요 (다음 물건 카드용)
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('a[href*="/item/"]');
+    if (!a || document.getElementById('item-data')) return;
+    var ids = [], seen = {};
+    document.querySelectorAll('a[href*="/item/"]').forEach(function (x) { var id = idOf(x.getAttribute('href')); if (id && !seen[id]) { seen[id] = 1; ids.push(id); } });
+    if (ids.length > 1) ssSet(TK, ids.slice(0, 300));
+  }, true);
+
+  // ---------- 물건 상세 ----------
+  function itemPage() {
+    var el = document.getElementById('item-data'); if (!el) return;
+    var it; try { it = JSON.parse(el.textContent); } catch (e) { return; }
+    var img = document.querySelector('meta[property="og:image"]');
+    var rec = { id: it.id, t: it.t, min: it.min || 0, appr: it.appr || 0, cat: it.cat, img: img && !/og\.png$/.test(img.content) ? img.content.replace(/^https?:\/\/[^/]+/, '') : '', at: Date.now() };
+    var list = ls(RK, []).filter(function (x) { return x && x.id !== it.id; });
+    list.unshift(rec); lsSet(RK, list.slice(0, 12));
+
+    // 다음 물건: 보던 목록에서 다음 순서 → 없으면 비슷한 물건 첫 번째
+    var trail = ss(TK, []), i = trail.indexOf(it.id), nextId = i >= 0 ? trail[i + 1] : '';
+    var nextA = null;
+    if (!nextId) { nextA = document.querySelector('a.mini[href*="/item/"]'); nextId = nextA ? idOf(nextA.getAttribute('href')) : ''; }
+    if (!nextId || nextId === it.id) return;
+    if (!nextA) nextA = document.querySelector('a[href*="/item/' + CSS.escape(nextId) + '"]');
+    var name = nextA ? (nextA.querySelector('.mini-title, b, strong') || nextA).textContent.trim().slice(0, 40) : '';
+    var card = document.createElement('a');
+    card.className = 'next-item'; card.href = '/item/' + encodeURIComponent(nextId);
+    card.innerHTML = '<span class="ni-k">' + (i >= 0 ? '보던 목록의 다음 물건' : '다음으로 볼 만한 물건') + '</span><b>' + esc(name || '다음 물건 보기') + '</b><span class="ni-go" aria-hidden="true">→</span>';
+    var anchor = document.querySelector('.my-afford') || document.getElementById('bldSec') || document.querySelector('.insight');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    // 다음 물건을 미리 받아 둬서 누르면 바로 열려요
+    var pf = document.createElement('link'); pf.rel = 'prefetch'; pf.href = card.href; document.head.appendChild(pf);
+  }
+
+  // ---------- 첫 화면 ----------
+  function recentStrip() {
+    var tail = document.getElementById('heroTail'); if (!tail || document.querySelector('.recent')) return;
+    var list = ls(RK, []).filter(function (x) { return x && x.id; });
+    if (list.length < 1) return;
+    var sec = document.createElement('div');
+    sec.className = 'recent';
+    sec.innerHTML = '<div class="recent-h"><b>최근 본 물건</b><button type="button" class="link-btn" data-rclear="1">지우기</button></div>' +
+      '<div class="scroller recent-row">' + list.map(function (x) {
+        return '<a class="rc" href="/item/' + encodeURIComponent(x.id) + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async">' : '<span class="rc-ph" aria-hidden="true">' + (x.cat === 'car' ? '🚗' : x.cat === 'goods' ? '💍' : '🏠') + '</span>') +
+          '<span class="rc-t">' + esc(x.t) + '</span>' + (x.min ? '<span class="rc-p">' + esc(won(x.min)) + '</span>' : '') + '</a>';
+      }).join('') + '</div>';
+    var me = tail.querySelector('.map-entry');
+    if (me) me.parentNode.insertBefore(sec, me); else tail.appendChild(sec);
+    sec.addEventListener('click', function (e) { if (e.target.closest('[data-rclear]')) { lsSet(RK, []); sec.remove(); } });
+  }
+
+  function quizTeaser() {
+    var qo = document.getElementById('quizOpen'), pick = document.getElementById('pick');
+    if (!qo || !pick || document.querySelector('.quiz-teaser')) return;
+    fetch('/data/home.json').then(function (r) { return r.json(); }).then(function (d) {
+      var r = (d.results || []).filter(function (x) { return x.price && x.appr && x.t; });
+      if (r.length < 3) return;
+      var x = r[new Date().getDate() % r.length];
+      var t = document.createElement('button');
+      t.type = 'button'; t.className = 'quiz-teaser';
+      t.innerHTML = '<span class="qt-k">🎯 오늘의 낙찰가 퀴즈</span><b>' + esc(x.t.replace(/\s*\([^)]*\)/g, '').slice(0, 26)) + ', 얼마에 팔렸을까요?</b>' +
+        '<span class="qt-s">감정가 ' + esc(won(x.appr)) + ' · 실제로 끝난 입찰이에요</span><span class="qt-go">맞혀 보기 →</span>';
+      t.addEventListener('click', function () { qo.click(); });
+      pick.parentNode.insertBefore(t, pick.nextSibling);
+    }).catch(function () { /* 퀴즈 미리보기 없이 */ });
+  }
+
+  function boot() { itemPage(); recentStrip(); quizTeaser(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
