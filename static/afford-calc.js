@@ -5,21 +5,21 @@
   var RULES = {
     asOf: '2026-12-01',
     // 대출 종류별 기본 금리(%) — 이용자가 바꿀 수 있어요
-    rate: 4.9,                 // 주택 경락잔금(주택담보대출): 한국은행 2026년 9월 은행 신규 주담대 평균 4.88%
-    rateNonHouse: 5.9,         // 상가·토지·오피스텔 경락잔금: 공식 통계가 없어 주담대 +1%p로 가정 (2금융권 이용이 많아요)
+    rate: 4.9,                 // 주택 잔금 대출(주택담보대출): 한국은행 2026년 9월 은행 신규 주담대 평균 4.88%
+    rateNonHouse: 5.9,         // 상가·토지·오피스텔 잔금 대출: 공식 통계가 없어 주담대 +1%p로 가정 (2금융권 이용이 많아요)
     rateCredit: 6.5,           // 차량용 신용대출: 한국은행 2026년 9월 은행 일반신용대출 평균 6.49%
     years: 30,                 // 담보대출 원리금 균등 30년 가정
     creditYears: 5,            // 신용대출은 DSR 계산에서 5년 만기로 봐요
     creditMaxIncome: 1.0,      // 신용대출은 보통 연봉 이내
     dsr: 0.40,                 // 은행권 DSR 40%
-    dsrNonBank: 0.50,          // 2금융권 DSR 50% (비주택 경락잔금에 적용)
+    dsrNonBank: 0.50,          // 2금융권 DSR 50% (비주택 잔금 대출에 적용)
     stressMetro: 3.0,          // 스트레스 DSR 가산금리: 수도권·규제지역 3.0%p
     stressLocal: 0.75,         // 지방 0.75%p (2026-12-31까지)
     stressLocalAfter: 1.5,     // 유예가 끝난 뒤 가정값
     ltvReg: 0.40, ltvNonReg: 0.70,          // 무주택·처분조건부 1주택
     ltvFirstReg: 0.70, ltvFirstMetro: 0.70, ltvFirstLocal: 0.80,   // 생애최초
     ltvNonHouse: 0.70,         // 상가·토지·오피스텔 등 비주택
-    auctionMax: 0.80,          // 경락잔금대출은 보통 낙찰가의 80%가 상한
+    auctionMax: 0.80,          // 낙찰 잔금 대출은 보통 낙찰가의 80%가 상한
     caps: [[15e8, 6e8], [25e8, 4e8], [Infinity, 2e8]],   // 수도권·규제지역 주택가격별 주담대 한도
     carTax: 0.07,              // 차량 취득세 등 약 7%
     nonHouseTax: 0.046,        // 비주택 취득세 등 4.6%
@@ -91,7 +91,7 @@
     var cashNeed = Math.max(need, depositNeed);
     return {
       ok: cash >= cashNeed, need: cashNeed, loan: loan, by: by, costs: costs, short: Math.max(0, cashNeed - cash),
-      monthly: loan ? Math.round(pmt(loan, rate / 12, RULES.years * 12)) : 0, reg: reg, metro: metro, house: house, kind: 'loan', type: house ? '경락잔금(주택)' : '경락잔금(상가·토지)'
+      monthly: loan ? Math.round(pmt(loan, rate / 12, RULES.years * 12)) : 0, reg: reg, metro: metro, house: house, kind: 'loan', type: house ? '잔금 대출(주택)' : '잔금 대출(상가·토지)'
     };
   }
   // 이 조건으로 살 수 있는 집값 최대치 (지역 유형별 대략값)

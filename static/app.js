@@ -1171,7 +1171,7 @@
     el.innerHTML = '<div class="af-sumh"><span>현금 <b>' + afEok(afP.cash) + '</b>' + (afP.income ? ' · 연봉 <b>' + afEok(afP.income) + '</b>' : '') + ' 기준</span><span class="af-acts"><button type="button" class="link-btn" data-afopen="1">바꾸기</button><button type="button" class="link-btn af-reset" data-afreset="1">지우기</button></span></div>' + maxes +
       '<div class="af-tchips" role="tablist" aria-label="종류">' + AF_TYPES.map(function (t) { return '<button type="button" role="tab" class="af-tchip" data-aft="' + t[0] + '" aria-selected="' + (aft === t[0]) + '"' + (tcnt[t[0]] || aft === t[0] ? '' : ' disabled') + '>' + t[1] + ' <em>' + tcnt[t[0]].toLocaleString('ko-KR') + '</em></button>'; }).join('') + '</div>' +
       '<div class="af-gchips">' + groups.map(function (g) { return '<button type="button" class="chip" data-afg="' + g[0] + '" aria-pressed="' + (saved === g[0]) + '"' + (cnt[g[0]] ? '' : ' disabled') + '>' + g[1] + ' <em>' + cnt[g[0]].toLocaleString('ko-KR') + '</em></button>'; }).join('') + '</div>' +
-      '<p class="af-warn">계산 결과는 참고용이에요. 경락잔금대출은 은행마다 기준이 다르고, 세입자 몫을 빼는 방공제 등으로 한도가 줄 수 있어요. 입찰 전 은행 2~3곳에 꼭 물어보세요. 공매24는 대출을 중개하지 않아요.</p>';
+      '<p class="af-warn">계산 결과는 참고용이에요. 낙찰 잔금 대출은 은행마다 기준이 다르고, 세입자 몫을 빼는 방공제 등으로 한도가 줄 수 있어요. 입찰 전 은행 2~3곳에 꼭 물어보세요. 공매24는 대출을 중개하지 않아요.</p>';
   }
   function afOpen() {
     var sh = document.getElementById('afford'); if (!sh || !AF) return;
@@ -1211,7 +1211,7 @@
     $('afRateN').value = (afP && afP.rateN) || AF.RULES.rateNonHouse;
     $('afRateC').value = (afP && afP.rateC) || AF.RULES.rateCredit;
     if ($('afCarLoan')) $('afCarLoan').checked = !!(afP && afP.carLoan);
-    $('afRuleNote').textContent = AF.RULES.asOf + ' 기준. 집: 은행 경락잔금, DSR 40%, 규제지역 LTV 40%(생애최초 70%)·비규제 70%(지방 생애최초 80%), 수도권·규제지역 15억 이하 6억 한도. 상가·토지·오피스텔: LTV 70%, 2금융권 DSR 50%, 금리는 주담대+1%p 가정. 차: 신용대출 5년·연봉 이내. 스트레스 금리 수도권 +' + AF.RULES.stressMetro + '%p·지방 +' + AF.RULES.stressLocal + '%p. 기본 금리는 한국은행 2026년 9월 평균(주담대 4.88%, 신용대출 6.49%)이에요.';
+    $('afRuleNote').textContent = AF.RULES.asOf + ' 기준. 집: 은행 잔금 대출, DSR 40%, 규제지역 LTV 40%(생애최초 70%)·비규제 70%(지방 생애최초 80%), 수도권·규제지역 15억 이하 6억 한도. 상가·토지·오피스텔: LTV 70%, 2금융권 DSR 50%, 금리는 주담대+1%p 가정. 차: 신용대출 5년·연봉 이내. 스트레스 금리 수도권 +' + AF.RULES.stressMetro + '%p·지방 +' + AF.RULES.stressLocal + '%p. 기본 금리는 한국은행 2026년 9월 평균(주담대 4.88%, 신용대출 6.49%)이에요.';
     setHomes((afP && afP.homes) || 'none');
     f.addEventListener('click', function (e) { var b = e.target.closest('[data-homes]'); if (b) { setHomes(b.dataset.homes); afPreview(); } });
     f.addEventListener('input', afPreview);

@@ -470,7 +470,7 @@
           '<label class="af-f sm"><span>신용대출 금리</span><span class="input-row sm"><input name="rateC" type="number" step="0.1" value="' + ((P && P.rateC) || A.RULES.rateCredit) + '"><span>%</span></span></label>'
         : '<div class="af-f sm"><span>집이 있나요?</span><div class="chips ma-homes">' + [['none', '없어요'], ['sell', '1채, 팔 예정'], ['own', '있어요']].map(function (h) { return '<button type="button" class="chip' + (homes === h[0] ? ' on' : '') + '" data-mh="' + h[0] + '" aria-pressed="' + (homes === h[0]) + '">' + h[1] + '</button>'; }).join('') + '</div></div>' +
           '<label class="af-check ma-first"' + (homes !== 'none' ? ' hidden' : '') + '><input type="checkbox" name="first"' + (P && P.first ? ' checked' : '') + '> 생애 처음 집을 사요</label>' +
-          '<label class="af-f sm"><span>' + (it.cat === 'home' ? '집 경락잔금 금리' : '상가·토지 경락잔금 금리') + '</span><span class="input-row sm"><input name="' + (it.cat === 'home' ? 'rate' : 'rateN') + '" type="number" step="0.1" value="' + (it.cat === 'home' ? ((P && P.rate) || A.RULES.rate) : ((P && P.rateN) || A.RULES.rateNonHouse)) + '"><span>%</span></span></label>') +
+          '<label class="af-f sm"><span>' + (it.cat === 'home' ? '집 잔금 대출 금리' : '상가·토지 잔금 대출 금리') + '</span><span class="input-row sm"><input name="' + (it.cat === 'home' ? 'rate' : 'rateN') + '" type="number" step="0.1" value="' + (it.cat === 'home' ? ((P && P.rate) || A.RULES.rate) : ((P && P.rateN) || A.RULES.rateNonHouse)) + '"><span>%</span></span></label>') +
         '</details>') +
       '<p class="muted small">입력값은 저장되지 않아요.</p>' +
       '</form>';
