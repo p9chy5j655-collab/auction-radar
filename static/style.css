@@ -1324,7 +1324,6 @@ a{color:var(--ink)}
 .mini,.mini2{border:0!important;box-shadow:none!important;background:#fff!important;padding:0!important}
 .mini-img,.thumb{background:var(--soft)!important;border-radius:10px}
 .mini-rate{color:var(--red)!important;font-weight:700}
-.num{background:var(--ink)!important}
 /* 낙찰 차트: 파랑/주황 → 회색/빨강 */
 .rv2-bar.dn{background:#BDBDBD!important}.rv2-bar.up{background:var(--red)!important}
 .rv2-big.up,.rv2-split .up,.rv2-axis .up{color:var(--red)!important}.rv2-big.dn,.rv2-split .dn,.rv2-axis .dn{color:var(--muted)!important}
@@ -1407,3 +1406,13 @@ body[data-mode="re"] .heart{top:14px;right:0;box-shadow:none}
 .wall .lot{scroll-snap-align:start}
 @media (min-width:960px){.wall{padding:0}}
 .wall .row,.wall .row.r2{padding-left:16px!important;padding-right:16px!important}
+/* 실거래 표: 가격 칸은 표 칸 그대로 (카드용 .num 꾸밈이 섞이지 않게), 날짜·면적 한 줄 */
+.trades td.num{display:table-cell;flex:none;background:none!important;color:var(--ink)!important;border:0!important;border-radius:0;padding:10px 0 10px 8px;font-weight:700;text-align:right!important;white-space:nowrap}
+.trades td:first-child{white-space:nowrap}
+.trades td:nth-child(3){white-space:nowrap;font-size:13px}
+.trades{width:100%;table-layout:auto}
+.trades th.num{display:table-cell;flex:none;background:none!important;color:var(--muted)!important;border:0!important;border-radius:0;padding:8px 0 8px 8px;font-weight:600}
+/* 위험 신호: 노란 상자 → 회색 바탕 + 빨간 제목 한 줄 */
+.risks li{background:var(--soft);border:0;color:var(--ink2)}
+.risks b{color:var(--red)}
+.risk-guide{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
