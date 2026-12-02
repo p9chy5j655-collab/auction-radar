@@ -1389,3 +1389,14 @@ body[data-mode="re"] .list{gap:0}
 body[data-mode="re"] .card2{border-radius:0;box-shadow:none;border-bottom:1px solid var(--line)}
 body[data-mode="re"] .card2-link{padding:14px 0}
 body[data-mode="re"] .heart{top:14px;right:0;box-shadow:none}
+/* 진열장 카드: 테두리·그림자·큰 가격표 없이 (시안) */
+.lot{width:124px}
+.lot .frame{background:none;padding:0;border-radius:10px;box-shadow:none;overflow:hidden}
+.lot .ph{border-radius:10px;background:var(--soft)!important}
+.lot .tag{display:none}
+.lot .cap{padding:8px 0 0}
+.lot .t{font-size:12.5px;font-weight:500;color:var(--ink2)}
+.lot .p{font-size:14.5px;font-weight:800;display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.lot .p em{font-style:normal;font-size:12px;font-weight:700;color:var(--red)}
+.lot .s{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lot .p{overflow:hidden}

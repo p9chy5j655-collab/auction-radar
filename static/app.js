@@ -552,8 +552,10 @@
   function lotHtml(it) {
     var tag = it.rate == null ? '감정가 비공개' : it.rate >= 100 ? '감정가 그대로' : '감정가의 ' + it.rate + '%';
     return '<a class="lot' + (isGd(it) ? '' : ' re') + '" href="' + itemUrl(it) + '" aria-label="' + esc(it.t + ', 최저 ' + wonU(it.min) + ', ' + tag) + '">' +
-      '<div class="frame">' + cover(it, 'ph') + '</div><span class="tag">' + esc(tag) + '</span>' +
-      '<div class="cap"><div class="t">' + esc(it.t) + '</div><div class="p">' + (it.min == null ? '가격 비공개' : esc(won(it.min).replace(/원$/, '')) + '<small>원부터</small>') + '</div>' + afBadge(it) + '</div></a>';
+      '<div class="frame">' + cover(it, 'ph') + '</div>' +
+      '<div class="cap"><div class="t">' + esc(it.t) + '</div><div class="p">' + (it.min == null ? '가격 비공개' : esc(won(it.min))) +
+      (it.rate != null && it.rate < 100 ? '<em>' + (100 - it.rate) + '%↓</em>' : '') + '</div>' +
+      (it.rate != null && it.rate >= 100 ? '<div class="s">감정가 그대로</div>' : it.appr ? '<div class="s">감정가 ' + esc(won(it.appr)) + '</div>' : '') + afBadge(it) + '</div></a>';
   }
   function renderHero() {
     if (MODE !== 'goods' || !document.getElementById('wall')) return;
