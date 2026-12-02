@@ -129,8 +129,8 @@
   // 칸마다 따로 비교해요 (띄어쓰기를 지워 '인천광역시 계양구'가 '시계'로 잡히는 일 방지)
   function hay(it, short) {
     // 집은 '아파트·주택' 대신 실제 용도(아파트·다세대주택 등)로 찾아요: '서울 아파트'에 빌라가 섞이지 않게
-    var f = [it.t, it.cat === 'home' ? (it.use || '주택') : (CAT[it.cat] || ''), it.sub === 'heavy' ? '' : (SUB[it.sub] || '')];
-    if (!short) f.push(it.sd || '', it.sgg || '', it.emd || '');
+    var f = [it.t, it.cat === 'home' ? (it.use || '주택') : (CAT[it.cat] || ''), it.sub === 'heavy' ? '' : (SUB[it.sub] || ''), (it.bl && it.bl.p) || ''];
+    if (!short) f.push(it.sd || '', it.sgg || '', it.emd || '', (it.bl && it.bl.bn) || '');
     return f.map(norm).join('|');
   }
   function matchQ(it, vs) {
@@ -404,12 +404,15 @@
     var isLiked = !!liked[it.id];
     var region = MODE === 'goods' ? catLabel(it) + (it.sd ? ' · ' + shortSido(it.sd) : '')
       : [shortSido(it.sd), it.sgg, it.emd].filter(Boolean).join(' ') + (it.fails ? ' · 유찰 ' + it.fails + '회' : '');
+    // 건축물대장에서 확인한 주용도·사용승인 연도를 목록에서도 한 줄로 보여줬요
+    var bldLine = (MODE !== 'goods' && it.bl) ? [it.bl.p, it.bl.a ? it.bl.a.slice(0, 4) + '년 사용승인' : '', it.bl.gf ? '지상 ' + it.bl.gf + '층' : ''].filter(Boolean).join(' · ') : '';
     var rateTxt = it.rate != null && !lowball(it) ? (it.rate >= 100 ? '<em class="flat">감정가 그대로</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
     return '<article class="card2">' +
       '<a class="card2-link" href="' + itemUrl(it) + '">' + cover(it, 'card2-ph') +
       '<div class="card2-body"><div class="badges">' + badgesOf(it) + '</div>' +
       '<div class="card-title">' + esc(it.t) + '</div>' +
       '<div class="card-meta">' + esc(region) + '</div>' +
+      (bldLine ? '<div class="card-meta bld-line">' + esc(bldLine) + '</div>' : '') +
       '<div class="price2"><b>' + won(it.min) + '</b>' + rateTxt + '</div>' +
       afBadge(it) +
       (MODE === 're' && it.mkt && !lowball(it) ? '<div class="mkt">주변 시세의 ' + it.mkt.ratio + '%</div>' : '') +

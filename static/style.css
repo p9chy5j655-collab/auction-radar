@@ -155,6 +155,9 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .trades{width:100%;border-collapse:collapse;font-size:13px}
 .trades th{text-align:left;font-weight:500;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--line)}
 .trades td{padding:8px 4px;border-bottom:1px solid #EEF0F3}
+.bld-tbl th{width:36%;white-space:nowrap;vertical-align:top}
+.bld-tbl td{color:#111}
+.card-meta.bld-line{color:#3D5A80;font-size:12px}
 .num{text-align:right!important;white-space:nowrap}
 .note{font-size:11px;color:var(--muted);line-height:1.5}
 .risks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}

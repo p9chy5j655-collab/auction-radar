@@ -10,6 +10,7 @@ import { sampleItems, sampleResults } from './sample.mjs';
 import { buildCollections } from './collections.mjs';
 import { buildGuides } from './guides.mjs';
 import { SRC_KO, SRC_MARK, PHOTO_CREDIT } from './sources.mjs';
+import { attachBldRgst } from './bldrgst.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -39,6 +40,8 @@ const DTL_URL = {
   car: (process.env.ONBID_CAR_DTL_URL || `${B}/OnbidCarDtlSrvc2/getCarDtlInf2`).trim()
 };
 const TRADE_URL = 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade';
+// 건축물대장(건축HUB) 표제부 — 활용신청이 안 돼 있으면 이 단계만 건너뛰고 나머지는 그대로 만들어져요
+const BLD_HUB_ON = (process.env.BLD_HUB || '1') !== '0';
 const PROP_CODES = '0007,0010,0005,0002,0008,0003,0006,0011,0013';
 
 // ---------- 공통 ----------
@@ -884,6 +887,40 @@ const WHY = [
   [/유입|공공개발/, '공공기관이 정리하는 재산', '공공기관이 사들였거나 넘겨받은 재산을 다시 파는 거예요.'],
   [/기타|일반/, '공공기관이 파는 재산', '공공기관이 온비드를 통해 직접 파는 재산이에요. 기관마다 조건이 달라 공고문을 꼭 봐야 해요.']
 ];
+// 건축물대장 정보 카드 (주용도·구조·사용승인일·면적·층수) — 공매 공고에는 없는 내용이라 별도로 보여줘요
+function bldAge(it) {
+  const a = it && it.bl && it.bl.a;
+  if (!a || a.length !== 8) return null;
+  const d = kstNow();
+  let age = d.getUTCFullYear() - Number(a.slice(0, 4));
+  if (d.getUTCMonth() + 1 < Number(a.slice(4, 6))) age--;
+  return age >= 0 && age < 200 ? age : null;
+}
+function bldCard(it) {
+  if (!it.bl) return '';
+  const b = it.bl;
+  const age = bldAge(it);
+  const rows = [
+    ['주용도', b.p],
+    ['구조', b.s],
+    ['사용승인일', b.a ? `${b.a.slice(0, 4)}.${b.a.slice(4, 6)}.${b.a.slice(6, 8)}${age != null ? ` (${age}년 전)` : ''}` : ''],
+    ['연면적', b.ta ? `${b.ta.toLocaleString('ko-KR')}㎡ (약 ${Math.round(b.ta / 3.3058)}평)` : ''],
+    ['건축면적', b.aa ? `${b.aa.toLocaleString('ko-KR')}㎡` : ''],
+    ['대지면적', b.pa ? `${b.pa.toLocaleString('ko-KR')}㎡` : ''],
+    ['층수', [b.gf ? `지상 ${b.gf}층` : '', b.uf ? `지하 ${b.uf}층` : ''].filter(Boolean).join(' · ')],
+    ['건폐율·용적률', [b.bc != null ? `건폐율 ${b.bc}%` : '', b.vr != null ? `용적률 ${b.vr}%` : ''].filter(Boolean).join(' · ')],
+    ['세대·호수', [b.hh ? `${b.hh.toLocaleString('ko-KR')}세대` : '', b.ho ? `${b.ho.toLocaleString('ko-KR')}호` : ''].filter(Boolean).join(' · ')],
+    ['건물명', [b.bn, b.dn].filter(Boolean).join(' ')]
+  ].filter((r) => r[1]);
+  if (!rows.length) return '';
+  return `<section class="card-block" id="bldSec">
+<h2>건축물대장 정보</h2>
+<p class="muted small">국토교통부 건축물대장 ${b.recap ? '총괄표제부' : '표제부'}에서 확인한 정보예요. 공매 공고에 없는 주용도·연식·층수를 여기서 확인하세요${age != null && age >= 30 ? `. 사용승인 후 ${age}년이 지나 설비·배관 노후를 살펴볼 만해요` : ''}.</p>
+<table class="trades bld-tbl"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join('')}</tbody></table>
+<p class="note">표제부는 건물 전체 기준이라 호실별 전유면적·위반건축물 표시와 다를 수 있어요. 정확한 내용은 <a href="https://www.gov.kr" target="_blank" rel="noopener">정부24</a>에서 건축물대장을 발급받아 확인하세요.</p>
+</section>`;
+}
+
 function whyCard(it) {
   const hit = WHY.find(([re]) => re.test(it.prop || ''));
   if (!hit) return '';
@@ -1017,6 +1054,22 @@ ${SRC_KO}
 
 export function risksOf(it) {
   const r = [];
+  // 건축물대장에서 받은 사실로 찾은 신호 (사용승인 연식·주용도 차이)
+  const bAge = bldAge(it);
+  if (it.bl) {
+    if (bAge != null && bAge >= 35) r.push(['사용승인이 ' + bAge + '년 지난 건물', '배관·전기·소방 설비가 노후해 수리비가 들 수 있어요. 리모델링 비용과 실제 방문 점검을 계산에 넣으세요.']);
+    const p = String(it.bl.p || '');
+    const use = String(it.use || '');
+    if (p && use) {
+      const 주택 = /아파트|다세대|다가구|연립|단독|공동주택|오피스텔/.test(p);
+      const 상업 = /근린생활|판매|업무|숙박|위락|문화|운수/.test(p);
+      const 공업 = /공장|창고|위험물/.test(p);
+      const 온비드주택 = /주거/.test(use);
+      // 오피스텔은 건축물대장에 업무시설로 등록되는 경우가 많아 불일치로 보지 않아요
+      const officeOk = /오피스텔/.test(use) && /업무시설/.test(p);
+      if (!officeOk && ((온비드주택 && (상업 || 공업)) || (!온비드주택 && 주택))) r.push(['건축물대장 주용도가 공매 용도와 달라요', `공매 공고는 '${use}'인데 건축물대장 주용도는 '${p}'예요. 실제 사용 상태가 대장과 다르면 위반건축물·용도변경 문제가 있을 수 있어요. 대장 확인과 함께 이행강제금 여부를 확인하세요.`]);
+    }
+  }
   if (it.sub === 'right') {
     const npl = /NPL|채권|대출/.test(it.t + it.use);
     r.push(['현금으로 바꾸기 어려운 권리 물건', npl
@@ -1357,6 +1410,7 @@ ${it.next && it.next.length ? `<div class="next-rounds"><b>다음 회차 일정<
 </section>
 ${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
+${G ? '' : bldCard(it)}
 <details class="glossary"><summary>이 말이 무슨 뜻이에요?</summary>
 <dl>
 <div><dt>감정가</dt><dd>전문 감정평가사가 매긴 물건의 값이에요. 시세와 다를 수 있어요.</dd></div>
@@ -1689,6 +1743,12 @@ async function main() {
   }
   log(`정리된 물건 ${items.length}건`);
 
+  // 건축물대장(건축HUB 표제부)으로 주용도·구조·사용승인일·면적·층수를 보강해요.
+  // 같은 지번은 .cache/bldrgst.json 에 남겨 매시간 다시 부르지 않고, 하루 호출 상한도 스스로 지켜요.
+  if (!demo && process.env.SKIP_BLD !== '1' && BLD_HUB_ON) {
+    try { await attachBldRgst(items, KEY, log); } catch (e) { log('건축물대장 단계 건너뜀', e.message); }
+  }
+
   if (!demo) await attachNewPrices(items);
   else for (const it of items) if (it.t.includes('롤렉스')) it.newp = 15900000;
   let tradeDetail = {};
@@ -1762,6 +1822,7 @@ async function main() {
   const LIST_MAX = Number(process.env.LIST_MAX || 2500);
   for (const it of items) it.trap = isTrap(it) || undefined;
   const prio = (it) => (it.trap ? -5 : 0) + (it.cat === 'home' ? 3 : it.cat === 'shop' ? 1.5 : it.cat === 'goods' || it.cat === 'car' ? 2 : 0)
+    + (it.bl ? 1 : 0)
     + (it.rate != null && it.rate >= 30 ? (100 - it.rate) / 12 : 0) + (it.mkt && it.mkt.ratio >= 40 ? 3 : 0) + (it.rank && !it.trap ? 10 : 0) + (it.isNew ? 1 : 0)
     + (it.en && new Date(it.en).getTime() - now < 3 * 864e5 ? 2 : 0) + (/서울|경기/.test(it.sd) ? 1.5 : 0);
   // 목록 파일: 동산·차량은 전부, 부동산은 남은 자리만큼 우선순위 높은 순
@@ -1858,8 +1919,9 @@ async function main() {
   // 검색엔진에 내보낼 가치가 낮은 페이지(권리·재고, 함정 물건, 목록 밖이면서 사진 없는 물건)는 검색 제외
   { const listedIds = new Set(listed.map((x) => x.id));
     for (const it of items) it.lowValue = (['right', 'stock'].includes(it.sub) || !!it.trap || (!listedIds.has(it.id) && !it.thumb)
-      // 사진도, 공고 내용도, 시세 비교도 없는 '숫자만 있는' 페이지는 검색에서 빼요 (가치 없는 콘텐츠로 보이지 않게)
-      || (!it.thumb && !it.dtl && !it.mkt)) || undefined; }
+      // 사진도, 공고 내용도, 시세 비교도, 건축물대장 정보도 없는 '숫자만 있는' 페이지는 검색에서 빼요
+      // (건축물대장에서 주용도·연식·면적·층수를 받아 온 물건은 내용이 있어 검색에 남겨요)
+      || (!it.thumb && !it.dtl && !it.mkt && !it.bl)) || undefined; }
   // 카톡 공유 카드: 동산·차량(권리·재고 제외)과 우선순위 높은 부동산 600건만 만들어요 (scripts/og.py가 그림을 그려요)
   const OG_MAX_RE = Number(process.env.OG_MAX_RE || 600);
   const ogTargets = [...gList.filter((it) => !['right', 'stock'].includes(it.sub)), ...rList.slice(0, OG_MAX_RE)].filter((it) => it.min);
