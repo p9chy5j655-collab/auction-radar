@@ -1400,3 +1400,10 @@ body[data-mode="re"] .heart{top:14px;right:0;box-shadow:none}
 .lot .p em{font-style:normal;font-size:12px;font-weight:700;color:var(--red)}
 .lot .s{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lot .p{overflow:hidden}
+/* 진열장: 자동으로 흐르지 않게 — 손가락으로 좌우로 넘겨 봐요 */
+.wall{overflow-x:auto;overflow-y:hidden;-webkit-mask-image:none;mask-image:none;scroll-snap-type:x proximity;scrollbar-width:none;padding:0 16px}
+.wall::-webkit-scrollbar{display:none}
+.wall .row,.wall .row.r2{animation:none!important;margin-left:0;padding:4px 0 10px}
+.wall .lot{scroll-snap-align:start}
+@media (min-width:960px){.wall{padding:0}}
+.wall .row,.wall .row.r2{padding-left:16px!important;padding-right:16px!important}

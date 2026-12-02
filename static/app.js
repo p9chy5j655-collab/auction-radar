@@ -572,7 +572,7 @@
     while (gi < gm.length || ri < rm.length) { if (gi < gm.length) all.push(gm[gi++]); if (gi < gm.length) all.push(gm[gi++]); if (ri < rm.length) all.push(rm[ri++]); }
     wallIds = {}; all.forEach(function (x) { wallIds[x.id] = 1; wallFam[familyOf(x)] = 1; });
     var wide = window.matchMedia('(min-width:960px)').matches;
-    var row = function (list, cls) { var h = list.map(lotHtml).join(''); return '<div class="row ' + cls + '">' + h + h + '</div>'; };
+    var row = function (list, cls) { var h = list.map(lotHtml).join(''); return '<div class="row ' + cls + '">' + h + '</div>'; };  // 자동으로 흐르지 않고 손으로 넘겨 봐요(한 번만)
     if (all.length < 3) { $('wall').hidden = true; }
     else if (wide) { var n = Math.ceil(all.length / 3); $('wall').innerHTML = row(all.slice(0, n), 'r1') + row(all.slice(n, 2 * n), 'r2') + row(all.slice(2 * n), 'r3'); }
     else { var h2 = Math.ceil(all.length / 2); $('wall').innerHTML = row(all.slice(0, h2), 'r1') + row(all.slice(h2), 'r2'); }
