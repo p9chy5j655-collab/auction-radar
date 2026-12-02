@@ -62,7 +62,7 @@
     sec.className = 'recent';
     sec.innerHTML = '<div class="recent-h"><b>최근 본 물건</b><button type="button" class="link-btn" data-rclear="1">지우기</button></div>' +
       '<div class="scroller recent-row">' + list.map(function (x) {
-        return '<a class="rc" href="/item/' + encodeURIComponent(x.id) + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async">' : '<span class="rc-ph" aria-hidden="true">' + (x.cat === 'car' ? '🚗' : x.cat === 'goods' ? '💍' : '🏠') + '</span>') +
+        return '<a class="rc" href="/item/' + encodeURIComponent(x.id) + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async">' : '<span class="rc-ph" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#9A9A9A"><path d="M3 20h18M5 20V9l7-5 7 5v11"/></svg></span>') +
           '<span class="rc-t">' + esc(x.t) + '</span>' + (x.min ? '<span class="rc-p">' + esc(won(x.min)) + '</span>' : '') + '</a>';
       }).join('') + '</div>';
     var me = tail.querySelector('.map-entry');
@@ -79,7 +79,7 @@
       var x = r[new Date().getDate() % r.length];
       var t = document.createElement('button');
       t.type = 'button'; t.className = 'quiz-teaser';
-      t.innerHTML = '<span class="qt-k">🎯 오늘의 낙찰가 퀴즈</span><b>' + esc(x.t.replace(/\s*\([^)]*\)/g, '').slice(0, 26)) + ', 얼마에 팔렸을까요?</b>' +
+      t.innerHTML = '<span class="qt-k">오늘의 낙찰가 퀴즈</span><b>' + esc(x.t.replace(/\s*\([^)]*\)/g, '').slice(0, 26)) + ', 얼마에 팔렸을까요?</b>' +
         '<span class="qt-s">감정가 ' + esc(won(x.appr)) + ' · 실제로 끝난 입찰이에요</span><span class="qt-go">맞혀 보기 →</span>';
       t.addEventListener('click', function () { qo.click(); });
       pick.parentNode.insertBefore(t, pick.nextSibling);

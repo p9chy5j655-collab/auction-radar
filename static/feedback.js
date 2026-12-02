@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var KINDS = [['불편해요', '😣 불편해요'], ['기능 제안', '💡 이런 기능 있으면'], ['정보 오류', '⚠️ 정보가 틀려요'], ['기타', '💬 기타']];
+  var KINDS = [['불편해요', '불편해요'], ['기능 제안', '기능 제안'], ['정보 오류', '정보 오류'], ['기타', '기타']];
   function store(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function setStore(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 무시 */ } }
   function page() { return location.pathname + location.search; }
@@ -70,7 +70,7 @@
     if (!anchor) return;
     var d = document.createElement('div');
     d.className = 'fb-foot';
-    d.innerHTML = '<span>공매24를 더 좋게 만들고 싶어요.</span><button type="button" class="btn-outline" data-fbopen="1">💬 의견·요청 보내기</button>';
+    d.innerHTML = '<span>의견이나 오류 제보</span><button type="button" class="btn-outline" data-fbopen="1">보내기</button>';
     anchor.parentNode.insertBefore(d, anchor);
   }
 
@@ -83,8 +83,8 @@
     box.className = 'fb-react';
     var paint = function () {
       var v = store(key, '');
-      box.innerHTML = v ? '<span class="fb-thx">' + (v === 'up' ? '도움이 됐다니 다행이에요 👍' : '알려 주셔서 고마워요. 더 낫게 고칠게요.') + '</span>'
-        : '<span>도움이 됐나요?</span><button type="button" data-rv="up" aria-label="도움이 됐어요">👍</button><button type="button" data-rv="down" aria-label="아쉬워요">👎</button>';
+      box.innerHTML = v ? '<span class="fb-thx">' + (v === 'up' ? '의견 감사합니다' : '의견 감사합니다. 반영할게요.') + '</span>'
+        : '<span>도움이 됐나요?</span><button type="button" data-rv="up" aria-label="도움이 됐어요">좋아요</button><button type="button" data-rv="down" aria-label="아쉬워요">아쉬워요</button>';
     };
     paint();
     box.addEventListener('click', function (e) {
@@ -114,7 +114,8 @@
     react(document.querySelector('.insight'), 'insight');
     // '내 돈으로 살 수 있을까'는 item.js가 만든 뒤에 붙여요
     var tries = 0;
-    (function wait() { var m = document.querySelector('.my-afford .ma-res'); if (m) react(m.parentNode, 'afford'); else if (tries++ < 20) setTimeout(wait, 150); })();
+    // 계산기 아래 반응 버튼은 뺐어요(같은 질문이 두 번 보이지 않게)
+    void tries;
   }
   window.ARFeedback = { open: open };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

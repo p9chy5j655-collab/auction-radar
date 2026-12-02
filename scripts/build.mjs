@@ -915,9 +915,9 @@ function bldCard(it) {
   if (!rows.length) return '';
   return `<section class="card-block" id="bldSec">
 <h2>건축물대장 정보</h2>
-<p class="muted small">국토교통부 건축물대장 ${b.recap ? '총괄표제부' : '표제부'}에서 확인한 정보예요. 공매 공고에 없는 주용도·연식·층수를 여기서 확인하세요${age != null && age >= 30 ? `. 사용승인 후 ${age}년이 지나 설비·배관 노후를 살펴볼 만해요` : ''}.</p>
+<p class="muted small">국토교통부 건축물대장(${b.recap ? '총괄표제부' : '표제부'})</p>
 <table class="trades bld-tbl"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join('')}</tbody></table>
-<p class="note">표제부는 건물 전체 기준이라 호실별 전유면적·위반건축물 표시와 다를 수 있어요. 정확한 내용은 <a href="https://www.gov.kr" target="_blank" rel="noopener">정부24</a>에서 건축물대장을 발급받아 확인하세요.</p>
+<p class="note">건물 전체 기준이에요. 호실별 내용은 <a href="https://www.gov.kr" target="_blank" rel="noopener">정부24</a>에서 건축물대장을 발급받아 확인하세요.</p>
 </section>`;
 }
 
@@ -1405,13 +1405,13 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 <div><span class="muted small">마감까지</span><b class="red" id="countdown">-</b></div>
 </div>
 </div>
-${it.next && it.next.length ? `<div class="next-rounds"><b>다음 회차 일정</b>${it.next.map((n) => `<span>${esc(kdate(n.en))} 마감 · 최저 ${won(n.min)}${n.rate ? ` (${n.rate}%)` : ''}</span>`).join('')}<small>이번에 안 팔리면 이 일정으로 다시 나와요. 값이 내려가는 만큼 경쟁도 생길 수 있어요.</small></div>` : ''}
+${it.next && it.next.length ? `<div class="next-rounds"><b>다음 회차 일정</b>${it.next.map((n) => `<span>${esc(kdate(n.en))} 마감 · 최저 ${won(n.min)}${n.rate ? ` (${n.rate}%)` : ''}</span>`).join('')}<small>유찰되면 이 일정·가격으로 다시 나와요.</small></div>` : ''}
 ${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
 ${G ? '' : bldCard(it)}
 <section class="card-block push-item" id="pushItemBox">
-<div class="push-head"><b>값이 내려가면 알려드릴까요?</b><span class="push-free">무료 · 광고 없음</span></div>
-<p class="muted small">이 물건이 유찰돼 최저 입찰가가 내려가거나 마감이 다가오면 브라우저 알림으로 알려드려요. 알림이 안 되는 기기(아이폰 사파리 등)는 이메일로 받을 수 있어요. 언제든 끌 수 있어요.</p>
+<div class="push-head"><b>가격 알림</b><span class="push-free">무료</span></div>
+<p class="muted small">가격 인하·마감 임박 시 알림. 아이폰은 이메일로.</p>
 <button type="button" class="btn-outline" id="pushItem" data-id="${esc(it.id)}" aria-pressed="false">값이 내려가면 알려줘</button>
 <span class="muted small push-msg" id="pushItemMsg" hidden></span>
 </section>

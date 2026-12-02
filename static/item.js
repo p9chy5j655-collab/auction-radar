@@ -472,7 +472,7 @@
           '<label class="af-check ma-first"' + (homes !== 'none' ? ' hidden' : '') + '><input type="checkbox" name="first"' + (P && P.first ? ' checked' : '') + '> 생애 처음 집을 사요</label>' +
           '<label class="af-f sm"><span>' + (it.cat === 'home' ? '집 경락잔금 금리' : '상가·토지 경락잔금 금리') + '</span><span class="input-row sm"><input name="' + (it.cat === 'home' ? 'rate' : 'rateN') + '" type="number" step="0.1" value="' + (it.cat === 'home' ? ((P && P.rate) || A.RULES.rate) : ((P && P.rateN) || A.RULES.rateNonHouse)) + '"><span>%</span></span></label>') +
         '</details>') +
-      '<p class="muted small">입력값은 서버로 보내지 않고 이 창을 닫으면 사라져요. 첫 화면 \'내 예산\'에도 그대로 쓰여요.</p>' +
+      '<p class="muted small">입력값은 저장되지 않아요.</p>' +
       '</form>';
     // 사실(해설·건축물대장)을 먼저 읽고 나서 계산하도록 그 아래에 둬요. 없으면 가격 상자 바로 아래.
     var after = document.getElementById('bldSec') || document.querySelector('.insight');
@@ -493,7 +493,7 @@
       return Q;
     }
     function show(Q) {
-      if (!Q || !Q.cash) { res.innerHTML = '<span class="ma-hint">' + (G ? '현금' : '현금과 연봉') + '만 넣으면 ' + (GOODS ? '바로' : '대출까지 더해') + ' 이 물건을 살 수 있는지 계산해 드려요.</span>'; el.className = 'my-afford'; return; }
+      if (!Q || !Q.cash) { res.innerHTML = '<span class="ma-hint">' + (G ? '현금' : '현금·연봉') + ' 입력' + (GOODS ? '' : ', 대출 포함') + ' 계산</span>'; el.className = 'my-afford'; return; }
       var bid = Math.max(it.min, num('bid') * 1e4 || it.min);
       var r = A.calc(it, Q, bid); if (!r) { res.innerHTML = ''; return; }
       var detail = r.kind === 'cash' ? '현금 ' + eok(r.need) + ' 필요' + (CAR ? ' (취득세 약 7% 포함)' : '')
