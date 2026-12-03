@@ -434,7 +434,7 @@ async function loadTrades(lawdCodes, kind = 'apt') {
   jobs.sort((a, b) => a[2] - b[2]);
   const KN = kind === 'apt' ? '아파트' : TRADE_KINDS[kind].name;
   log(`실거래가(${KN}): 새로 받을 것 ${jobs.length}건 (보관 중 ${Object.keys(store).length}건)`);
-  const MAX_CALLS = Number(process.env.TRADE_MAX_CALLS || (kind === 'apt' ? 400 : 120));
+  const MAX_CALLS = Number(process.env.TRADE_MAX_CALLS || (kind === 'apt' ? 400 : 200));
   // 토지는 개발계정 일일 트래픽이 1,000건이에요. 매시간 빌드가 돌아도 하루 상한을 넘지 않게 따로 세요.
   const DAY_CAP = { land: Number(process.env.TRADE_LAND_DAY || 700) };
   const dayFile = path.join(CACHE, 'trade-day.json');
@@ -523,6 +523,19 @@ function attachMarket(items, trades, months) {
   return detail;
 }
 
+// 상업업무용은 건물 주용도가 비슷한 것끼리만 견줘요 (근린생활 vs 숙박 vs 업무는 ㎡당 값이 크게 달라요)
+function nrgGrp(s) {
+  const u = String(s || '');
+  if (/근린생활/.test(u)) return '근린';
+  if (/판매/.test(u)) return '판매';
+  if (/업무|사무/.test(u)) return '업무';
+  if (/숙박|호텔|콘도/.test(u)) return '숙박';
+  if (/의료/.test(u)) return '의료';
+  if (/교육|문화|집회|위락/.test(u)) return '교육문화';
+  if (/공장|창고/.test(u)) return '공장창고';
+  return '';
+}
+
 // 같은 단지 비교가 없는 물건: 같은 법정동·같은 종류의 최근 3개월 실거래 ㎡당 중간값 × 이 물건 면적으로 '주변 시세(추정)'
 function attachNearMarket(items, byKind, months) {
   const detail = {};
@@ -532,9 +545,11 @@ function attachNearMarket(items, byKind, months) {
     const area = kind === 'land' ? (it.land || 0) : (it.bld || 0);
     if (!area || area < 5) continue;
     const code = it.pnu.slice(0, 5);
+    const grp = kind === 'nrg' ? nrgGrp(it.use) : '';
     const all = months.flatMap((ym) => trades[`${code}:${ym}`] || []).filter((t) => t.area > 0 && t.price
       // 면적이 너무 다른 거래는 빼요 (㎡당 값이 크게 달라져요)
-      && t.area >= area * 0.4 && t.area <= area * 2.5);
+      && t.area >= area * 0.4 && t.area <= area * 2.5
+      && (!grp || !nrgGrp(t.use) || nrgGrp(t.use) === grp));
     // 같은 동 거래가 적으면 시·군·구 전체로 넓혀서 봐요 (읍·면은 한 달 거래가 몇 건뿐이에요)
     let pool = all.filter((t) => t.emd === it.emd);
     let scope = 'dong';
