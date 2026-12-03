@@ -86,12 +86,44 @@
     }).catch(function () { /* 퀴즈 미리보기 없이 */ });
   }
 
+
+  // ---------- 우리 지역 공매 (접속 지역 → 시·도, 바꾸면 이 기기에 기억) ----------
+  var SDS = ['서울특별시', '경기도', '인천광역시', '부산광역시', '대구광역시', '대전광역시', '울산광역시', '세종특별자치시', '강원특별자치도', '충청북도', '충청남도', '전북특별자치도', '전남광주통합특별시', '경상북도', '경상남도', '제주특별자치도'];
+  var SHORT = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전남광주통합특별시': '전남·광주', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주', '경기도': '경기' };
+  var short = function (sd) { return SHORT[sd] || sd || ''; };
+  function nearRow() {
+    var anchor = document.getElementById('heroTail') || document.getElementById('afEntry');
+    if (!anchor || document.querySelector('.near')) return;
+    var RE = document.body.getAttribute('data-mode') === 're';
+    var saved = ls('ar_region', '');
+    var sdP = saved ? Promise.resolve(saved) : fetch('/api/geo').then(function (r) { return r.json(); }).then(function (j) { return j.sd || ''; }).catch(function () { return ''; });
+    Promise.all([sdP, fetch('/data/home.json').then(function (r) { return r.json(); })]).then(function (v) {
+      var sd = v[0], items = (v[1].items || []).filter(function (x) { return x.sd && x.min && (!RE || /home|shop|land/.test(x.cat)); });
+      var sec = document.createElement('section'); sec.className = 'near'; sec.setAttribute('aria-label', '우리 지역 공매');
+      var paint = function (sd) {
+        var list = items.filter(function (x) { return x.sd === sd; })
+          .sort(function (a, b) { return (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || String(a.en).localeCompare(String(b.en)); }).slice(0, 12);
+        sec.innerHTML = '<div class="recent-h"><b>' + (sd ? esc(short(sd)) + ' 공매' : '우리 지역 공매') + (sd ? ' <span class="near-n">' + list.length + (list.length >= 12 ? '+' : '') + '</span>' : '') + '</b>' +
+          '<label class="near-pick"><span class="sr-only">지역 바꾸기</span><select>' + (sd ? '' : '<option value="">지역 고르기</option>') + SDS.map(function (x) { return '<option value="' + x + '"' + (x === sd ? ' selected' : '') + '>' + esc(short(x)) + '</option>'; }).join('') + '</select></label></div>' +
+          (sd ? (list.length ? '<div class="scroller recent-row">' + list.map(function (x) {
+            var off = x.rate != null && x.rate < 100 ? '<em>' + (100 - x.rate) + '%↓</em>' : '';
+            return '<a class="rc" href="/item/' + encodeURIComponent(x.id) + '">' + (x.thumb ? '<img src="' + esc(x.thumb) + '" alt="" loading="lazy" decoding="async">' : '<span class="rc-ph" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#9A9A9A;fill:none;stroke-width:1.6"><path d="M3 20h18M5 20V9l7-5 7 5v11"/></svg></span>') +
+              '<span class="rc-t">' + esc(x.t) + '</span><span class="rc-p">' + esc(won(x.min)) + ' ' + off + '</span></a>';
+          }).join('') + '</div>' : '<p class="muted small near-empty">지금 이 지역에 나온 물건이 없어요.</p>') : '<p class="muted small near-empty">지역을 고르면 그 지역 물건을 먼저 보여 드려요.</p>');
+        sec.querySelector('select').addEventListener('change', function (e) { lsSet('ar_region', e.target.value); paint(e.target.value); });
+      };
+      paint(SDS.indexOf(sd) >= 0 ? sd : '');
+      if (anchor.id === 'heroTail') { var me = anchor.querySelector('.map-entry'); if (me) me.parentNode.insertBefore(sec, me); else anchor.appendChild(sec); }
+      else anchor.parentNode.insertBefore(sec, anchor.nextSibling);
+    }).catch(function () { /* 없이 */ });
+  }
+
   // 시안처럼 종류 탭(추천·금·차·…)을 머리말 바로 아래 한 줄로
   function catTabs() {
     var c = document.getElementById('circles'), top = document.querySelector('.topbar2');
     if (!c || !top || c.classList.contains('cat-tabs')) return;
     c.classList.add('cat-tabs'); top.parentNode.insertBefore(c, top.nextSibling);
   }
-  function boot() { catTabs(); itemPage(); recentStrip(); quizTeaser(); }
+  function boot() { catTabs(); itemPage(); recentStrip(); nearRow(); quizTeaser(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

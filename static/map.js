@@ -138,6 +138,17 @@
     map = new kakao.maps.Map(el, { center: new kakao.maps.LatLng(37.5665, 126.978), level: 9 });
     map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
     ready = true;
+    if (navigator.geolocation && !document.getElementById('myLoc')) {
+      var b = document.createElement('button'); b.type = 'button'; b.id = 'myLoc'; b.className = 'my-loc'; b.textContent = '내 위치로 보기';
+      b.addEventListener('click', function () {
+        b.disabled = true; b.textContent = '위치 확인 중…';
+        navigator.geolocation.getCurrentPosition(function (p) {
+          map.setCenter(new kakao.maps.LatLng(p.coords.latitude, p.coords.longitude)); map.setLevel(6);
+          b.disabled = false; b.textContent = '내 위치로 보기';
+        }, function () { b.disabled = false; b.textContent = '위치를 쓸 수 없어요'; setTimeout(function () { b.textContent = '내 위치로 보기'; }, 2500); }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
+      });
+      el.parentNode.style.position = 'relative'; el.parentNode.appendChild(b);
+    }
     draw();
   }
 
