@@ -1,3 +1,4 @@
+import { extraMatch } from './cond.js';
 import { sendMail } from './email-alert.js';
 // 지난 빌드와 비교해 새로 올라온 물건·값이 내려간 물건을, 구독한 사람에게 웹 푸시로 보내요.
 // 호출은 Cloudflare Worker 크론(gongmae24-push-cron)이 10분마다 한 번 해요.
@@ -166,6 +167,7 @@ function matchesCond(it, c) {
   if (c.purpose === 'small' && (it.min == null || it.min > 1e8)) return false;
   if (c.purpose === 'fun' && ['luxury', 'gold', 'elec', 'living', 'car', 'heavy'].indexOf(it.sub) === -1) return false;
   if (c.sidos && c.sidos.length && c.sidos.indexOf(shortSido(it.sd)) === -1) return false;
+  if (!extraMatch(it, c)) return false;
   const p = PRICES[c.price] || PRICES.any;
   if (it.min == null) return c.price === 'any';
   return it.min >= p.lo && it.min < p.hi;

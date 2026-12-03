@@ -1,3 +1,4 @@
+import { cleanCond } from './cond.js';
 // 웹 푸시 구독 저장소 (Cloudflare KV 바인딩 이름: PUSH_SUBS)
 // 브라우저가 만든 구독 정보(endpoint·키)와, 어떤 물건·조건을 알려줄지만 저장해요.
 // 그 밖의 개인 정보(이름·전화번호 등)는 받지 않아요.
@@ -17,14 +18,6 @@ function json(obj, status = 200) {
   });
 }
 
-function cleanCond(c) {
-  if (!c || typeof c !== 'object') return null;
-  const price = ['any', 'u1', 'u3', 'u6', 'o6'].includes(c.price) ? c.price : 'any';
-  const purpose = ['live', 'invest', 'small', 'fun'].includes(c.purpose) ? c.purpose : '';
-  const sidos = Array.isArray(c.sidos) ? c.sidos.filter((s) => typeof s === 'string').slice(0, 20) : [];
-  if (!purpose && !sidos.length && price === 'any') return null;
-  return { price, purpose, sidos };
-}
 
 function parseSub(b) {
   const s = b && b.subscription;

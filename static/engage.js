@@ -118,6 +118,47 @@
     }).catch(function () { /* 없이 */ });
   }
 
+
+  // ---------- 조건 알림 (모아보기·동네 페이지의 '이 조건 새 물건 알림 받기') ----------
+  function loadPush() {
+    if (window.ARPush) return Promise.resolve(window.ARPush);
+    return new Promise(function (res) { var sc = document.createElement('script'); sc.src = '/push.js'; sc.onload = function () { res(window.ARPush || null); }; sc.onerror = function () { res(null); }; document.head.appendChild(sc); });
+  }
+  function condMail(cond, msg, label) {
+    var m = ls('ar_mail', null);
+    var post = function (body) { return fetch('/api/email-alert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).catch(function () { return null; }); };
+    if (m && m.mtok) { post({ mtok: m.mtok, cond: cond }).then(function (r) { msg.textContent = r && r.ok ? (m.email || '메일') + '로 ' + label + ' 소식을 보내 드릴게요.' : '저장하지 못했어요. 잠시 뒤 다시 해 주세요.'; }); return; }
+    msg.innerHTML = '<form class="mail-form" novalidate><b>이 기기에서는 웹 알림을 받을 수 없어요. 이메일로 받을래요?</b><div class="mail-row"><input type="email" inputmode="email" autocomplete="email" placeholder="이메일 주소" aria-label="알림 받을 이메일" required><button type="submit" class="btn-primary">메일로 받기</button></div><small>확인 메일을 한 번 눌러 주면 시작돼요. 메일 아래 \'알림 끊기\'로 언제든 지울 수 있어요.</small></form>';
+    var f = msg.querySelector('form'), inp = f.querySelector('input');
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      var email = String(inp.value || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { inp.focus(); return; }
+      post({ email: email, cond: cond }).then(function (r) {
+        if (!r || !r.ok) { msg.textContent = '메일을 보내지 못했어요. 주소를 확인해 주세요.'; return; }
+        lsSet('ar_mail', { mtok: r.mtok, email: email });
+        msg.textContent = r.verified ? email + '로 ' + label + ' 소식을 보내 드릴게요.' : '확인 메일을 보냈어요(' + email + '). [알림 받기 확인]을 누르면 시작돼요.';
+      });
+    };
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('.cond-alert'); if (!b) return;
+    var cond; try { cond = JSON.parse(b.getAttribute('data-cond')); } catch (er) { return; }
+    var label = b.getAttribute('data-label') || '새 물건';
+    var msg = b.parentNode.querySelector('.cond-msg') || b; msg.hidden = false;
+    var prev = ls('ar_cond', null) || {};
+    var next = { price: prev.price || 'any', purpose: '', sidos: cond.sidos || [], sggs: cond.sggs || [], types: cond.types || [], label: label, at: Date.now() };
+    lsSet('ar_cond', next);
+    b.disabled = true; b.textContent = '알림 켜는 중…';
+    loadPush().then(function (P) { return P ? P.subscribe() : { error: 'unsupported' }; }).then(function (r) {
+      b.disabled = false;
+      if (r && !r.error) { b.textContent = '알림 켜짐'; b.setAttribute('aria-pressed', 'true'); msg.textContent = label + '이 나오면 알려 드릴게요. 맞춤 탭에서 바꿀 수 있어요.'; var m = ls('ar_mail', null); if (m && m.mtok) condMail(next, document.createElement('p'), label); return; }
+      b.textContent = '이 조건 새 물건 알림 받기';
+      if (r && r.error === 'denied') { msg.textContent = '알림이 꺼져 있어요. 브라우저 설정에서 공매24 알림을 허용하거나 이메일로 받아 보세요.'; }
+      condMail(next, msg, label);
+    }).catch(function () { b.disabled = false; condMail(next, msg, label); });
+  });
+
   // 시안처럼 종류 탭(추천·금·차·…)을 머리말 바로 아래 한 줄로
   function catTabs() {
     var c = document.getElementById('circles'), top = document.querySelector('.topbar2');

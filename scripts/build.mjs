@@ -1782,7 +1782,8 @@ async function writeChanges(items, listed) {
         const r = pick(it); r.prev = Math.max(...higher.map((oid) => prev.min[oid])); r.from = higher.slice(0, 5); now.drops.push(r); seenDrop.add(it.id);
         continue;
       }
-      if (listedSet.has(it.id)) now.news.push(pick(it));
+      // 조건 알림(동네·종류)은 목록 밖 물건도 맞춰 봐요. 위험 물건(지분·권리)은 빼요
+      if (!it.trap) now.news.push(pick(it));
     }
   }
   // 마감 하루 전 알림용: 12~30시간 뒤 마감하는 물건 (발송기가 관심 물건만 골라 한 번씩 보내요)
@@ -1790,7 +1791,7 @@ async function writeChanges(items, listed) {
   now.soon = items.filter((it) => { const e = it.en ? new Date(it.en).getTime() : 0; return e > tNow + 12 * 3600e3 && e < tNow + 30 * 3600e3; })
     .map((it) => ({ id: it.id, t: it.t, min: it.min, en: it.en })).slice(0, 3000);
   // 처음 켜는 날(지난 기록 없음)에는 수천 건이 한꺼번에 알림으로 가지 않게, 기준만 저장하고 넘어가요
-  now.news = now.news.slice(0, 300);
+  now.news = now.news.slice(0, 800);
   now.drops = now.drops.slice(0, 300);
   try {
     await fs.mkdir(path.join(DIST, 'data'), { recursive: true });

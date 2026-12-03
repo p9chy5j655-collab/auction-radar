@@ -54,7 +54,9 @@
   function condOf() {
     var c = store('ar_cond', null);
     if (!c) return null;
-    return { price: c.price || 'any', purpose: c.purpose || '', sidos: (c.sidos || []).slice() };
+    var o = { price: c.price || 'any', purpose: c.purpose || '', sidos: (c.sidos || []).slice() };
+    ['sggs', 'types', 'kw', 'max'].forEach(function (k) { if (c[k]) o[k] = c[k]; });
+    return o;
   }
 
   function reg() {

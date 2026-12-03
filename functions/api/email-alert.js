@@ -1,3 +1,4 @@
+import { cleanCond } from './cond.js';
 // 이메일 알림 (웹 알림을 받을 수 없는 아이폰 사파리·카톡 안 브라우저 등의 대체 수단)
 // - POST {email, id}            : 처음이면 확인 메일을 보내고, 확인된 주소면 물건을 알림 목록에 더해요
 // - POST {mtok, id, off:true}   : 이 물건 알림 끄기 (mtok: 처음 신청할 때 받은 기기용 열쇠)
@@ -66,10 +67,11 @@ export async function onRequestPost(context) {
       if (!b.off) rec.likedIds.unshift(b.id);
       rec.likedIds = rec.likedIds.slice(0, MAX_IDS);
     }
+    if ('cond' in b) rec.alertCond = cleanCond(b.cond);
     rec.at = Date.now();
     await kv.put(ref, JSON.stringify(rec), { expirationTtl: TTL });
     await kv.put('mtok:' + b.mtok, ref, { expirationTtl: TTL });
-    return json({ ok: true, verified: !!rec.verified, count: rec.likedIds.length });
+    return json({ ok: true, verified: !!rec.verified, count: rec.likedIds.length, cond: !!rec.alertCond });
   }
 
   // 2) 처음 신청: 이메일 + 물건 → 확인 메일
@@ -82,6 +84,7 @@ export async function onRequestPost(context) {
   const now = Date.now();
   if (!rec) rec = { type: 'mail', email, likedIds: [], verified: false, ctok: rand(), utok: rand(), created: now };
   if (okId(b.id)) { rec.likedIds = [b.id, ...(rec.likedIds || []).filter((x) => x !== b.id)].slice(0, MAX_IDS); }
+  if ('cond' in b) rec.alertCond = cleanCond(b.cond);
   rec.at = now;
   const mtok = rand();
   let mailed = false;

@@ -53,7 +53,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       const list = all.filter((it) => sdOf(it) === sd);
       if (list.filter(ok).length < 3) continue;
       const label = SD_LABEL[sd] || sd;
-      pages.push({ slug: `${SD_SLUG[sd]}-${T.key}`, name: `${label} ${T.name}`, h1: `${label} ${T.name} 공매`, list, res: allRes.filter((r) => SD_SHORT(r.sd) === sd), tip: T.tip, kind: 're', sd, typeKey: T.key,
+      pages.push({ slug: `${SD_SLUG[sd]}-${T.key}`, cond: { sidos: [sd], types: [T.key] }, condLabel: `${label} ${T.name} 새 공매`, name: `${label} ${T.name}`, h1: `${label} ${T.name} 공매`, list, res: allRes.filter((r) => SD_SHORT(r.sd) === sd), tip: T.tip, kind: 're', sd, typeKey: T.key,
         appHref: `/realestate?cat=${T.appCat}&q=${encodeURIComponent(label.replace('·', ' '))}` });
     }
   }
@@ -61,7 +61,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   for (const T of G_TYPES) {
     const list = items.filter((it) => (it.cat === 'goods' || it.cat === 'car') && it.sub === T.key);
     if (list.filter(ok).length < 3) continue;
-    pages.push({ slug: `goods-${T.key}`, name: T.name, h1: `${T.h} 공매`, ...(T.key === 'car' ? { titleKw: '압류 차량 공매 감정가·실제 낙찰가 비교' } : {}), list, res: results.filter((r) => r.sub === T.key), tip: T.tip, kind: 'goods', typeKey: T.key,
+    pages.push({ slug: `goods-${T.key}`, cond: ['gold', 'luxury', 'elec', 'car'].includes(T.key) ? { types: [T.key] } : null, condLabel: `${T.name} 새 공매`, name: T.name, h1: `${T.h} 공매`, ...(T.key === 'car' ? { titleKw: '압류 차량 공매 감정가·실제 낙찰가 비교' } : {}), list, res: results.filter((r) => r.sub === T.key), tip: T.tip, kind: 'goods', typeKey: T.key,
       appHref: `/?cat=${T.key === 'bike' ? 'car' : T.key}` });
   }
   // 특별 모음
@@ -108,7 +108,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       pages.push({ slug, name: `${label}`, h1: `${label} 공매 물건`, titleKw: '온비드 아파트·토지·상가·차량 감정가·시세 비교', list,
         res: results.filter((r) => SD_SHORT(r.sd) === sd && r.sgg === sgg), extra,
         tip: `${label} 공매 물건은 보관 장소나 소재지가 이 지역인 물건이에요. 부동산은 같은 동 실거래가와 최근 낙찰가를 함께 보고, 동산은 직접 가져와야 하는지(인수 장소) 공고문에서 먼저 확인하세요.`,
-        kind: 'area', sd, typeKey: 'area', appHref: `/realestate?q=${encodeURIComponent(sgg)}` });
+        cond: { sggs: [`${sd}|${sgg}`] }, condLabel: `${label} 새 공매`, kind: 'area', sd, typeKey: 'area', appHref: `/realestate?q=${encodeURIComponent(sgg)}` });
     }
   }
   const bySlug = new Map(pages.map((p) => [p.slug, p]));
@@ -206,6 +206,7 @@ ${halfN ? `<div><b>${halfN}<small>건</small></b><span>반값 이하</span></div
 ${soonN ? `<div><b>${soonN}<small>건</small></b><span>곧 마감</span></div>` : ''}
 </div>
 <a class="coll-app2" href="${esc(p.appHref)}">조건 바꿔 검색하기 <span aria-hidden="true">→</span></a>
+${p.cond ? `<button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify(p.cond))}' data-label="${esc(p.condLabel || p.h1)}">이 조건 새 물건 알림 받기</button><p class="cond-msg" role="status" hidden></p>` : ''}
 </header>
 ${shown.length ? `<section class="card-block"><h2>감정가 대비 싼 순서 ${shown.length < good.length ? `(상위 ${shown.length}건)` : ''}</h2><p class="muted small">사진 있는 물건을 먼저, 그다음 감정가 대비 최저가가 낮은 순서예요. 너무 싸서 숨은 조건이 의심되는 물건(감정가 30% 미만 등)은 뺐어요.</p><ol class="cl-list">${shown.map(card).join('')}</ol></section>` : ''}
 ${rr.length >= 3 ? `<section class="card-block"><h2>최근 2주 실제 낙찰 결과</h2><p>같은 종류${p.sd ? `·같은 지역` : ''} 물건이 최근 2주 동안 ${rr.length}건 낙찰됐고, 낙찰가는 감정가의 중간값 <b>${rMed}%</b>였어요.</p>${rr.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
