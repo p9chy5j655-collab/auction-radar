@@ -1073,6 +1073,8 @@ function benchOf(it) {
 function bidRange(it) {
   if (!it.appr || !it.min || isTrap(it)) return '';
   const b = benchOf(it); if (!b || b.n < 5 || !b.q1 || !b.q3) return '';
+  // 범위가 너무 넓으면(예: 23~100%) 참고가 안 돼서 보여 주지 않아요
+  if (b.q3 - b.q1 > 40) return '';
   const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
   const area = b.local && it.sd ? `${SD_SHORT(it.sd)} ` : '';
   const lo = Math.max(it.min, Math.round((it.appr * b.q1) / 100 / 1e4) * 1e4), hi = Math.round((it.appr * b.q3) / 100 / 1e4) * 1e4;
