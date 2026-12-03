@@ -83,6 +83,16 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       list: hl, res: [], tip: '여러 번 유찰돼 값이 내려간 물건이에요. 싸진 데는 이유가 있을 수 있으니 유찰 횟수와 공고문 유의사항(임차인, 지분, 건물만·토지만 매각)을 먼저 보세요.', kind: 're', sd, typeKey: 'half',
       appHref: `/realestate?tab=halfre&q=${encodeURIComponent(label.replace('·', ' '))}` });
   }
+  // '경매'로 찾는 사람을 위한 제목 (실제 물건은 온비드 공매라고 분명히 밝혀요. 법원경매는 공식 API가 없어 다루지 않아요)
+  const AUCTION_KW = {
+    'goods-car': { h1: '압류차·중고차 경매(공매)', titleKw: '압류차 경매·차량 공매 감정가·실제 낙찰가', guide: 'seized-car-auction' },
+    'goods-luxury': { h1: '명품·시계 경매(공매)', titleKw: '명품 경매·압수품 공매 감정가·낙찰가' },
+    'goods-gold': { h1: '금·귀금속 경매(공매)', titleKw: '금 경매·골드바 공매 감정가·낙찰가' },
+    'all-apt': { h1: '아파트 경매·공매 (전국 온비드)', titleKw: '아파트 공매 시세 비교·반값 물건' },
+    'all-house': { h1: '빌라·주택 경매·공매 (전국 온비드)', titleKw: '빌라·단독주택 공매 주변 시세 비교' },
+    'all-land': { h1: '토지·국유지 경매(공매)', titleKw: '국유지·토지 공매 주변 시세·낙찰가', guide: 'state-land-auction' },
+    'all-shop': { h1: '상가 경매·공매 (전국 온비드)', titleKw: '상가·사무실 공매 주변 시세 비교' }
+  };
   // 시·군·구 페이지: '송파구 공매', '당진시 공매'처럼 동네 이름으로 찾는 사람을 위한 입구 (부동산·동산 모두)
   const areaSlug = {};
   {
@@ -111,6 +121,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
         cond: { sggs: [`${sd}|${sgg}`] }, condLabel: `${label} 새 공매`, kind: 'area', sd, typeKey: 'area', appHref: `/realestate?q=${encodeURIComponent(sgg)}` });
     }
   }
+  for (const p of pages) { const k = AUCTION_KW[p.slug]; if (k) Object.assign(p, k, { auctionNote: true }); }
   const bySlug = new Map(pages.map((p) => [p.slug, p]));
   const hoursLeft = (it) => (it.en ? (new Date(it.en).getTime() - now) / 3600e3 : 1e9);
   const dday = (it) => { const h = hoursLeft(it); if (h <= 0) return '마감'; if (h < 24) return '오늘·내일 마감'; return `D-${Math.ceil(h / 24)}`; };
@@ -211,7 +222,8 @@ ${p.cond ? `<button type="button" class="btn-outline cond-alert" data-cond='${es
 ${shown.length ? `<section class="card-block"><h2>감정가 대비 싼 순서 ${shown.length < good.length ? `(상위 ${shown.length}건)` : ''}</h2><p class="muted small">사진 있는 물건을 먼저, 그다음 감정가 대비 최저가가 낮은 순서예요. 너무 싸서 숨은 조건이 의심되는 물건(감정가 30% 미만 등)은 뺐어요.</p><ol class="cl-list">${shown.map(card).join('')}</ol></section>` : ''}
 ${rr.length >= 3 ? `<section class="card-block"><h2>최근 2주 실제 낙찰 결과</h2><p>같은 종류${p.sd ? `·같은 지역` : ''} 물건이 최근 2주 동안 ${rr.length}건 낙찰됐고, 낙찰가는 감정가의 중간값 <b>${rMed}%</b>였어요.</p>${rr.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
 ${sggTop.length > 1 ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)} 어디에 많을까</h2><div class="chips">${sggTop.map(([g, c]) => areaSlug[`${p.sd}|${g}`] ? `<a class="chip" href="/c/${esc(areaSlug[`${p.sd}|${g}`])}">${esc(g)} ${c}건</a>` : `<span class="chip chip-static">${esc(g)} ${c}건</span>`).join('')}</div></section>` : ''}
-<section class="card-block"><h2>${esc(p.name)} 공매, 이것부터 확인하세요</h2><p>${esc(p.tip)}</p>${(() => { const sl = { car: 'car-auction-cost', bike: 'car-auction-cost', gold: 'luxury-goods-receipt', luxury: 'luxury-goods-receipt', cheap: p.kind === 'goods' ? 'small-budget-practice' : 'max-bid-formula', apt: 'rights-analysis-basics', house: 'rights-analysis-basics', shop: 'eviction-and-court-order', land: 'max-bid-formula', half: 'rights-analysis-basics' }[p.typeKey] || 'onbid-deposit-refund'; return `<a class="btn-outline coll-guide" href="/guides/${sl}">공매 학교에서 자세히 읽기 →</a>`; })()}<p class="muted small">처음이라면 <a href="/guide">공매 초보 가이드</a>에서 가입부터 낙찰 후까지 5단계를 먼저 보세요.</p></section>
+${p.auctionNote ? `<section class="card-block auction-note"><p><b>이 페이지는 법원 경매가 아니라 캠코 온비드 공매 물건이에요.</b> 사람들이 흔히 '경매'라고 부르지만 공매는 인터넷으로 입찰하고, 유찰되면 값이 10%씩 내려가며, 명도·잔금 규칙이 경매와 달라요. <a href="/guides/auction-vs-gongmae">경매와 공매 차이 보기</a>. 법원 경매 물건은 <a href="https://www.courtauction.go.kr" rel="noopener">법원경매정보</a>에서 볼 수 있어요.</p></section>` : ''}
+<section class="card-block"><h2>${esc(p.name)} 공매, 이것부터 확인하세요</h2><p>${esc(p.tip)}</p>${(() => { const sl = p.guide || ({ car: 'car-auction-cost', bike: 'car-auction-cost', gold: 'luxury-goods-receipt', luxury: 'luxury-goods-receipt', cheap: p.kind === 'goods' ? 'small-budget-practice' : 'max-bid-formula', apt: 'rights-analysis-basics', house: 'rights-analysis-basics', shop: 'eviction-and-court-order', land: 'max-bid-formula', half: 'rights-analysis-basics' }[p.typeKey]) || 'onbid-deposit-refund'; return `<a class="btn-outline coll-guide" href="/guides/${sl}">공매 학교에서 자세히 읽기 →</a>`; })()}<p class="muted small">처음이라면 <a href="/guide">공매 초보 가이드</a>에서 가입부터 낙찰 후까지 5단계를 먼저 보세요.</p></section>
 ${rel1.length ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)}의 다른 공매</h2><div class="chips">${relHtml(rel1)}</div></section>` : ''}
 ${rel2.length ? `<section class="card-block"><h2>${p.kind === 'area' ? esc(SD_LABEL[p.sd] || p.sd) + '의 다른 시·군·구' : p.typeKey === 'half' ? '다른 지역 반값 부동산' : p.sd ? '다른 지역 ' + esc(RE_TYPES.find((T) => T.key === p.typeKey).name) : '다른 종류도 보기'}</h2><div class="chips">${relHtml(rel2)}</div></section>` : ''}
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
@@ -226,7 +238,7 @@ ${foot}`;
   const special = pages.filter((p) => p.slug.startsWith('all-') || ['home-under-100m', 're-half'].includes(p.slug));
   // 동산 묶음에 소액 모음도 함께 보여요
   const table = SD_ORDER.filter((sd) => RE_TYPES.some((T) => bySlug.has(`${SD_SLUG[sd]}-${T.key}`))).map((sd) => `<tr><th>${esc(SD_LABEL[sd] || sd)}</th>${RE_TYPES.map((T) => { const q = bySlug.get(`${SD_SLUG[sd]}-${T.key}`); return `<td>${q ? `<a href="/c/${esc(q.slug)}">${q.n}</a>` : '-'}</td>`; }).join('')}</tr>`).join('');
-  const hub = { slug: 'index', title: '온비드 공매 물건 모아보기 (반값 아파트·토지·상가·중고차·명품·금)', bar: '모아보기' };
+  const hub = { slug: 'index', title: '무료 경매·공매 물건 모아보기 — 온비드 반값 아파트·토지·상가·압류차·명품·금', bar: '모아보기' };
   const hubDesc = `온비드 공매 물건을 지역(서울·경기·부산 등)과 종류(반값 아파트·토지·상가·중고차·명품·금)별로 모았어요. 100만원 이하 소액 공매도 따로 정리했고, 매시간 업데이트해요.`;
   await fs.writeFile(path.join(dir, 'index.html'), `${head(hub, hubDesc)}
 <header class="coll-hero">
