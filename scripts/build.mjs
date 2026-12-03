@@ -561,7 +561,8 @@ function attachNearMarket(items, byKind, months) {
     const ppm = median(pool.map((t) => t.price / t.area));
     const est = Math.round((ppm * area) / 1e4) * 1e4;
     const ratio = Math.round((it.min / est) * 100);
-    if (!est || ratio < 15 || ratio > 250) continue;
+    // 추정값이 실거래와 너무 동떨어지면(면적 기준·권리관계 차이 등) 비교를 달지 않아요
+    if (!est || ratio < 30 || ratio > 200) continue;
     it.mkt = { med: est, n: pool.length, ratio, est: 1, ppm: Math.round(ppm), kind, area: Math.round(area * 10) / 10, scope };
     detail[it.id] = pool.sort((a, b) => b.ymd.localeCompare(a.ymd)).slice(0, 6);
   }
