@@ -1066,8 +1066,18 @@ function setResBench(results) {
 }
 function benchOf(it) {
   const keys = (it.cat === 'goods' || it.cat === 'car') ? [`g:${it.sub || it.cat}`] : [`re:${it.cat}:${SD_SHORT(it.sd)}`, `re:${it.cat}`];
-  for (const k of keys) { const a = RES_BENCH.get(k); if (a && a.length >= 5) { const x = [...a].sort((p, q) => p - q); return { n: x.length, med: x[x.length >> 1], local: k.split(':').length === 3 }; } }
+  for (const k of keys) { const a = RES_BENCH.get(k); if (a && a.length >= 5) { const x = [...a].sort((p, q) => p - q); return { n: x.length, med: x[x.length >> 1], q1: x[Math.floor((x.length - 1) * 0.25)], q3: x[Math.ceil((x.length - 1) * 0.75)], local: k.split(':').length === 3 }; } }
   return null;
+}
+// 입찰가 참고 범위: 같은 종류(부동산은 같은 시도 먼저) 최근 낙찰가율의 가운데 절반(25~75%) 구간
+function bidRange(it) {
+  if (!it.appr || !it.min || isTrap(it)) return '';
+  const b = benchOf(it); if (!b || b.n < 5 || !b.q1 || !b.q3) return '';
+  const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
+  const area = b.local && it.sd ? `${SD_SHORT(it.sd)} ` : '';
+  const lo = Math.max(it.min, Math.round((it.appr * b.q1) / 100 / 1e4) * 1e4), hi = Math.round((it.appr * b.q3) / 100 / 1e4) * 1e4;
+  const where = it.min > hi ? '지금 최저가가 보통 낙찰 범위보다 높아요.' : it.min >= Math.round((it.appr * b.q1) / 100) ? '지금 최저가가 보통 낙찰 범위 안이에요.' : '보통은 최저가보다 높게 써야 낙찰돼요.';
+  return `<div class="bidrange"><b class="rounds-h">얼마 쓰면 낙찰될까</b><p>최근 2주 ${esc(area + what)} ${b.n}건은 감정가의 <b>${b.q1}~${b.q3}%</b>에 낙찰됐어요(중간 ${b.med}%).</p>${hi > it.min ? `<div class="br-row"><span>이 물건이면</span><b>${won(lo)} ~ ${won(hi)}</b></div>` : ''}<small>${where} 실제 입찰가는 물건 상태와 권리 관계를 보고 정하세요. 참고용이에요.</small></div>`;
 }
 function insightLines(it) {
   const L = [];
@@ -1525,6 +1535,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 <div><span class="muted small">마감까지</span><b class="red" id="countdown">-</b></div>
 </div>
 </div>
+${bidRange(it)}
 ${it.next && it.next.length ? `<div class="rounds" aria-label="회차별 최저 입찰가"><b class="rounds-h">회차별 최저 입찰가</b><div class="rounds-row">${it.appr ? `<div class="rd past"><span>감정가</span><b>${won(it.appr)}</b></div>` : ''}<div class="rd now"><span>지금 · ${esc(kdate(it.en).replace(/\s.*$/, ''))}</span><b>${won(it.min)}</b>${it.rate ? `<em>${it.rate}%</em>` : ''}</div>${it.next.slice(0, 2).map((n) => `<div class="rd"><span>유찰 시 · ${esc(kdate(n.en).replace(/\s.*$/, ''))}</span><b>${won(n.min)}</b>${n.rate ? `<em>${n.rate}%</em>` : ''}</div>`).join('')}</div><small>유찰되면 이 일정·가격으로 다시 나와요.</small></div>` : ''}
 ${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
