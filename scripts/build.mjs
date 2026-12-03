@@ -1653,6 +1653,7 @@ ${it.mkt ? '<div class="stat"><span class="muted small">입찰보증금(10%)</sp
 
 ${similar.length ? `<section class="card-block no-pad-x"><h2 class="pad-x">비슷한 물건</h2><div class="scroller">${simCards}</div></section>` : ''}
 ${it._coll ? `<a class="coll-link" href="${esc(it._coll.href)}"><span>${esc(it._coll.name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
+${it._area ? `<a class="coll-link" href="${esc(it._area.href)}"><span>${esc(it._area.name)} 모두 보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
 
 <p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 데이터 기준 ${esc(kdate(updatedAt))}. 정보에 오류가 있을 수 있으니 입찰 전 반드시 온비드 원문 공고를 확인하세요. 계산 결과는 참고용이며 낙찰이나 수익을 보장하지 않아요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 ${SRC_KO}
@@ -2081,7 +2082,7 @@ async function main() {
   log(`공유 카드 대상 ${ogJobs.length}건`);
 
   const slim = listed.map((it) => {
-    const { plate, pnu, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, spec, og, lowValue, ...rest } = it;
+    const { plate, pnu, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, _area, spec, og, lowValue, ...rest } = it;
     // fl: 조건 버튼용 표시 (jb=지분·토지만 등, dh=대항력 임차인 안내, yc=유치권, js=법정지상권). 공고 원문을 받은 물건만 fl이 있어요
     const rk = risksOf(it).map(([h]) => h);
     const jb = rk.some((h) => /공유지분|주의 단어/.test(h)) || undefined;
@@ -2160,7 +2161,7 @@ async function main() {
   // 정보성 가이드 10편 (/guides/). 원고는 content/guides/*.md 에 있어요.
   const guides = await buildGuides({ ROOT, DIST, SITE, ASSET_V });
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
-  for (const it of items) it._coll = coll.collOf(it);
+  for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); }
   setResBench(results);
 
   for (const it of items) {

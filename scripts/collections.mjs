@@ -42,6 +42,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   const sdOf = (it) => SD_SHORT(it.sd);
   const ok = (it) => !it.trap && it.min && !(it.rate != null && it.rate < 30);
   const pages = []; // { slug, name, list, res, tip, kind, sd, typeKey, appHref }
+  const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
 
   // 부동산: 시도 × 종류, 그리고 전국 종류
   for (const T of RE_TYPES) {
@@ -82,8 +83,35 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       list: hl, res: [], tip: '여러 번 유찰돼 값이 내려간 물건이에요. 싸진 데는 이유가 있을 수 있으니 유찰 횟수와 공고문 유의사항(임차인, 지분, 건물만·토지만 매각)을 먼저 보세요.', kind: 're', sd, typeKey: 'half',
       appHref: `/realestate?tab=halfre&q=${encodeURIComponent(label.replace('·', ' '))}` });
   }
+  // 시·군·구 페이지: '송파구 공매', '당진시 공매'처럼 동네 이름으로 찾는 사람을 위한 입구 (부동산·동산 모두)
+  const areaSlug = {};
+  {
+    const groups = new Map();
+    for (const it of items) {
+      const sd = sdOf(it); if (!sd || !SD_SLUG[sd] || !it.sgg) continue;
+      const k = `${sd}|${it.sgg}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it);
+    }
+    const hash = (str) => { let h = 5381; for (const ch of str) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+    for (const [k, list] of groups) {
+      if (list.filter(ok).length < 3) continue;
+      const [sd, sgg] = k.split('|');
+      const codes = {}; for (const it of list) if (it.pnu && it.pnu.length >= 5) codes[it.pnu.slice(0, 5)] = (codes[it.pnu.slice(0, 5)] || 0) + 1;
+      const code = Object.entries(codes).sort((a, b) => b[1] - a[1])[0]?.[0] || hash(k);
+      const label = `${SD_LABEL[sd] || sd} ${sgg}`;
+      const re = list.filter((it) => !(it.cat === 'goods' || it.cat === 'car'));
+      const mk = re.filter((it) => it.mkt && it.mkt.ratio && !it.trap);
+      const mkMed = median(mk.map((it) => it.mkt.ratio));
+      const extra = (re.length ? ` 그중 집·땅·상가가 ${re.length}건, 동산·차량이 ${list.length - re.length}건이에요.` : '')
+        + (mk.length >= 2 ? ` 주변 실거래가와 비교할 수 있는 부동산 ${mk.length}건은 최저 입찰가가 시세의 중간 ${mkMed}% 수준이에요.` : '');
+      const slug = `${SD_SLUG[sd]}-${code}`;
+      areaSlug[k] = slug;
+      pages.push({ slug, name: `${label}`, h1: `${label} 공매 물건`, titleKw: '온비드 아파트·토지·상가·차량 감정가·시세 비교', list,
+        res: results.filter((r) => SD_SHORT(r.sd) === sd && r.sgg === sgg), extra,
+        tip: `${label} 공매 물건은 보관 장소나 소재지가 이 지역인 물건이에요. 부동산은 같은 동 실거래가와 최근 낙찰가를 함께 보고, 동산은 직접 가져와야 하는지(인수 장소) 공고문에서 먼저 확인하세요.`,
+        kind: 'area', sd, typeKey: 'area', appHref: `/realestate?q=${encodeURIComponent(sgg)}` });
+    }
+  }
   const bySlug = new Map(pages.map((p) => [p.slug, p]));
-  const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
   const hoursLeft = (it) => (it.en ? (new Date(it.en).getTime() - now) / 3600e3 : 1e9);
   const dday = (it) => { const h = hoursLeft(it); if (h <= 0) return '마감'; if (h < 24) return '오늘·내일 마감'; return `D-${Math.ceil(h / 24)}`; };
 
@@ -149,11 +177,11 @@ ${SRC_KO}
     const lede = `지금 온비드에서 입찰 중이거나 곧 시작하는 ${p.name} 공매 물건이 ${n.toLocaleString('ko-KR')}건 있어요.`
       + (med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준이에요(물건들의 중간값).` : '')
       + (halfN ? ` 감정가 반값 이하로 내려온 물건은 ${halfN}건이에요.` : '')
-      + (soonN ? ` 48시간 안에 마감하는 물건은 ${soonN}건이에요.` : '');
+      + (soonN ? ` 48시간 안에 마감하는 물건은 ${soonN}건이에요.` : '') + (p.extra || '');
     const desc = `${p.h1} 물건 ${n}건을 감정가 대비 싼 순서로 모았어요.${med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준.` : ''}${minIt ? ` 가장 낮은 최저가 ${won(minIt.min)}.` : ''} 매시간 업데이트되는 온비드 공매 정보.`;
     // 같은 지역 다른 종류, 같은 종류 다른 지역
     const rel1 = p.sd ? [...RE_TYPES.filter((T) => T.key !== p.typeKey).map((T) => bySlug.get(`${SD_SLUG[p.sd]}-${T.key}`)), p.typeKey !== 'half' ? bySlug.get(`${SD_SLUG[p.sd]}-half`) : null].filter(Boolean) : [];
-    const rel2 = p.typeKey === 'half' ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-half`)).filter(Boolean)
+    const rel2 = p.kind === 'area' ? pages.filter((q) => q.kind === 'area' && q.sd === p.sd && q.slug !== p.slug).slice(0, 24) : p.typeKey === 'half' ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-half`)).filter(Boolean)
       : p.kind === 're' && RE_TYPES.some((T) => T.key === p.typeKey)
       ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-${p.typeKey}`)).filter(Boolean).slice(0, 18)
       : pages.filter((q) => q.kind === p.kind && q.slug !== p.slug && !q.sd).slice(0, 12);
@@ -181,10 +209,10 @@ ${soonN ? `<div><b>${soonN}<small>건</small></b><span>곧 마감</span></div>` 
 </header>
 ${shown.length ? `<section class="card-block"><h2>감정가 대비 싼 순서 ${shown.length < good.length ? `(상위 ${shown.length}건)` : ''}</h2><p class="muted small">사진 있는 물건을 먼저, 그다음 감정가 대비 최저가가 낮은 순서예요. 너무 싸서 숨은 조건이 의심되는 물건(감정가 30% 미만 등)은 뺐어요.</p><ol class="cl-list">${shown.map(card).join('')}</ol></section>` : ''}
 ${rr.length >= 3 ? `<section class="card-block"><h2>최근 2주 실제 낙찰 결과</h2><p>같은 종류${p.sd ? `·같은 지역` : ''} 물건이 최근 2주 동안 ${rr.length}건 낙찰됐고, 낙찰가는 감정가의 중간값 <b>${rMed}%</b>였어요.</p>${rr.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
-${sggTop.length > 1 ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)} 어디에 많을까</h2><div class="chips">${sggTop.map(([g, c]) => `<span class="chip chip-static">${esc(g)} ${c}건</span>`).join('')}</div></section>` : ''}
+${sggTop.length > 1 ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)} 어디에 많을까</h2><div class="chips">${sggTop.map(([g, c]) => areaSlug[`${p.sd}|${g}`] ? `<a class="chip" href="/c/${esc(areaSlug[`${p.sd}|${g}`])}">${esc(g)} ${c}건</a>` : `<span class="chip chip-static">${esc(g)} ${c}건</span>`).join('')}</div></section>` : ''}
 <section class="card-block"><h2>${esc(p.name)} 공매, 이것부터 확인하세요</h2><p>${esc(p.tip)}</p>${(() => { const sl = { car: 'car-auction-cost', bike: 'car-auction-cost', gold: 'luxury-goods-receipt', luxury: 'luxury-goods-receipt', cheap: p.kind === 'goods' ? 'small-budget-practice' : 'max-bid-formula', apt: 'rights-analysis-basics', house: 'rights-analysis-basics', shop: 'eviction-and-court-order', land: 'max-bid-formula', half: 'rights-analysis-basics' }[p.typeKey] || 'onbid-deposit-refund'; return `<a class="btn-outline coll-guide" href="/guides/${sl}">공매 학교에서 자세히 읽기 →</a>`; })()}<p class="muted small">처음이라면 <a href="/guide">공매 초보 가이드</a>에서 가입부터 낙찰 후까지 5단계를 먼저 보세요.</p></section>
 ${rel1.length ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)}의 다른 공매</h2><div class="chips">${relHtml(rel1)}</div></section>` : ''}
-${rel2.length ? `<section class="card-block"><h2>${p.typeKey === 'half' ? '다른 지역 반값 부동산' : p.sd ? '다른 지역 ' + esc(RE_TYPES.find((T) => T.key === p.typeKey).name) : '다른 종류도 보기'}</h2><div class="chips">${relHtml(rel2)}</div></section>` : ''}
+${rel2.length ? `<section class="card-block"><h2>${p.kind === 'area' ? esc(SD_LABEL[p.sd] || p.sd) + '의 다른 시·군·구' : p.typeKey === 'half' ? '다른 지역 반값 부동산' : p.sd ? '다른 지역 ' + esc(RE_TYPES.find((T) => T.key === p.typeKey).name) : '다른 종류도 보기'}</h2><div class="chips">${relHtml(rel2)}</div></section>` : ''}
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
 ${foot}`;
     await fs.writeFile(path.join(dir, `${p.slug}.html`), html);
@@ -208,6 +236,7 @@ ${foot}`;
 ${gPages.length ? `<section class="card-block"><h2>동산·차량</h2><div class="chips">${gPages.map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name)} ${p.n}</a>`).join('')}</div></section>` : ''}
 ${pages.some((p) => p.typeKey === 'half' && p.sd) ? `<section class="card-block"><h2>지역별 반값 부동산</h2><div class="chips">${pages.filter((p) => p.typeKey === 'half' && p.sd).map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name)} ${p.n}</a>`).join('')}</div></section>` : ''}
 ${special.length ? `<section class="card-block"><h2>전국 부동산</h2><div class="chips">${special.map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name)} ${p.n}</a>`).join('')}</div></section>` : ''}
+${pages.some((p) => p.kind === 'area') ? `<section class="card-block"><h2>시·군·구별 공매</h2>${SD_ORDER.map((sd) => { const a = pages.filter((p) => p.kind === 'area' && p.sd === sd).sort((x, y) => y.n - x.n); return a.length ? `<h3 class="coll-sd">${esc(SD_LABEL[sd] || sd)}</h3><div class="chips">${a.map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name.replace(/^\S+\s/, ''))} ${p.n}</a>`).join('')}</div>` : ''; }).join('')}</section>` : ''}
 <section class="card-block"><h2>지역별 부동산</h2><p class="muted small">숫자는 진행 중인 물건 수예요. 누르면 그 지역 목록으로 가요.</p>
 <div class="coll-table-wrap"><table class="coll-table"><thead><tr><th>지역</th>${RE_TYPES.map((T) => `<th>${esc(T.name)}</th>`).join('')}</tr></thead><tbody>${table}</tbody></table></div></section>
 ${foot}`);
@@ -221,5 +250,6 @@ ${foot}`);
     const q = bySlug.get(`${SD_SLUG[SD_SHORT(it.sd)]}-${T.key}`) || bySlug.get(`all-${T.key}`);
     return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 모아보기` } : null;
   };
-  return { urls: ['c/', ...pages.filter((p) => p.list.filter(ok).length >= 5).map((p) => `c/${p.slug}`)], count: written, collOf };
+  const areaOf = (it) => { const sl = areaSlug[`${SD_SHORT(it.sd)}|${it.sgg}`]; const q = sl && bySlug.get(sl); return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 ${q.n}건` } : null; };
+  return { urls: ['c/', ...pages.filter((p) => p.list.filter(ok).length >= 5).map((p) => `c/${p.slug}`)], count: written, collOf, areaOf };
 }
