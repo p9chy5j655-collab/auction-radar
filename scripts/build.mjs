@@ -1116,15 +1116,20 @@ function plainSummary(it) {
 function reportPage(items, results, demo, updatedAt) {
   const d = new Date(Date.now() + 9 * 3600e3);
   const week = `${d.getUTCMonth() + 1}월 ${Math.ceil(d.getUTCDate() / 7)}주차`;
-  const clean = items.filter((it) => it.min && it.rate && !risksOf(it).some(([h]) => /공유지분|비공개|주의 단어|비정상/.test(h)));
-  const half = clean.filter((it) => ['home', 'shop', 'land'].includes(it.cat)).sort((a, b) => a.rate - b.rate).slice(0, 5);
-  const cheap = clean.filter((it) => it.mkt).sort((a, b) => a.mkt.ratio - b.mkt.ratio).slice(0, 3);
+  const now = Date.now();
+  const alive = (it) => !it.en || new Date(it.en).getTime() > now;
+  const clean = items.filter((it) => it.min && it.rate && alive(it) && !isTrap(it) && !risksOf(it).some(([h]) => /공유지분|비공개|주의 단어|비정상/.test(h)));
+  // '이번 주' = 앞으로 7일 안에 입찰이 마감하는 물건을 먼저 골라요(3건이 안 되면 전체에서 채움)
+  const wk = (list, n, sort) => { const a = list.filter((it) => it.en && new Date(it.en).getTime() - now <= 7 * 864e5).sort(sort); const b = list.filter((it) => !a.includes(it)).sort(sort); return (a.length >= 3 ? a : [...a, ...b]).slice(0, n); };
+  const half = wk(clean.filter((it) => ['home', 'shop', 'land'].includes(it.cat) && it.rate >= 30), 5, (a, b) => a.rate - b.rate);
+  const cheap = wk(clean.filter((it) => it.mkt), 3, (a, b) => a.mkt.ratio - b.mkt.ratio);
   const ODD_SUBS = ['luxury', 'gold', 'elec', 'living', 'car', 'heavy'];
-  const odd = clean.filter((it) => ODD_SUBS.includes(it.sub) && it.rate >= 30).sort((a, b) => (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || a.rate - b.rate).slice(0, 5);
+  const odd = wk(clean.filter((it) => ODD_SUBS.includes(it.sub) && it.rate >= 30), 5, (a, b) => (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || a.rate - b.rate);
+  const fresh = clean.filter((it) => it.st && now - new Date(it.st).getTime() <= 7 * 864e5 && it.thumb && !half.includes(it) && !odd.includes(it)).sort((a, b) => String(b.st).localeCompare(String(a.st))).slice(0, 5);
   const line = (it, i) => `${i + 1}. ${it.t} — 최저 ${won(it.min)} (감정가의 ${it.rate}%, ${it.fails ? `유찰 ${it.fails}회, ` : ''}마감 ${kdate(it.en)})`;
   const block = (title, list, extra) => list.length ? `<section class="card-block"><h2>${esc(title)}</h2><ol class="rank-list">${list.map((it) => `<li><a href="/item/${esc(it.id)}"><b>${esc(it.t)}</b><span>${esc([it.sd, it.sgg].filter(Boolean).join(' '))}${it.fails ? ` · 유찰 ${it.fails}회` : ''} · 마감 ${esc(kdate(it.en))}</span><span class="rl-price">최저 ${won(it.min)} <em>${extra(it)}</em></span></a></li>`).join('')}</ol></section>` : '';
   const text = [
-    `[공매24] ${week} 반값 공매 리포트`,
+    `[공매24] 이번 주 주목할 공매 (${week})`,
     ...(odd.length ? ['', '■ 이번 주 가장 신기한 공매 물건', ...odd.map(line)] : []),
     '', '■ 감정가 대비 가장 싼 부동산 TOP 5', ...half.map(line),
     ...(cheap.length ? ['', '■ 주변 시세보다 싼 아파트·주택', ...cheap.map((it, i) => `${line(it, i)} · 시세의 ${it.mkt.ratio}%`)] : []),
@@ -1137,7 +1142,7 @@ function reportPage(items, results, demo, updatedAt) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(week)} 온비드 반값 공매 리포트 - 반값 아파트·명품·금·중고차 | 공매24</title>
+<title>이번 주 주목할 공매 (${esc(week)}) - 반값 아파트·시세보다 싼 집·명품·압류차 | 공매24</title>
 <meta name="description" content="${esc(`${week} 온비드 공매 중 반값 아파트 등 감정가 대비 가장 싼 부동산 TOP 5와 시세보다 싼 아파트, 명품·금·중고차 같은 이색 공매 물건을 정리했어요.`)}">
 ${SITE ? `<link rel="canonical" href="${esc(SITE)}/report">` : ''}
 <meta property="og:title" content="${esc(week)} 온비드 반값·이색 공매 리포트">
@@ -1154,10 +1159,11 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE)}/report">` : ''}
 <span style="width:44px"></span>
 </div>
 ${demo ? '<div class="demo-bar">예시 데이터로 만든 리포트예요.</div>' : ''}
-<header class="report-hero"><span>${esc(week)} · ${esc(kdate(updatedAt))} 기준</span><h1>이번 주<br>신기한 공매·반값 리포트</h1><p>온비드에 올라온 공매 물건 ${items.length.toLocaleString('ko-KR')}건 중 감정가 대비 싼 물건을 자동으로 골랐어요. 공유지분·최저가 비공개·감정가 30% 미만 물건은 뺐어요.</p></header>
+<header class="report-hero"><span>${esc(week)} · ${esc(kdate(updatedAt))} 기준</span><h1>이번 주<br>주목할 공매</h1><p>온비드에 올라온 공매 물건 ${items.length.toLocaleString('ko-KR')}건 중 앞으로 7일 안에 마감하는 물건을 먼저, 감정가 대비 싼 순서로 자동으로 골랐어요. 매주 바뀌어요. 공유지분·최저가 비공개·감정가 30% 미만 물건은 뺐어요.</p></header>
 ${block('이번 주 가장 신기한 공매 물건', odd, (it) => `감정가의 ${it.rate}%`)}
 ${block('감정가 대비 가장 싼 부동산 TOP 5', half, (it) => `감정가의 ${it.rate}%`)}
 ${block('주변 시세보다 싼 아파트·주택', cheap, (it) => `시세의 ${it.mkt.ratio}%`)}
+${block('이번 주 새로 올라온 물건', fresh, (it) => `감정가의 ${it.rate}%`)}
 ${results.length ? `<section class="card-block"><h2>최근 이렇게 낙찰됐어요</h2>${results.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
 <section class="card-block"><h2>공매 낙찰 통계</h2><p class="muted small">지역·종류별 낙찰가율·경쟁률·유찰률을 공매24가 매주 집계해요.</p><a class="btn-primary" href="/stats/weekly">이번 주 낙찰 통계 보기</a></section>
 <section class="card-block">
@@ -2079,7 +2085,7 @@ async function main() {
     // (목록 밖 물건이라도 건축물대장·공고 내용·시세 중 하나가 있으면 내용이 있는 페이지라 검색에 내보내요)
     for (const it of items) it.lowValue = (['right', 'stock'].includes(it.sub) || !!it.trap
       || (!it.thumb && !it.dtl && !it.mkt && !it.bl)
-      || (!listedIds.has(it.id) && !it.thumb && !it.bl && !it.dtl)) || undefined; }
+      || (!listedIds.has(it.id) && !it.thumb && !it.bl && !it.dtl && !it.mkt)) || undefined; }
   // 카톡 공유 카드: 동산·차량(권리·재고 제외)과 우선순위 높은 부동산 600건만 만들어요 (scripts/og.py가 그림을 그려요)
   const OG_MAX_RE = Number(process.env.OG_MAX_RE || 600);
   const ogTargets = [...gList.filter((it) => !['right', 'stock'].includes(it.sub)), ...rList.slice(0, OG_MAX_RE)].filter((it) => it.min);

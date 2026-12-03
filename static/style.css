@@ -1434,3 +1434,7 @@ body[data-mode="re"] .heart{top:14px;right:0;box-shadow:none}
 .bidrange .br-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:8px;border-top:1px solid #E2E2E2}
 .bidrange .br-row span{font-size:13px;color:var(--muted)}.bidrange .br-row b{font-size:17px;font-weight:800}
 .bidrange small{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+/* 주간·통계 머리말: 밝은 배경 위 글자가 흐려 읽기 어려웠던 문제(흰 배경용 색으로) */
+.report-hero span{color:var(--muted)!important}.report-hero p{color:var(--ink2)!important}
+/* 첫 화면 진열장: 첫 카드가 화면 왼쪽 끝에 붙어 잘려 보이던 문제(스냅 기준에 16px 여백) */
+.wall{padding:0;scroll-padding:0 16px}

@@ -49,7 +49,8 @@ let build = null;
 try {
   const r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/update.yml/runs?per_page=100&created=${s.toISOString().slice(0, 19)}..${e.toISOString().slice(0, 19)}`, { headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' } });
   const runs = (await r.json()).workflow_runs || [];
-  const done = runs.filter((x) => x.status === 'completed');
+  // 취소(cancelled)는 더 새 실행에 자리를 넘긴 것이라 실패로 세지 않음
+  const done = runs.filter((x) => x.status === 'completed' && !['cancelled', 'skipped'].includes(x.conclusion));
   build = done.length ? Math.round((done.filter((x) => x.conclusion === 'success').length / done.length) * 100) : null;
 } catch { /* 없음 */ }
 // 5) 만족도(누적 👍 비율)
