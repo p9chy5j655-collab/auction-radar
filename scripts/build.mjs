@@ -43,11 +43,12 @@ const DTL_URL = {
 const TRADE_URL = 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade';
 // 아파트 말고도 주변 시세를 보여 주려고 종류별 매매 실거래가를 받아요 (각각 data.go.kr 활용신청 필요)
 const TRADE_KINDS = {
-  rh: { name: '연립·다세대', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade' },
-  sh: { name: '단독·다가구', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade' },
-  offi: { name: '오피스텔', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade' },
-  nrg: { name: '상업·업무용', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade' },
-  land: { name: '토지', url: 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade' }
+  // 연립다세대는 포털의 현재 주소가 ...RHTrade2 예요 (2 없는 예전 주소는 이 키로 403 '등록되지 않은 서비스키')
+  rh: { name: '연립·다세대', url: (process.env.RTMS_RH_URL || 'https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2').trim() },
+  sh: { name: '단독·다가구', url: (process.env.RTMS_SH_URL || 'https://apis.data.go.kr/1613000/RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade').trim() },
+  offi: { name: '오피스텔', url: (process.env.RTMS_OFFI_URL || 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade').trim() },
+  nrg: { name: '상업·업무용', url: (process.env.RTMS_NRG_URL || 'https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade').trim() },
+  land: { name: '토지', url: (process.env.RTMS_LAND_URL || 'https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade').trim() }
 };
 // 물건 → 비교할 실거래 종류
 function tradeKind(it) {
@@ -406,7 +407,8 @@ function normTrade(r) {
     floor: num(r.floor ?? r['층']),
     ymd: `${r.dealYear ?? r['년']}-${String(r.dealMonth ?? r['월']).padStart(2, '0')}-${String(r.dealDay ?? r['일']).padStart(2, '0')}`,
     price: price ? price * 10000 : null,
-    cancel: Boolean((r.cdealType ?? r['해제여부'] ?? '').trim())
+    // 해제된 거래와 지분 거래는 값 비교에 쓰지 않아요 (지분은 전체 값과 크게 달라요)
+    cancel: Boolean((r.cdealType ?? r['해제여부'] ?? '').trim()) || /지분/.test(String(r.shareDealingType ?? ''))
   };
 }
 
@@ -433,10 +435,22 @@ async function loadTrades(lawdCodes, kind = 'apt') {
   const KN = kind === 'apt' ? '아파트' : TRADE_KINDS[kind].name;
   log(`실거래가(${KN}): 새로 받을 것 ${jobs.length}건 (보관 중 ${Object.keys(store).length}건)`);
   const MAX_CALLS = Number(process.env.TRADE_MAX_CALLS || (kind === 'apt' ? 400 : 120));
-  let i = 0, ok = 0, fail = 0, limited = false;
+  // 토지는 개발계정 일일 트래픽이 1,000건이에요. 매시간 빌드가 돌아도 하루 상한을 넘지 않게 따로 세요.
+  const DAY_CAP = { land: Number(process.env.TRADE_LAND_DAY || 700) };
+  const dayFile = path.join(CACHE, 'trade-day.json');
+  let dayRec = { day: '', calls: {} };
+  try { const j = JSON.parse(await fs.readFile(dayFile, 'utf8')); if (j && j.day) dayRec = j; } catch { /* 처음 */ }
+  const today = kstNow().toISOString().slice(0, 10).replace(/-/g, '');
+  if (dayRec.day !== today) dayRec = { day: today, calls: {} };
+  dayRec.calls = dayRec.calls || {};
+  const dayCap = DAY_CAP[kind];
+  const budget = dayCap ? Math.max(0, Math.min(MAX_CALLS, dayCap - (dayRec.calls[kind] || 0))) : MAX_CALLS;
+  if (dayCap) log(`실거래가(${KN}): 오늘 ${dayRec.calls[kind] || 0}건 부름 · 이번 빌드 한도 ${budget}건 (하루 상한 ${dayCap})`);
+  let i = 0, tried = 0, ok = 0, fail = 0, limited = false;
   async function worker() {
-    while (!limited && i < Math.min(jobs.length, MAX_CALLS)) {
+    while (!limited && i < Math.min(jobs.length, budget)) {
       const [code, ym] = jobs[i++];
+      tried++;
       try {
         const all = [];
         for (let page = 1; page <= 5; page++) {
@@ -455,6 +469,11 @@ async function loadTrades(lawdCodes, kind = 'apt') {
     }
   }
   await Promise.all([worker(), worker(), worker(), worker()]);
+  if (dayCap) {
+    dayRec.calls[kind] = (dayRec.calls[kind] || 0) + tried;
+    await fs.mkdir(CACHE, { recursive: true });
+    await fs.writeFile(dayFile, JSON.stringify(dayRec));
+  }
   // 6개월 넘게 안 쓰인 지역·월은 정리
   for (const [k, e] of Object.entries(store)) if (now - e.t > 180 * 864e5 && e.t) delete store[k];
   await fs.mkdir(CACHE, { recursive: true });
@@ -513,15 +532,22 @@ function attachNearMarket(items, byKind, months) {
     const area = kind === 'land' ? (it.land || 0) : (it.bld || 0);
     if (!area || area < 5) continue;
     const code = it.pnu.slice(0, 5);
-    const pool = months.flatMap((ym) => trades[`${code}:${ym}`] || []).filter((t) => t.emd === it.emd && t.area > 0 && t.price
+    const all = months.flatMap((ym) => trades[`${code}:${ym}`] || []).filter((t) => t.area > 0 && t.price
       // 면적이 너무 다른 거래는 빼요 (㎡당 값이 크게 달라져요)
       && t.area >= area * 0.4 && t.area <= area * 2.5);
-    if (pool.length < 3) continue;
+    // 같은 동 거래가 적으면 시·군·구 전체로 넓혀서 봐요 (읍·면은 한 달 거래가 몇 건뿐이에요)
+    let pool = all.filter((t) => t.emd === it.emd);
+    let scope = 'dong';
+    if (pool.length < 3) {
+      pool = all;
+      scope = 'sigungu';
+      if (pool.length < 5) continue;
+    }
     const ppm = median(pool.map((t) => t.price / t.area));
     const est = Math.round((ppm * area) / 1e4) * 1e4;
     const ratio = Math.round((it.min / est) * 100);
     if (!est || ratio < 15 || ratio > 250) continue;
-    it.mkt = { med: est, n: pool.length, ratio, est: 1, ppm: Math.round(ppm), kind, area: Math.round(area * 10) / 10 };
+    it.mkt = { med: est, n: pool.length, ratio, est: 1, ppm: Math.round(ppm), kind, area: Math.round(area * 10) / 10, scope };
     detail[it.id] = pool.sort((a, b) => b.ymd.localeCompare(a.ymd)).slice(0, 6);
   }
   return detail;
@@ -1034,7 +1060,7 @@ function insightLines(it) {
     if (it.min < it.appr) L.push(`감정가 ${won(it.appr)}짜리가 ${won(it.min)}(감정가의 ${it.rate}%)부터 시작해요${it.fails ? `. 지금까지 ${it.fails}번 팔리지 않아 값이 내려왔어요` : ''}.`);
     else L.push(`감정가 ${won(it.appr)} 그대로 시작하는 ${it.fails ? `${it.fails + 1}번째 회차` : '첫 회차'} 물건이에요.`);
   }
-  if (it.mkt && !isTrap(it)) L.push(it.mkt.est ? `같은 동 최근 실거래 ㎡당 값으로 낸 주변 시세(추정)의 ${it.mkt.ratio}% 수준에서 시작해요.` : `같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
+  if (it.mkt && !isTrap(it)) L.push(it.mkt.est ? `${it.mkt.scope === 'sigungu' ? '같은 시·군·구' : '같은 동'} 최근 실거래의 ㎡당 값으로 낸 주변 시세(추정)의 ${it.mkt.ratio}% 수준에서 시작해요.` : `같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
   else if (it.next && it.next.length) {
     const n = it.next.find((x) => x.min && it.min && x.min < it.min) || it.next[0];
     L.push(n.min && it.min && n.min < it.min ? `이번에 팔리지 않으면 ${kdate(n.en)} 마감 회차에 최저 ${won(n.min)}${n.rate ? `(${n.rate}%)` : ''}로 내려가 다시 나올 예정이에요.` : `이번에 팔리지 않아도 다음 회차(${kdate(n.en)} 마감)는 같은 가격으로 다시 나올 예정이에요.`);
@@ -1518,7 +1544,7 @@ ${!G && !isTrap(it) && it.rr && it.rr.n >= 5 && it.appr && it.min && it.appr * i
 
 ${it.mkt && !isTrap(it) ? `<section class="card-block" id="mktSec">
 <h2>${it.mkt.est ? '주변 시세와 비교' : '같은 단지 시세와 비교'}</h2>
-<p class="muted small">${it.mkt.est ? `같은 동(${esc(it.emd)}) ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 3개월 실거래 ${it.mkt.n}건의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
+<p class="muted small">${it.mkt.est ? `${it.mkt.scope === 'sigungu' ? `같은 시·군·구(${esc(it.sgg)})` : `같은 동(${esc(it.emd)})`} ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 3개월 실거래 ${it.mkt.n}건의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡ · 평당 ${won(it.mkt.ppm * 3.3058)}) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
 <div class="compare">
 <div><span class="muted small">${it.mkt.est ? '주변 시세(추정)' : '실거래 중간값'}</span><b>${won(it.mkt.med)}</b></div>
 <div><span class="muted small">최저 입찰가는</span><b class="${it.mkt.ratio <= 80 ? 'orange' : ''}">시세의 ${it.mkt.ratio}%</b></div>
