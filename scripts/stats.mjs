@@ -56,8 +56,8 @@ export function buildStats(arc, { SITE = '', esc, CAT_NAME = {}, ASSET_V = '', S
   const today = kst.toISOString().slice(0, 10);
   const dayMs = 864e5;
   const t0 = Date.parse(today + 'T00:00:00Z');
-  const catName = (k) => CAT_NAME[k] || '종류 미분류';
-  const sdName = (k) => k || '지역 미상';
+  const catName = (k) => CAT_NAME[k] || '분류 정보 없음';
+  const sdName = (k) => k || '지역 정보 없음';
 
   const periods = [];
   // 주간판: 어제까지 7일 vs 그 전 7일
@@ -128,8 +128,9 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const prev = rows.filter((x) => x.d >= P.pStart && x.d <= P.pEnd);
     if (prev.length < 30) prev.length = 0; // 비교 기간 자료가 너무 적으면 '변화'를 보이지 않아요
     const all = summarize(cur), pall = prev.length ? summarize(prev) : {};
-    const byCat = groupBy(cur, (x) => x.c, catName), pCat = new Map(groupBy(prev, (x) => x.c, catName).map((g) => [g.k, g]));
-    const bySd = groupBy(cur, (x) => x.sd, sdName).slice(0, 12), pSd = new Map(groupBy(prev, (x) => x.sd, sdName).map((g) => [g.k, g]));
+    const lastEmpty = (a) => [...a.filter((g) => g.k), ...a.filter((g) => !g.k)]; // 분류 정보 없는 줄은 맨 아래로
+    const byCat = lastEmpty(groupBy(cur, (x) => x.c, catName)), pCat = new Map(groupBy(prev, (x) => x.c, catName).map((g) => [g.k, g]));
+    const bySd = lastEmpty(groupBy(cur, (x) => x.sd, sdName).filter((g, i, arr) => !g.k || arr.filter((h) => h.k).indexOf(g) < 12)), pSd = new Map(groupBy(prev, (x) => x.sd, sdName).map((g) => [g.k, g]));
     // 인용용 요약 3줄
     const chg = (a, b, u) => (a != null && b != null && b !== 0 && prev.length >= MIN_N ? ` (${P.prevLabel} ${a - b >= 0 ? '+' : ''}${Math.round((a - b) * 10) / 10}${u})` : '');
     const topBid = byCat.filter((g) => g.bid != null && g.k).sort((a, b) => b.bid - a.bid)[0];
@@ -139,7 +140,7 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const failTxt = all.fail == null ? '표본이 적어 계산하지 않았어요' : `${all.fail}%${chg(all.fail, pall.fail, '%p')}였어요`;
     const lines = !all.n ? [`${P.label}에는 집계된 공매 결과가 아직 없어요.`, '결과가 들어오면 매시간 자동으로 다시 계산해요.', '지난 기간 통계는 통계 모아보기에서 볼 수 있어요.'] : [
       `${P.label} 공매 결과 ${all.n.toLocaleString('ko-KR')}건 중 ${all.sold.toLocaleString('ko-KR')}건이 낙찰됐고, 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.`,
-      topBid ? `경쟁이 가장 치열한 종류는 ${josa(topBid.name, '으로', '로')}, 낙찰 1건에 평균 ${topBid.bid}명이 입찰했어요. 유찰률은 ${failTxt}.` : `유찰률은 ${failTxt}.`,
+      topBid ? `경쟁이 가장 치열한 종류는 ${josa(topBid.name, '으로', '로')}, 낙찰 1건에 평균 ${topBid.bid}명이 입찰했어요. 전체 유찰률은 ${failTxt}.` : `전체 유찰률은 ${failTxt}.`,
       topRate && lowRate && topRate.k !== lowRate.k ? `지역별 낙찰가율은 ${josa(topRate.name, '이', '가')} ${topRate.rate}%로 가장 높고, ${josa(lowRate.name, '이', '가')} ${lowRate.rate}%로 가장 낮았어요.` : '지역별 낙찰가율은 표본이 적은 지역이 많아 표에서 확인해 주세요.'
     ];
     const canon = `/stats/${P.slug}`;

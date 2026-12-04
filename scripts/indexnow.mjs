@@ -20,8 +20,8 @@ const day = Math.floor(Date.now() / 864e5);
 const nowSet = new Set(now);
 const fresh = now.filter((u) => !sent[u]);
 const gone = Object.keys(sent).filter((u) => !nowSet.has(u));
-// 첫 화면·목록은 매일 한 번 다시 알려요 (내용이 매시간 바뀌어요)
-const daily = [SITE + '/', SITE + '/realestate', SITE + '/report', SITE + '/c/'].filter((u) => sent[u] && sent[u] < day);
+// 첫 화면·목록·낙찰 통계는 매일 한 번 다시 알려요 (내용이 매시간·매일 바뀌어요)
+const daily = [SITE + '/', SITE + '/realestate', SITE + '/report', SITE + '/c/', SITE + '/stats/', SITE + '/stats/weekly', SITE + '/guides/'].filter((u) => sent[u] && sent[u] < day);
 const list = [...new Set([...daily, ...fresh, ...gone])].slice(0, 9500);
 if (!list.length) { console.log('[indexnow] 새로 알릴 주소 없음'); process.exit(0); }
 
