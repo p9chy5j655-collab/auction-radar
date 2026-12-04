@@ -576,6 +576,7 @@
     if (all.length < 3) { $('wall').hidden = true; }
     else if (wide) { var n = Math.ceil(all.length / 3); $('wall').innerHTML = row(all.slice(0, n), 'r1') + row(all.slice(n, 2 * n), 'r2') + row(all.slice(2 * n), 'r3'); }
     else { var h2 = Math.ceil(all.length / 2); $('wall').innerHTML = row(all.slice(0, h2), 'r1') + row(all.slice(h2), 'r2'); }
+    if (!wide && all.length >= 3) swipeHint($('wall'));
     // 회전 낱말: 실제 동산 이름 (없으면 부동산 종류)
     var words = gm.slice(0, 6).map(shortName).filter(function (w) { return w.length >= 2; });
     if (words.length < 3) words = words.concat(['반값 아파트', '임야', '상가']).slice(0, 6);
@@ -616,6 +617,27 @@
   function shelfHtml(sh) {
     return '<section class="shelf' + (sh.re ? ' shelf-re' : '') + '"><div class="section-head"><h2>' + (sh.re ? '<span class="re-tag">부동산</span>' : '') + esc(sh.title) + '</h2><button class="link-btn" data-go="' + sh.go + '"' + (sh.cat ? ' data-gocat="' + sh.cat + '"' : '') + '>' + esc(sh.sub) + ' · 전체</button></div>' +
       '<div class="scroller">' + sh.list.map(function (i) { return miniHtml(i, sh.top(i)); }).join('') + '</div></section>';
+  }
+
+  // 진열장 좌우 넘김 안내: 진행 막대 + "밀어서 더 보기" (한 번 넘기면 글자는 사라짐), 처음 온 사람에겐 살짝 밀었다 돌아오는 움직임 1회
+  function swipeHint(w) {
+    if (!w || w.dataset.hint) return; w.dataset.hint = 1;
+    var box = document.createElement('div'); box.className = 'swipe-hint';
+    box.innerHTML = '<span class="sh-bar"><i></i></span><span class="sh-t">밀어서 더 보기 →</span>';
+    w.parentNode.insertBefore(box, w.nextSibling);
+    var bar = box.querySelector('i'), t = box.querySelector('.sh-t');
+    var upd = function () { var m = w.scrollWidth - w.clientWidth; if (m <= 4) { box.hidden = true; return; } var vis = w.clientWidth / w.scrollWidth; bar.style.width = (vis * 100) + '%'; bar.style.transform = 'translateX(' + ((w.scrollLeft / m) * (1 - vis) / vis * 100) + '%)'; };
+    var done = false;
+    w.addEventListener('scroll', function () { upd(); if (!done && w.scrollLeft > 20) { done = true; t.classList.add('off'); try { localStorage.setItem('ar_swiped', '1'); } catch (e) {} } }, { passive: true });
+    window.addEventListener('resize', upd); upd();
+    var seen = false; try { seen = localStorage.getItem('ar_swiped') === '1'; } catch (e) {}
+    if (seen) { t.classList.add('off'); return; }
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches || !('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (es) { if (!es[0].isIntersecting) return; io.disconnect();
+      setTimeout(function () { if (w.scrollLeft > 0) return; w.style.scrollSnapType = 'none'; w.scrollTo({ left: 56, behavior: 'smooth' });
+        setTimeout(function () { w.scrollTo({ left: 0, behavior: 'smooth' }); setTimeout(function () { w.style.scrollSnapType = ''; done = false; }, 500); }, 550); done = true; }, 700);
+    }, { threshold: 0.6 });
+    io.observe(w);
   }
   var shownPickId = null, pageSeen = { id: {}, name: {} }, homeStats = null, wallIds = {}, wallFam = {};
   // 같은 계열 물건: 첫 낱말이 길면(고려청자박물관 …) 첫 낱말, 짧으면(현대 스타렉스 …) 앞 두 낱말로 묶어요

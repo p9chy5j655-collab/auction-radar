@@ -1438,3 +1438,11 @@ body[data-mode="re"] .heart{top:14px;right:0;box-shadow:none}
 .report-hero span{color:var(--muted)!important}.report-hero p{color:var(--ink2)!important}
 /* 첫 화면 진열장: 첫 카드가 화면 왼쪽 끝에 붙어 잘려 보이던 문제(스냅 기준에 16px 여백) */
 .wall{padding:0;scroll-padding:0 16px}
+
+/* 진열장 넘김 안내 */
+.swipe-hint{display:flex;align-items:center;gap:10px;padding:2px 16px 0}
+.sh-bar{flex:1;height:2px;background:#E6E6E6;border-radius:1px;overflow:hidden}
+.sh-bar i{display:block;height:100%;background:var(--ink);border-radius:1px;transition:transform .08s linear}
+.sh-t{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap;transition:opacity .3s}
+.sh-t.off{opacity:0;width:0;overflow:hidden}
+@media (min-width:960px){.swipe-hint{display:none}}
