@@ -1446,3 +1446,13 @@ body[data-mode="re"] .heart{top:14px;right:0;box-shadow:none}
 .sh-t{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap;transition:opacity .3s}
 .sh-t.off{opacity:0;width:0;overflow:hidden}
 @media (min-width:960px){.swipe-hint{display:none}}
+
+/* 모아보기: 같은 단지 여러 호실 묶음 */
+.cl-fam{margin:-2px 0 6px;padding:0 12px 10px;font-size:13px}
+.cl-fam summary{cursor:pointer;color:var(--ink2);font-weight:600;list-style:none;padding:6px 0}
+.cl-fam summary::-webkit-details-marker{display:none}
+.cl-fam summary::after{content:' ▾';color:var(--muted)}
+.cl-fam[open] summary::after{content:' ▴'}
+.cl-fam ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.cl-fam li a{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.cl-fam li b{white-space:nowrap}

@@ -167,6 +167,13 @@ ${SRC_KO}
 
   const card = (it) => `<li><a class="cl-item" href="/item/${esc(it.id)}">${it.thumb ? `<span class="cl-img"><img src="${esc(it.thumb)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('cl-noimg');this.remove()"></span>` : `<span class="cl-img cl-noimg" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>`}<span class="cl-body"><b>${esc(it.t)}</b><span class="cl-meta">${esc([SD_SHORT(it.sd), it.sgg].filter(Boolean).join(' '))}${it.fails ? ` · 유찰 ${it.fails}회` : ''} · ${esc(dday(it))}</span><span class="cl-price">${won(it.min)}${it.rate && it.rate < 100 ? ` <em>감정가의 ${it.rate}%</em>` : ''}</span></span></a></li>`;
 
+  const famKey = (it) => [it.sd, it.sgg, String(it.t || '').replace(/\s*(제?\s*[\dA-Za-z가-힣-]+동\s*)?(제?\s*[\d,~-]+층\s*)?제?\s*[\dA-Za-z-]+호.*$/, '').trim()].join('|');
+  const famCard = (g) => {
+    if (g.length < 2) return card(g[0]);
+    const mins = g.map((x) => x.min).filter((v) => v > 0); const lo = Math.min(...mins), hi = Math.max(...mins);
+    const sub = g.slice(1).map((it) => `<li><a href="/item/${esc(it.id)}">${esc(String(it.t || '').slice(String(famKey(it).split('|')[2]).length).trim() || String(it.t || '').slice(-20))}<b>${won(it.min)}</b></a></li>`).join('');
+    return card(g[0]).replace(/<\/li>$/, `<details class="cl-fam"><summary>같은 곳 ${g.length - 1}건 더 · ${lo === hi ? won(lo) : `${won(lo)}~${won(hi)}`}</summary><ul>${sub}</ul></details></li>`);
+  };
   let written = 0;
   for (const p of pages) {
     const live = p.list.filter((it) => hoursLeft(it) > 0);
@@ -178,7 +185,12 @@ ${SRC_KO}
     const minIt = good.reduce((a, b) => (!a || b.min < a.min ? b : a), null);
     const n = live.length;
     const sorted = [...good].sort((a, b) => (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || (a.rate ?? 100) - (b.rate ?? 100) || hoursLeft(a) - hoursLeft(b));
-    const shown = sorted.slice(0, 60);
+    // 같은 단지·건물의 여러 호실은 한 줄로 묶어요 (같은 사진이 줄줄이 반복되지 않게)
+    const famKey0 = (it) => [it.sd, it.sgg, String(it.t || '').replace(/\s*(제?\s*[\dA-Za-z가-힣-]+동\s*)?(제?\s*[\d,~-]+층\s*)?제?\s*[\dA-Za-z-]+호.*$/, '').trim()].join('|');
+    const fams = new Map();
+    for (const it of sorted) { const k = famKey0(it); if (!fams.has(k)) fams.set(k, []); fams.get(k).push(it); }
+    const shownFam = [...fams.values()].slice(0, 60);
+    const shown = shownFam.flat();
     const rr = p.res.filter((r) => r.rate >= 20 && r.rate <= 300);
     const rMed = median(rr.map((r) => r.rate));
     // 제목은 실제 검색어 순서로: '서울 아파트 공매 18건 - 온비드 반값·마감 임박 정리'
@@ -219,7 +231,7 @@ ${soonN ? `<div><b>${soonN}<small>건</small></b><span>곧 마감</span></div>` 
 <a class="coll-app2" href="${esc(p.appHref)}">조건 바꿔 검색하기 <span aria-hidden="true">→</span></a>
 ${p.cond ? `<button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify(p.cond))}' data-label="${esc(p.condLabel || p.h1)}">이 조건 새 물건 알림 받기</button><p class="cond-msg" role="status" hidden></p>` : ''}
 </header>
-${shown.length ? `<section class="card-block"><h2>감정가 대비 싼 순서 ${shown.length < good.length ? `(상위 ${shown.length}건)` : ''}</h2><p class="muted small">사진 있는 물건을 먼저, 그다음 감정가 대비 최저가가 낮은 순서예요. 너무 싸서 숨은 조건이 의심되는 물건(감정가 30% 미만 등)은 뺐어요.</p><ol class="cl-list">${shown.map(card).join('')}</ol></section>` : ''}
+${shown.length ? `<section class="card-block"><h2>감정가 대비 싼 순서 ${shown.length < good.length ? `(상위 ${shownFam.length}곳)` : ''}</h2><p class="muted small">사진 있는 물건을 먼저, 그다음 감정가 대비 최저가가 낮은 순서예요. 너무 싸서 숨은 조건이 의심되는 물건(감정가 30% 미만 등)은 뺐어요.</p><ol class="cl-list">${shownFam.map(famCard).join('')}</ol></section>` : ''}
 ${rr.length >= 3 ? `<section class="card-block"><h2>최근 2주 실제 낙찰 결과</h2><p>같은 종류${p.sd ? `·같은 지역` : ''} 물건이 최근 2주 동안 ${rr.length}건 낙찰됐고, 낙찰가는 감정가의 중간값 <b>${rMed}%</b>였어요.</p>${rr.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
 ${sggTop.length > 1 ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)} 어디에 많을까</h2><div class="chips">${sggTop.map(([g, c]) => areaSlug[`${p.sd}|${g}`] ? `<a class="chip" href="/c/${esc(areaSlug[`${p.sd}|${g}`])}">${esc(g)} ${c}건</a>` : `<span class="chip chip-static">${esc(g)} ${c}건</span>`).join('')}</div></section>` : ''}
 ${p.auctionNote ? `<section class="card-block auction-note"><p><b>이 페이지는 법원 경매가 아니라 캠코 온비드 공매 물건이에요.</b> 사람들이 흔히 '경매'라고 부르지만 공매는 인터넷으로 입찰하고, 유찰되면 값이 10%씩 내려가며, 명도·잔금 규칙이 경매와 달라요. <a href="/guides/auction-vs-gongmae">경매와 공매 차이 보기</a>. 법원 경매 물건은 <a href="https://www.courtauction.go.kr" rel="noopener">법원경매정보</a>에서 볼 수 있어요.</p></section>` : ''}
