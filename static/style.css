@@ -1471,3 +1471,19 @@ body[data-mode="re"] .heart{top:14px;right:0;box-shadow:none}
 .a2hs b{font-size:15px;color:var(--ink)}
 .a2hs .a2-go{flex:none;background:#111;color:#fff;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}
 .a2hs .a2-x{flex:none;background:none;border:0;color:var(--muted);font-size:20px;padding:4px;cursor:pointer}
+
+/* 크림식 목록: 같은 칸·같은 바탕·3줄·고정폭 숫자 */
+.card2 .card-kicker{order:-1;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card2-body{display:flex;flex-direction:column}
+.price2 b,.lot .p,.cl-price,.pick2 .p,.rd b,.trades td{font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.price2{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:4px}
+.price2 em{font-size:12px;font-style:normal;font-weight:700}
+/* 동산(구경 화면): 사진을 칸 안에 여백 두고 담고, 흰 배경 사진은 회색 바탕에 녹여요 */
+body[data-mode="goods"] .card2-ph,.lot .ph{background:#F4F4F4!important}
+body[data-mode="goods"] .card2-ph .bgimg,.lot .ph .bgimg{display:none}
+body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{object-fit:contain;padding:9%;background:transparent;mix-blend-mode:multiply}
+body[data-mode="goods"] .card2 .card-title{min-height:2.7em}
+body[data-mode="re"] .card2 .badges{order:3;margin-top:6px}
+body[data-mode="re"] .card2 .badges .badge{background:none!important;border:0!important;padding:0!important;font-size:12px;font-weight:600;color:var(--muted)}
+body[data-mode="re"] .card2 .badges .badge-red{color:var(--red)}
+body[data-mode="re"] .card2 .badges{margin-top:4px}

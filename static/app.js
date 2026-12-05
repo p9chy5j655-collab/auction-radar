@@ -435,7 +435,7 @@
   function cardHtml(it) {
     var isLiked = !!liked[it.id];
     var region = MODE === 'goods' ? catLabel(it) + (it.sd ? ' · ' + shortSido(it.sd) : '')
-      : [shortSido(it.sd), it.sgg, it.emd].filter(Boolean).join(' ') + (it.fails ? ' · 유찰 ' + it.fails + '회' : '');
+      : [catLabel(it), it.fails ? '유찰 ' + it.fails + '회' : ''].filter(Boolean).join(' · '); // 주소는 이름에 이미 있어요
     // 건축물대장에서 확인한 주용도·사용승인 연도를 목록에서도 한 줄로 보여줬요
     var bldLine = (MODE !== 'goods' && it.bl) ? [it.bl.p, it.bl.a ? it.bl.a.slice(0, 4) + '년 사용승인' : '', it.bl.gf ? '지상 ' + it.bl.gf + '층' : ''].filter(Boolean).join(' · ') : '';
     var rateTxt = it.rate != null && !lowball(it) ? (it.rate === 100 ? '<em class="flat">감정가 그대로</em>' : it.rate > 100 ? '<em class="flat">감정가의 ' + it.rate + '%</em>' : MODE === 'goods' ? '<em class="hot">' + (100 - it.rate) + '%↓</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
@@ -445,10 +445,10 @@
     return '<article class="card2">' +
       '<a class="card2-link" href="' + itemUrl(it) + '">' + cover(it, 'card2-ph') +
       '<div class="card2-body"><div class="badges">' + badgesOf(it) + '</div>' +
+      // 크림처럼 3줄: 작은 분류 → 이름 → 큰 가격 (건축물 정보·감정가 금액은 상세 화면에서)
+      '<div class="card-meta card-kicker">' + esc(region) + '</div>' +
       '<div class="card-title">' + esc(it.t) + '</div>' +
-      '<div class="card-meta">' + esc(region) + '</div>' +
-      (bldLine ? '<div class="card-meta bld-line">' + esc(bldLine) + '</div>' : '') +
-      '<div class="price2"><b>' + won(it.min) + '</b>' + rateTxt + '</div>' + apprLine +
+      '<div class="price2"><b>' + won(it.min) + '</b>' + rateTxt + '</div>' +
       afBadge(it) +
       '</div></a>' +
       '<button class="heart" data-like="' + esc(it.id) + '" aria-pressed="' + isLiked + '" aria-label="관심 등록">' + HEART + '</button></article>';
