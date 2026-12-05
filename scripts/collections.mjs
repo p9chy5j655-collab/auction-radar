@@ -314,6 +314,7 @@ ${foot}`;
     await fs.writeFile(path.join(dir, `${m.slug}.html`), html);
     written++;
   }
+  console.log(`[build] 차종별 낙찰가 페이지 ${modelPages.length}개: ${modelPages.map((m) => `${m.name}(${m.sold.length}/${m.live.length})`).join(', ')}`);
   // 모아보기 첫 페이지
   const gPages = pages.filter((p) => p.kind === 'goods').sort((a, b) => (b.slug === 'goods-under-1m') - (a.slug === 'goods-under-1m'));
   const special = pages.filter((p) => p.slug.startsWith('all-') || ['home-under-100m', 're-half'].includes(p.slug));
