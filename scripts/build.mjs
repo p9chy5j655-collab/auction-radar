@@ -1865,7 +1865,9 @@ async function main() {
     for (const arr of byKey.values()) {
       arr.sort((a, b) => (a.en || '9').localeCompare(b.en || '9'));
       const head = arr[0];
-      if (arr.length > 1) head.next = arr.slice(1, 4).map((x) => ({ en: x.en, min: x.min, rate: x.rate }));
+      // 다음 회차는 '날짜가 있고, 지금보다 뒤에 마감하고, 값이 더 낮은 것'만 (유찰되면 값이 내려가야 맞아요. 날짜 없는·더 비싼 항목은 다른 물건이거나 지난 정보)
+      const nx = arr.slice(1).filter((x) => x.en && head.en && x.en > head.en && x.min > 0 && head.min > 0 && x.min < head.min);
+      if (nx.length) head.next = nx.slice(0, 3).map((x) => ({ en: x.en, min: x.min, rate: x.rate }));
       items.push(head);
     }
   }
