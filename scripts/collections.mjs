@@ -35,7 +35,7 @@ const G_TYPES = [
   { key: 'heavy', name: '중장비·선박', h: '중장비·선박', tip: '트레일러·크레인 운반비와 등록 비용이 커요. 면허·자격이 필요한 장비인지도 확인하세요.' }
 ];
 
-export async function buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT }) {
+export async function buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT, arcCars = [] }) {
   const now = Date.now();
   const dir = path.join(DIST, 'c');
   await fs.mkdir(dir, { recursive: true });
@@ -245,6 +245,75 @@ ${foot}`;
     written++;
   }
 
+
+  // ---------- 차종별 압류차 낙찰가 페이지: '쏘렌토 공매 낙찰가', '그랜저 압류차 시세'처럼 찾는 사람용 ----------
+  // 진행 중 물건 + 지금까지 쌓인 낙찰·유찰 결과(보관소 + 최근 2주 결과)를 차종별로 모아요. 매 빌드 자동 갱신.
+  const CAR_MODELS = [
+    ['grandeur', '그랜저', /그랜저|그랜져/], ['sonata', '쏘나타', /쏘나타|소나타/], ['avante', '아반떼', /아반떼/], ['santafe', '싼타페', /싼타페|산타페/],
+    ['tucson', '투싼', /투싼|투산/], ['palisade', '팰리세이드', /팰리세이드/], ['starex', '스타렉스', /스타렉스/], ['staria', '스타리아', /스타리아/],
+    ['porter', '포터', /포터/], ['mighty', '마이티', /마이티/], ['county', '카운티', /카운티/], ['genesis', '제네시스', /제네시스|G80|G90|GV80|GV70|EQ900/i],
+    ['sorento', '쏘렌토', /쏘렌토|소렌토/], ['carnival', '카니발', /카니발/], ['sportage', '스포티지', /스포티지/], ['morning', '모닝', /모닝/],
+    ['ray', '레이', /기아\s*레이|^레이|\s레이\s/], ['bongo', '봉고', /봉고/], ['k5', 'K5', /\bK5\b/i], ['k7', 'K7·K8', /\bK[78]\b/i], ['k3', 'K3', /\bK3\b/i],
+    ['spark', '스파크', /스파크/], ['matiz', '마티즈', /마티즈/], ['malibu', '말리부', /말리부/], ['trax', '트랙스', /트랙스/], ['qm6', 'QM6', /QM6/i],
+    ['sm6', 'SM6', /SM6/i], ['tivoli', '티볼리', /티볼리/], ['rexton', '렉스턴', /렉스턴/], ['benz', '벤츠', /벤츠|BENZ|메르세데스/i], ['bmw', 'BMW', /BMW|비엠더블유/i],
+    ['audi', '아우디', /아우디|AUDI/i], ['ioniq', '아이오닉', /아이오닉/], ['casper', '캐스퍼', /캐스퍼/]
+  ];
+  const yearOf = (t) => { const m = String(t || '').match(/((?:19|20)\d{2})년식/); return m ? +m[1] : null; };
+  const modelOf = (t) => { const v = String(t || '').replace(/\s+/g, ' '); const m = CAR_MODELS.find(([, , re]) => re.test(v)); return m ? m[0] : null; };
+  const carRec = new Map(); // model -> { live: [], deals: [] }
+  const got = (k) => { if (!carRec.has(k)) carRec.set(k, { live: [], deals: [] }); return carRec.get(k); };
+  for (const it of items) if (it.cat === 'car' && it.sub !== 'heavy') { const k = modelOf(it.t); if (k) got(k).live.push(it); }
+  const dKey = new Set();
+  const pushDeal = (d) => { const k = modelOf(d.t); if (!k) return; const key = `${d.t}|${d.d}|${d.price}|${d.fail}`; if (dKey.has(key)) return; dKey.add(key); got(k).deals.push(d); };
+  for (const a of arcCars) pushDeal(a);
+  for (const r of results) if (r.cat === 'car' && r.price > 0) pushDeal({ t: r.t, price: r.price, rate: r.rate, bidders: r.bidders || 0, d: String(r.dt || '').slice(0, 10), fail: 0, appr: r.appr });
+  const modelPages = [];
+  for (const [slug, name] of CAR_MODELS) {
+    const rec = carRec.get(slug); if (!rec) continue;
+    const sold = rec.deals.filter((d) => !d.fail && d.price > 0).sort((a, b) => String(b.d).localeCompare(String(a.d)));
+    const failN = rec.deals.filter((d) => d.fail).length;
+    const live = rec.live.filter((it) => hoursLeft(it) > 0);
+    if (live.length + sold.length < 3) continue;
+    modelPages.push({ slug: `car-${slug}`, name, live, sold, failN });
+  }
+  for (const m of modelPages) {
+    const rates = m.sold.map((d) => d.rate).filter((r) => r > 0 && r < 1000);
+    const med = median(rates);
+    const prices = m.sold.map((d) => d.price);
+    const yrs = [...m.sold, ...m.live].map((x) => yearOf(x.t)).filter(Boolean);
+    const p = { slug: m.slug, list: m.sold.length + m.live.length < 5 ? [] : undefined, title: `${m.name} 압류차 공매 낙찰가 — 실제 낙찰 ${m.sold.length}건·진행 ${m.live.length}건 (연식별)`, bar: `${m.name} 공매` };
+    const desc = `${m.name} 압류차·공매 차량의 실제 낙찰가를 모았어요. 최근 낙찰 ${m.sold.length}건${med != null ? `, 감정가 대비 중간 ${med}%` : ''}${prices.length ? `, 낙찰가 ${won(Math.min(...prices))}~${won(Math.max(...prices))}` : ''}. 지금 입찰 중인 ${m.name} ${m.live.length}건도 함께 보여드려요.`;
+    const lede = `온비드 공매에 나온 ${m.name}의 실제 낙찰 결과와 지금 입찰 중인 물건을 모았어요.`
+      + (m.sold.length ? ` 공매24가 모은 낙찰 ${m.sold.length}건은 ${won(Math.min(...prices))}~${won(Math.max(...prices))}에 팔렸고${med != null ? `, 감정가 대비 중간값은 ${med}%예요` : '어요'}.` : ' 아직 쌓인 낙찰 결과는 없어요.')
+      + (m.failN ? ` 지금까지 ${m.failN}건은 유찰됐어요.` : '')
+      + (yrs.length ? ` 연식은 ${Math.min(...yrs)}~${Math.max(...yrs)}년식이에요.` : '');
+    const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${yearOf(d.t) ? `${yearOf(d.t)}년식` : '-'}<small>${esc(String(d.t || '').replace(/\s*(?:19|20)\d{2}년식.*$/, '').slice(0, 20))}</small></td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td><td class="r">${d.bidders ? `${d.bidders}명` : '-'}</td></tr>`).join('');
+    const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '공매24', item: SITE ? `${SITE}/` : undefined },
+      { '@type': 'ListItem', position: 2, name: '압류차 공매', item: SITE ? `${SITE}/c/goods-car` : undefined },
+      { '@type': 'ListItem', position: 3, name: `${m.name} 공매 낙찰가` }] };
+    const others = modelPages.filter((q) => q !== m).map((q) => `<a class="chip" href="/c/${esc(q.slug)}">${esc(q.name)}</a>`).join('');
+    const html = `${head(p, desc)}
+<header class="coll-hero">
+<span class="coll-kicker">${esc(kdate(updatedAt))} 기준 · 매시간 업데이트</span>
+<h1>${esc(m.name)} 공매 낙찰가 · 압류차 시세</h1>
+<p>${esc(lede)}</p>
+<div class="coll-stats">
+<div><b>${m.sold.length}<small>건</small></b><span>낙찰 결과</span></div>
+${med != null ? `<div><b>${med}<small>%</small></b><span>감정가 대비</span></div>` : ''}
+<div><b>${m.live.length}<small>건</small></b><span>지금 입찰 중</span></div>
+</div>
+<button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify({ types: ['car'], kw: m.name.split('·')[0] }))}' data-label="${esc(m.name)} 새 공매">${esc(m.name)} 새로 나오면 알림 받기</button><p class="cond-msg" role="status" hidden></p>
+</header>
+${m.live.length ? `<section class="card-block"><h2>지금 입찰 중인 ${esc(m.name)}</h2><ol class="cl-list">${m.live.slice(0, 30).map(card).join('')}</ol></section>` : ''}
+${rows ? `<section class="card-block"><h2>${esc(m.name)} 실제 낙찰가</h2><p class="muted small">온비드 공매 결과를 공매24가 모은 기록이에요. 차 상태·주행거리·옵션에 따라 값이 크게 달라요.</p><div class="tbl-wrap"><table class="trades deals-t"><thead><tr><th>낙찰일</th><th>연식</th><th class="r">낙찰가</th><th class="r">입찰</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}
+<section class="card-block"><h2>낙찰가 말고 더 드는 돈</h2><p>압류차는 낙찰가 외에 취득세(비영업용 승용차 7%), 공채 매입, 번호판·이전등록 비용, 보관 장소에서 가져오는 탁송비가 들어요. 열쇠·서류가 없거나 시동이 안 걸리는 차도 있어서, 공고문의 차량 상태와 인도 조건을 먼저 보세요.</p><div class="chips"><a class="chip" href="/guides/seized-car-auction">압류차 사는 법 5단계</a><a class="chip" href="/guides/car-auction-cost">이전등록 비용 계산</a><a class="chip" href="/guides/auction-tax">낙찰 후 세금</a></div></section>
+${others ? `<section class="card-block"><h2>다른 차종 낙찰가</h2><div class="chips">${others}</div></section>` : ''}
+<script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
+${foot}`;
+    await fs.writeFile(path.join(dir, `${m.slug}.html`), html);
+    written++;
+  }
   // 모아보기 첫 페이지
   const gPages = pages.filter((p) => p.kind === 'goods').sort((a, b) => (b.slug === 'goods-under-1m') - (a.slug === 'goods-under-1m'));
   const special = pages.filter((p) => p.slug.startsWith('all-') || ['home-under-100m', 're-half'].includes(p.slug));
@@ -258,6 +327,7 @@ ${foot}`;
 <h1>지역·종류별 모아보기</h1>
 <p>보고 싶은 종류를 누르면 지금 입찰 중인 물건을 감정가 대비 싼 순서로 보여드려요.</p>
 </header>
+${modelPages.length ? `<section class="card-block"><h2>차종별 압류차 낙찰가</h2><div class="chips">${modelPages.map((m) => `<a class="chip" href="/c/${esc(m.slug)}">${esc(m.name)} ${m.sold.length + m.live.length}</a>`).join('')}</div></section>` : ''}
 ${gPages.length ? `<section class="card-block"><h2>동산·차량</h2><div class="chips">${gPages.map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name)} ${p.n}</a>`).join('')}</div></section>` : ''}
 ${pages.some((p) => p.typeKey === 'half' && p.sd) ? `<section class="card-block"><h2>지역별 반값 부동산</h2><div class="chips">${pages.filter((p) => p.typeKey === 'half' && p.sd).map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name)} ${p.n}</a>`).join('')}</div></section>` : ''}
 ${special.length ? `<section class="card-block"><h2>전국 부동산</h2><div class="chips">${special.map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name)} ${p.n}</a>`).join('')}</div></section>` : ''}
@@ -276,5 +346,5 @@ ${foot}`);
     return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 모아보기` } : null;
   };
   const areaOf = (it) => { const sl = areaSlug[`${SD_SHORT(it.sd)}|${it.sgg}`]; const q = sl && bySlug.get(sl); return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 ${q.n}건` } : null; };
-  return { urls: ['c/', ...pages.filter((p) => p.list.filter(ok).length >= 5).map((p) => `c/${p.slug}`)], count: written, collOf, areaOf };
+  return { urls: ['c/', ...pages.filter((p) => p.list.filter(ok).length >= 5).map((p) => `c/${p.slug}`), ...modelPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`)], count: written, collOf, areaOf };
 }

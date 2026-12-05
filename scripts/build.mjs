@@ -619,7 +619,7 @@ function ymdKst(offsetDays) {
   return d.toISOString().slice(0, 10).replace(/-/g, '');
 }
 const SOLD_RAW = new Map();
-let ARC_SOLD = [];
+let ARC_SOLD = [], ARC_CARS = [];
 let STATS = { urls: [], rss: [] }; // 공매 낙찰 통계 리포트(/stats)
 // 결과 보관소 조각 번호 (functions/item/[id].js와 같은 계산)
 function arcShard(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 64; }
@@ -2096,6 +2096,7 @@ async function main() {
     for (const [id, a] of Object.entries(arc)) if (!live2.has(id)) shards[arcShard(id)][id] = a;
     await fs.mkdir(path.join(DIST, 'data', 'arc'), { recursive: true });
     for (let i = 0; i < 64; i++) await fs.writeFile(path.join(DIST, 'data', 'arc', String(i).padStart(2, '0') + '.json'), JSON.stringify(shards[i]));
+    ARC_CARS = Object.values(arc).filter((a) => a.c === 'car' && a.r).map((a) => ({ t: a.t, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0, appr: a.ap }));
     ARC_SOLD = Object.entries(arc).filter(([id, a]) => !live2.has(id) && a.r && !a.r[4] && a.r[0]).map(([id, a]) => ({ id, d: a.r[3] })).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 20000);
     // 공매 낙찰 통계(주간판·월간판) — 결과 보관소 전체(.cache/archive.json) 기준
     try {
@@ -2218,7 +2219,7 @@ async function main() {
     .map((it) => [it.id, it.t, SD_SHORT(it.sd), it.sgg || '', it.cat, it.min ?? null, it.rate && it.rate < 100 && !it.trap ? it.rate : 0])));
   await fs.writeFile(path.join(DIST, 'report.html'), reportPage(items, recentResults, demo, updatedAt));
   // 지역·종류별 모아보기 (/c/)
-  const coll = await buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT });
+  const coll = await buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT, arcCars: ARC_CARS });
   log(`모아보기 페이지 ${coll.count}개`);
   // 정보성 가이드 10편 (/guides/). 원고는 content/guides/*.md 에 있어요.
   const guides = await buildGuides({ ROOT, DIST, SITE, ASSET_V });
