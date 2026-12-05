@@ -35,7 +35,7 @@ const G_TYPES = [
   { key: 'heavy', name: '중장비·선박', h: '중장비·선박', tip: '트레일러·크레인 운반비와 등록 비용이 커요. 면허·자격이 필요한 장비인지도 확인하세요.' }
 ];
 
-export async function buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT, arcCars = [] }) {
+export async function buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT, arcCars = [], arcGoods = [] }) {
   const now = Date.now();
   const dir = path.join(DIST, 'c');
   await fs.mkdir(dir, { recursive: true });
@@ -287,7 +287,7 @@ ${foot}`;
       + (m.sold.length ? ` 공매24가 모은 낙찰 ${m.sold.length}건은 ${won(Math.min(...prices))}~${won(Math.max(...prices))}에 팔렸고${med != null ? `, 감정가 대비 중간값은 ${med}%예요` : '어요'}.` : ' 아직 쌓인 낙찰 결과는 없어요.')
       + (m.failN ? ` 지금까지 ${m.failN}건은 유찰됐어요.` : '')
       + (yrs.length ? ` 연식은 ${Math.min(...yrs)}~${Math.max(...yrs)}년식이에요.` : '');
-    const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${yearOf(d.t) ? `${yearOf(d.t)}년식` : '-'}<small>${esc(String(d.t || '').replace(/\s*(?:19|20)\d{2}년식.*$/, '').slice(0, 20))}</small></td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td><td class="r">${d.bidders ? `${d.bidders}명` : '-'}</td></tr>`).join('');
+    const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${yearOf(d.t) ? `${yearOf(d.t)}년식` : '-'}<small>${esc(String(d.t || '').replace(/\s*(?:19|20)\d{2}년식.*$/, '').slice(0, 20))}${d.bidders ? ` · ${d.bidders}명 입찰` : ''}</small></td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td></tr>`).join('');
     const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: '공매24', item: SITE ? `${SITE}/` : undefined },
       { '@type': 'ListItem', position: 2, name: '압류차 공매', item: SITE ? `${SITE}/c/goods-car` : undefined },
@@ -306,7 +306,7 @@ ${med != null ? `<div><b>${med}<small>%</small></b><span>감정가 대비</span>
 <button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify({ types: ['car'], kw: m.name.split('·')[0] }))}' data-label="${esc(m.name)} 새 공매">${esc(m.name)} 새로 나오면 알림 받기</button><p class="cond-msg" role="status" hidden></p>
 </header>
 ${m.live.length ? `<section class="card-block"><h2>지금 입찰 중인 ${esc(m.name)}</h2><ol class="cl-list">${m.live.slice(0, 30).map(card).join('')}</ol></section>` : ''}
-${rows ? `<section class="card-block"><h2>${esc(m.name)} 실제 낙찰가</h2><p class="muted small">온비드 공매 결과를 공매24가 모은 기록이에요. 차 상태·주행거리·옵션에 따라 값이 크게 달라요.</p><div class="tbl-wrap"><table class="trades deals-t"><thead><tr><th>낙찰일</th><th>연식</th><th class="r">낙찰가</th><th class="r">입찰</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}
+${rows ? `<section class="card-block"><h2>${esc(m.name)} 실제 낙찰가</h2><p class="muted small">온비드 공매 결과를 공매24가 모은 기록이에요. 차 상태·주행거리·옵션에 따라 값이 크게 달라요.</p><div class="tbl-wrap"><table class="trades deals-t"><thead><tr><th>낙찰일</th><th>연식</th><th class="r">낙찰가</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}
 <section class="card-block"><h2>낙찰가 말고 더 드는 돈</h2><p>압류차는 낙찰가 외에 취득세(비영업용 승용차 7%), 공채 매입, 번호판·이전등록 비용, 보관 장소에서 가져오는 탁송비가 들어요. 열쇠·서류가 없거나 시동이 안 걸리는 차도 있어서, 공고문의 차량 상태와 인도 조건을 먼저 보세요.</p><div class="chips"><a class="chip" href="/guides/seized-car-auction">압류차 사는 법 5단계</a><a class="chip" href="/guides/car-auction-cost">이전등록 비용 계산</a><a class="chip" href="/guides/auction-tax">낙찰 후 세금</a></div></section>
 ${others ? `<section class="card-block"><h2>다른 차종 낙찰가</h2><div class="chips">${others}</div></section>` : ''}
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
@@ -315,6 +315,78 @@ ${foot}`;
     written++;
   }
   console.log(`[build] 차종별 낙찰가 페이지 ${modelPages.length}개: ${modelPages.map((m) => `${m.name}(${m.sold.length}/${m.live.length})`).join(', ')}`);
+
+  // ---------- 명품 브랜드별 · 귀금속 종류별 낙찰가 페이지 ('롤렉스 공매', '금반지 공매 낙찰가') ----------
+  // 차종별 페이지와 같은 방식: 진행 중 + 쌓이는 결과. 3건부터 페이지, 5건부터 검색 노출.
+  const GOODS_GROUPS = [
+    // [slug, 이름, 제목 꼬리, 정규식, 'luxury'|'gold'|null(동산 전체)]
+    ['brand-rolex', '롤렉스', '롤렉스 시계 공매 낙찰가', /롤렉스|ROLEX/i], ['brand-omega', '오메가', '오메가 시계 공매 낙찰가', /오메가|OMEGA/i],
+    ['brand-cartier', '까르띠에', '까르띠에 공매 낙찰가', /까르띠에|까르티에|CARTIER/i], ['brand-montblanc', '몽블랑', '몽블랑 공매 낙찰가', /몽블랑|MONTBLANC|MONT BLANC/i],
+    ['brand-chanel', '샤넬', '샤넬 가방 공매 낙찰가', /샤넬|CHANEL/i], ['brand-lv', '루이비통', '루이비통 가방 공매 낙찰가', /루이비통|루이뷔통|LOUIS\s*VUITTON/i],
+    ['brand-hermes', '에르메스', '에르메스 공매 낙찰가', /에르메스|HERMES/i], ['brand-gucci', '구찌', '구찌 가방 공매 낙찰가', /구찌|GUCCI/i],
+    ['brand-prada', '프라다', '프라다 가방 공매 낙찰가', /프라다|PRADA/i], ['brand-dior', '디올', '디올 공매 낙찰가', /디올|DIOR/i],
+    ['brand-burberry', '버버리', '버버리 공매 낙찰가', /버버리|BURBERRY/i], ['brand-ferragamo', '페라가모', '페라가모 공매 낙찰가', /페라가모|FERRAGAMO/i],
+    ['brand-tiffany', '티파니', '티파니 공매 낙찰가', /티파니|TIFFANY/i], ['brand-bulgari', '불가리', '불가리 공매 낙찰가', /불가리|BVLGARI|BULGARI/i],
+    ['brand-tagheuer', '태그호이어', '태그호이어 시계 공매', /태그호이어|TAG\s*HEUER/i], ['brand-ysl', '생로랑', '생로랑 공매 낙찰가', /생로랑|입생로랑|SAINT\s*LAURENT|YSL/i],
+    ['gold-bar', '골드바', '골드바 공매 낙찰가', /골드바|금괴|순금\s*바/, 'gold'], ['gold-ring', '반지', '금반지·귀금속 반지 공매 낙찰가', /반지/, 'gold'],
+    ['gold-necklace', '목걸이', '금목걸이·귀금속 목걸이 공매 낙찰가', /목걸이/, 'gold'], ['gold-bracelet', '팔찌', '금팔찌·귀금속 팔찌 공매 낙찰가', /팔찌/, 'gold'],
+    ['gold-earring', '귀걸이', '금귀걸이·귀금속 귀걸이 공매 낙찰가', /귀걸이|귀고리/, 'gold'], ['gold-tooth', '금니', '금니 공매 낙찰가', /금니/, 'gold']
+  ];
+  const gMatch = (G, t, sub) => (G[4] ? sub === G[4] : (sub === 'luxury' || sub === 'gold' || sub === 'goods' || !sub)) && G[3].test(String(t || ''));
+  const gRec = new Map(GOODS_GROUPS.map((G) => [G[0], { live: [], deals: [] }]));
+  for (const it of items) if (it.cat === 'goods') for (const G of GOODS_GROUPS) if (gMatch(G, it.t, it.sub)) gRec.get(G[0]).live.push(it);
+  const gSeen = new Set();
+  const gDeal = (d) => { for (const G of GOODS_GROUPS) if (gMatch(G, d.t, d.sub)) { const k = `${G[0]}|${d.t}|${d.d}|${d.price}|${d.fail}`; if (gSeen.has(k)) continue; gSeen.add(k); gRec.get(G[0]).deals.push(d); } };
+  for (const a of arcGoods) gDeal(a);
+  for (const r of results) if (r.cat === 'goods' && r.price > 0) gDeal({ t: r.t, sub: r.sub, price: r.price, rate: r.rate, bidders: r.bidders || 0, d: String(r.dt || '').slice(0, 10), fail: 0 });
+  const groupPages = [];
+  for (const G of GOODS_GROUPS) {
+    const rec = gRec.get(G[0]);
+    const sold = rec.deals.filter((d) => !d.fail && d.price > 0).sort((a, b) => String(b.d).localeCompare(String(a.d)));
+    const live = rec.live.filter((it) => hoursLeft(it) > 0);
+    if (live.length + sold.length < 3) continue;
+    groupPages.push({ slug: G[0], name: G[1], tail: G[2], gold: G[4] === 'gold', live, sold, failN: rec.deals.filter((d) => d.fail).length });
+  }
+  for (const m of groupPages) {
+    const rates = m.sold.map((d) => d.rate).filter((r) => r > 0 && r < 1000), med = median(rates), prices = m.sold.map((d) => d.price);
+    const total = m.sold.length + m.live.length;
+    const p = { slug: m.slug, list: total < 5 ? [] : undefined, title: `${m.tail} — 실제 낙찰 ${m.sold.length}건·진행 ${m.live.length}건`, bar: `${m.name} 공매` };
+    const desc = `온비드 공매에 나온 ${m.name}의 실제 낙찰가와 지금 입찰 중인 물건 ${m.live.length}건을 모았어요.${med != null ? ` 낙찰가는 감정가 대비 중간 ${med}%.` : ''} 정품 여부·감정서·인수 방법도 함께 확인하세요.`;
+    const lede = `온비드 공매(세관 압수품·체납 압류품 등)에 나온 ${m.name}을(를) 모았어요.`
+      + (m.sold.length ? ` 공매24가 모은 낙찰 ${m.sold.length}건은 ${won(Math.min(...prices))}~${won(Math.max(...prices))}에 팔렸고${med != null ? `, 감정가 대비 중간값은 ${med}%예요` : '어요'}.` : ' 아직 쌓인 낙찰 결과는 없고, 결과가 나오는 대로 이 페이지에 자동으로 더해져요.')
+      + (m.failN ? ` 지금까지 ${m.failN}건은 유찰됐어요.` : '');
+    const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${esc(String(d.t || '').slice(0, 26))}${d.bidders ? `<small>${d.bidders}명 입찰</small>` : ''}</td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td></tr>`).join('');
+    const parent = m.gold ? ['금·귀금속 공매', '/c/goods-gold'] : ['명품 공매', '/c/goods-luxury'];
+    const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '공매24', item: SITE ? `${SITE}/` : undefined },
+      { '@type': 'ListItem', position: 2, name: parent[0], item: SITE ? `${SITE}${parent[1]}` : undefined },
+      { '@type': 'ListItem', position: 3, name: m.tail }] };
+    const others = groupPages.filter((q) => q !== m && q.gold === m.gold).map((q) => `<a class="chip" href="/c/${esc(q.slug)}">${esc(q.name)}</a>`).join('');
+    const tip = m.gold
+      ? '귀금속은 순도(24K·18K·14K)와 무게(g)가 값을 정해요. 공고문의 감정서에서 순도·중량을 확인하고, 그날 금 시세(1돈=3.75g)와 비교해 보세요. 큐빅·도금 제품이 섞여 있는 묶음 물건도 많아요.'
+      : '세관·검찰 압수품 중에는 위조품(상표법 위반)이 섞여 공매되는 경우가 있어요. 공고문의 \u2018정품 여부\u2019, 감정서·보증서 유무를 먼저 보고, 인수는 직접 방문인지 택배인지 확인하세요.';
+    const html = `${head(p, desc)}
+<header class="coll-hero">
+<span class="coll-kicker">${esc(kdate(updatedAt))} 기준 · 매시간 업데이트</span>
+<h1>${esc(m.tail)}</h1>
+<p>${esc(lede)}</p>
+<div class="coll-stats">
+<div><b>${m.sold.length}<small>건</small></b><span>낙찰 결과</span></div>
+${med != null ? `<div><b>${med}<small>%</small></b><span>감정가 대비</span></div>` : ''}
+<div><b>${m.live.length}<small>건</small></b><span>지금 입찰 중</span></div>
+</div>
+<button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify({ types: [m.gold ? 'gold' : 'luxury'], kw: m.name }))}' data-label="${esc(m.name)} 새 공매">${esc(m.name)} 새로 나오면 알림 받기</button><p class="cond-msg" role="status" hidden></p>
+</header>
+${m.live.length ? `<section class="card-block"><h2>지금 입찰 중인 ${esc(m.name)}</h2><ol class="cl-list">${m.live.slice(0, 30).map(card).join('')}</ol></section>` : ''}
+${rows ? `<section class="card-block"><h2>${esc(m.name)} 실제 낙찰가</h2><p class="muted small">온비드 공매 결과를 공매24가 모은 기록이에요. 상태·구성품·정품 여부에 따라 값이 크게 달라요.</p><div class="tbl-wrap"><table class="trades deals-t"><thead><tr><th>낙찰일</th><th>물건</th><th class="r">낙찰가</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}
+<section class="card-block"><h2>입찰 전에 확인하세요</h2><p>${esc(tip)}</p><div class="chips"><a class="chip" href="/guides/luxury-goods-receipt">명품·귀금속 인수 방법</a><a class="chip" href="/guides/small-budget-practice">소액 공매로 연습하기</a><a class="chip" href="${parent[1]}">${esc(parent[0])} 전체</a></div></section>
+${others ? `<section class="card-block"><h2>${m.gold ? '다른 귀금속' : '다른 브랜드'} 낙찰가</h2><div class="chips">${others}</div></section>` : ''}
+<script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
+${foot}`;
+    await fs.writeFile(path.join(dir, `${m.slug}.html`), html);
+    written++;
+  }
+  console.log(`[build] 브랜드·귀금속 낙찰가 페이지 ${groupPages.length}개: ${groupPages.map((m) => `${m.name}(${m.sold.length}/${m.live.length})`).join(', ')}`);
   // 모아보기 첫 페이지
   const gPages = pages.filter((p) => p.kind === 'goods').sort((a, b) => (b.slug === 'goods-under-1m') - (a.slug === 'goods-under-1m'));
   const special = pages.filter((p) => p.slug.startsWith('all-') || ['home-under-100m', 're-half'].includes(p.slug));
@@ -328,6 +400,7 @@ ${foot}`;
 <h1>지역·종류별 모아보기</h1>
 <p>보고 싶은 종류를 누르면 지금 입찰 중인 물건을 감정가 대비 싼 순서로 보여드려요.</p>
 </header>
+${groupPages.length ? `<section class="card-block"><h2>브랜드·귀금속별 낙찰가</h2><div class="chips">${groupPages.map((m) => `<a class="chip" href="/c/${esc(m.slug)}">${esc(m.name)} ${m.sold.length + m.live.length}</a>`).join('')}</div></section>` : ''}
 ${modelPages.length ? `<section class="card-block"><h2>차종별 압류차 낙찰가</h2><div class="chips">${modelPages.map((m) => `<a class="chip" href="/c/${esc(m.slug)}">${esc(m.name)} ${m.sold.length + m.live.length}</a>`).join('')}</div></section>` : ''}
 ${gPages.length ? `<section class="card-block"><h2>동산·차량</h2><div class="chips">${gPages.map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name)} ${p.n}</a>`).join('')}</div></section>` : ''}
 ${pages.some((p) => p.typeKey === 'half' && p.sd) ? `<section class="card-block"><h2>지역별 반값 부동산</h2><div class="chips">${pages.filter((p) => p.typeKey === 'half' && p.sd).map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name)} ${p.n}</a>`).join('')}</div></section>` : ''}
@@ -347,5 +420,5 @@ ${foot}`);
     return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 모아보기` } : null;
   };
   const areaOf = (it) => { const sl = areaSlug[`${SD_SHORT(it.sd)}|${it.sgg}`]; const q = sl && bySlug.get(sl); return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 ${q.n}건` } : null; };
-  return { urls: ['c/', ...pages.filter((p) => p.list.filter(ok).length >= 5).map((p) => `c/${p.slug}`), ...modelPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`)], count: written, collOf, areaOf };
+  return { urls: ['c/', ...pages.filter((p) => p.list.filter(ok).length >= 5).map((p) => `c/${p.slug}`), ...modelPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`), ...groupPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`)], count: written, collOf, areaOf };
 }
