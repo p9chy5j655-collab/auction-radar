@@ -1081,12 +1081,16 @@ function bidRange(it) {
   const where = it.min > hi ? '지금 최저가가 보통 낙찰 범위보다 높아요.' : it.min >= Math.round((it.appr * b.q1) / 100) ? '지금 최저가가 보통 낙찰 범위 안이에요.' : '보통은 최저가보다 높게 써야 낙찰돼요.';
   return `<div class="bidrange"><b class="rounds-h">얼마 쓰면 낙찰될까</b><p>최근 2주 ${esc(area + what)} ${b.n}건은 감정가의 <b>${b.q1}~${b.q3}%</b>에 낙찰됐어요(중간 ${b.med}%).</p>${hi > it.min ? `<div class="br-row"><span>이 물건이면</span><b>${won(lo)} ~ ${won(hi)}</b></div>` : ''}<small>${where} 실제 입찰가는 물건 상태와 권리 관계를 보고 정하세요. 참고용이에요.</small></div>`;
 }
+// 최저가와 감정가 비교: 0.5% 안쪽 차이(반올림·몇백 원)는 '같음'으로 봐요
+function apprCmp(it) { if (!it.appr || !it.min) return null; const d = it.min - it.appr; return Math.abs(d) <= it.appr * 0.005 ? 0 : d < 0 ? -1 : 1; }
 function insightLines(it) {
   const L = [];
   const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
   if (it.appr && it.min) {
-    if (it.min < it.appr) L.push(`감정가 ${won(it.appr)}짜리가 ${won(it.min)}(감정가의 ${it.rate}%)부터 시작해요${it.fails ? `. 지금까지 ${it.fails}번 팔리지 않아 값이 내려왔어요` : ''}.`);
-    else L.push(`감정가 ${won(it.appr)} 그대로 시작하는 ${it.fails ? `${it.fails + 1}번째 회차` : '첫 회차'} 물건이에요.`);
+    const ac = apprCmp(it);
+    if (ac < 0) L.push(`감정가 ${won(it.appr)}짜리가 ${won(it.min)}(감정가의 ${it.rate}%)부터 시작해요${it.fails ? `. 지금까지 ${it.fails}번 팔리지 않아 값이 내려왔어요` : ''}.`);
+    else if (ac === 0) L.push(`감정가 ${won(it.appr)} 그대로 시작하는 ${it.fails ? `${it.fails + 1}번째 회차` : '첫 회차'} 물건이에요.${it.fails ? ' 유찰돼도 값을 내리지 않고 다시 내놓은 물건이에요.' : ''}`);
+    else L.push(`감정가 ${won(it.appr)}보다 ${won(it.min - it.appr)} 높은 ${won(it.min)}(감정가의 ${Math.round(it.min / it.appr * 100)}%)부터 시작해요. 부가세 포함 등 파는 기관이 정한 값일 수 있으니 공고문에서 확인하세요.`);
   }
   if (it.mkt && !isTrap(it)) L.push(it.mkt.est ? `${it.mkt.scope === 'sigungu' ? '같은 시·군·구' : '같은 동'} 최근 실거래의 ㎡당 값으로 낸 주변 시세(추정)의 ${it.mkt.ratio}% 수준에서 시작해요.` : `같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
   else if (it.next && it.next.length) {
@@ -1106,8 +1110,10 @@ function insightLines(it) {
 
 function plainSummary(it) {
   const parts = [];
-  if (it.appr && it.min && it.appr > it.min) parts.push(`감정가보다 ${won(it.appr - it.min)} 싸게 시작해요`);
-  else if (it.appr && it.min && it.appr === it.min) parts.push('감정가 그대로 시작해요');
+  const ac = apprCmp(it);
+  if (ac < 0) parts.push(`감정가보다 ${won(it.appr - it.min)} 싸게 시작해요`);
+  else if (ac === 0) parts.push('감정가 그대로 시작해요');
+  else if (ac > 0) parts.push(`감정가보다 ${won(it.min - it.appr)} 높게 시작해요`);
   if (it.fails) parts.push(`지금까지 ${it.fails}번 팔리지 않았어요`);
   if (it.mkt && !isTrap(it)) parts.push(it.mkt.est ? `주변 시세(추정)의 ${it.mkt.ratio}% 수준이에요` : `같은 단지 실거래 중간값의 ${it.mkt.ratio}% 수준이에요`);
   return parts.length ? `한 줄 요약: ${parts.join(', ')}.` : '';
@@ -1472,7 +1478,7 @@ function itemPage(it, trades, similar, demo, updatedAt) {
     ['입찰 방식', it.how], ['집행기관', it.org], ['명도 책임', G ? '' : it.evc], ['진행 상태', it.stat]
   ].filter((r) => r[1]);
   const tradeRows = trades.map((t) => `<tr><td>${esc(t.ymd.slice(2).replace(/-/g, '.'))}</td><td>${esc(t.apt || t.use || it.emd || '-')}</td><td>${t.area}㎡ · ${t.floor ?? '-'}층</td><td class="num">${won(t.price)}</td></tr>`).join('');
-  const simCards = similar.map((s) => `<a class="mini" href="/item/${esc(s.id)}" data-af="${esc(JSON.stringify({ cat: s.cat, sub: s.sub || '', sd: s.sd || '', sgg: s.sgg || '', emd: s.emd || '', use: s.use || '', min: s.min || 0, appr: s.appr || 0 }))}">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="" loading="lazy" onerror="this.parentNode.classList.add('mini-noimg');this.remove()"></span>` : `<span class="mini-img mini-noimg cv cv-${esc(['goods', 'car'].includes(s.cat) ? (s.cat === 'car' ? 'car' : s.sub || 'goods_etc') : s.cat)}"></span>`}<span class="mini-rate">${s.rate ? (s.rate >= 100 ? '감정가 그대로' : `감정가의 ${s.rate}%`) : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
+  const simCards = similar.map((s) => `<a class="mini" href="/item/${esc(s.id)}" data-af="${esc(JSON.stringify({ cat: s.cat, sub: s.sub || '', sd: s.sd || '', sgg: s.sgg || '', emd: s.emd || '', use: s.use || '', min: s.min || 0, appr: s.appr || 0 }))}">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="" loading="lazy" onerror="this.parentNode.classList.add('mini-noimg');this.remove()"></span>` : `<span class="mini-img mini-noimg cv cv-${esc(['goods', 'car'].includes(s.cat) ? (s.cat === 'car' ? 'car' : s.sub || 'goods_etc') : s.cat)}"></span>`}<span class="mini-rate">${s.rate ? (s.rate === 100 ? '감정가 그대로' : `감정가의 ${s.rate}%`) : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -1538,7 +1544,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 </div>
 <div class="grid2">
 <div><span class="muted small">감정가</span><b>${it.appr ? won(it.appr) : '비공개'}</b></div>
-<div><span class="muted small">감정가보다</span><b class="orange">${it.appr && it.min ? (it.appr > it.min ? won(it.appr - it.min) + ' 낮음' : it.appr === it.min ? '감정가 그대로' : won(it.min - it.appr) + ' 높음') : '-'}</b></div>
+<div><span class="muted small">감정가보다</span><b class="orange">${apprCmp(it) == null ? '-' : apprCmp(it) < 0 ? won(it.appr - it.min) + ' 낮음' : apprCmp(it) === 0 ? '감정가 그대로' : won(it.min - it.appr) + ' 높음'}</b></div>
 <div><span class="muted small">입찰 기간</span><b><span class="nw">${kdate(it.st)}</span> ~ <span class="nw">${kdate(it.en)}</span></b></div>
 <div><span class="muted small">마감까지</span><b class="red" id="countdown">-</b></div>
 </div>

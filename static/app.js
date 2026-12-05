@@ -438,7 +438,7 @@
       : [shortSido(it.sd), it.sgg, it.emd].filter(Boolean).join(' ') + (it.fails ? ' · 유찰 ' + it.fails + '회' : '');
     // 건축물대장에서 확인한 주용도·사용승인 연도를 목록에서도 한 줄로 보여줬요
     var bldLine = (MODE !== 'goods' && it.bl) ? [it.bl.p, it.bl.a ? it.bl.a.slice(0, 4) + '년 사용승인' : '', it.bl.gf ? '지상 ' + it.bl.gf + '층' : ''].filter(Boolean).join(' · ') : '';
-    var rateTxt = it.rate != null && !lowball(it) ? (it.rate >= 100 ? '<em class="flat">감정가 그대로</em>' : MODE === 'goods' ? '<em class="hot">' + (100 - it.rate) + '%↓</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
+    var rateTxt = it.rate != null && !lowball(it) ? (it.rate === 100 ? '<em class="flat">감정가 그대로</em>' : it.rate > 100 ? '<em class="flat">감정가의 ' + it.rate + '%</em>' : MODE === 'goods' ? '<em class="hot">' + (100 - it.rate) + '%↓</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
     // 부동산: 같은 단지 실거래가와 비교한 값이 있으면 그걸 가격 옆에 크게 (시안: '시세의 45%')
     if (MODE === 're' && it.mkt && it.mkt.ratio && !lowball(it)) rateTxt = '<em class="' + (it.mkt.ratio < 100 ? 'hot' : 'flat') + '">' + (it.mkt.est ? '주변 시세의 ' : '시세의 ') + it.mkt.ratio + '%</em>';
     var apprLine = it.appr && it.rate != null && it.rate < 100 ? '<div class="card-meta">감정가 ' + won(it.appr) + '</div>' : '';
@@ -541,7 +541,7 @@
   }
 
   function plain(it) {
-    if (it.appr && it.min) return '감정가보다 ' + won(it.appr - it.min) + ' 싸게 시작해요';
+    if (it.appr && it.min) { var d = it.appr - it.min; if (Math.abs(d) <= it.appr * 0.005) return '감정가 그대로 시작해요'; return d > 0 ? '감정가보다 ' + won(d) + ' 싸게 시작해요' : '감정가보다 ' + won(-d) + ' 높게 시작해요'; }
     return '';
   }
   function miniHtml(it, top) {
@@ -572,7 +572,7 @@
       '<div class="pick-title">' + esc(it.t) + '</div>' +
       '<div class="pick-price"><b>' + won(it.min) + '</b><span class="rate-chip">감정가의 ' + it.rate + '%</span></div>' +
       afBadge(it) +
-      '<div class="pick-plain">' + (it.appr ? '감정가 ' + wonU(it.appr) + '짜리가 ' + wonU(it.min) + '부터 시작해요. ' + (it.fails ? it.fails + '번 유찰돼(안 팔려서) 값이 내려왔어요.' : (it.rate != null && it.rate < 100 ? '최저가가 감정가보다 낮게 정해진 물건이에요.' : '처음 나온 물건이에요.')) : '') + (MODE === 're' && isCheap(it) ? ' · 주변 시세의 ' + it.mkt.ratio + '%' : '') + '</div>' +
+      '<div class="pick-plain">' + (it.appr ? '감정가 ' + wonU(it.appr) + '짜리가 ' + wonU(it.min) + '부터 시작해요. ' + (it.rate != null && it.rate > 100 ? '감정가보다 높게 정해진 물건이에요. 이유는 공고문에서 확인하세요.' : it.fails ? (it.rate != null && it.rate < 100 ? it.fails + '번 유찰돼(안 팔려서) 값이 내려왔어요.' : it.fails + '번 유찰됐지만 값은 그대로예요.') : (it.rate != null && it.rate < 100 ? '최저가가 감정가보다 낮게 정해진 물건이에요.' : '처음 나온 물건이에요.')) : '') + (MODE === 're' && isCheap(it) ? ' · 주변 시세의 ' + it.mkt.ratio + '%' : '') + '</div>' +
       '<span class="pick-cta">' + (big ? '이 물건 자세히 보기 →' : '낙찰 도우미로 따져보기 →') + '</span></div></a>';
   }
   // 첫 화면: 회전 낱말 + 진열장(실제 물건) + 사실 띠
@@ -581,12 +581,12 @@
     return allItems.filter(function (i) { return i.min != null && (i.rate != null || i.thumb) && !i.trap && !lowball(i) && !i.risk && !notStarted(i) && hoursLeft(i) > 6 && ['right', 'stock', 'goods_etc'].indexOf(i.sub) === -1 && !/차종 미상/.test(i.t); });
   }
   function lotHtml(it) {
-    var tag = it.rate == null ? '감정가 비공개' : it.rate >= 100 ? '감정가 그대로' : '감정가의 ' + it.rate + '%';
+    var tag = it.rate == null ? '감정가 비공개' : it.rate === 100 ? '감정가 그대로' : '감정가의 ' + it.rate + '%';
     return '<a class="lot' + (isGd(it) ? '' : ' re') + '" href="' + itemUrl(it) + '" aria-label="' + esc(it.t + ', 최저 ' + wonU(it.min) + ', ' + tag) + '">' +
       '<div class="frame">' + cover(it, 'ph') + '</div>' +
       '<div class="cap"><div class="t">' + esc(it.t) + '</div><div class="p">' + (it.min == null ? '가격 비공개' : esc(won(it.min))) +
       (it.rate != null && it.rate < 100 ? '<em>' + (100 - it.rate) + '%↓</em>' : '') + '</div>' +
-      (it.rate != null && it.rate >= 100 ? '<div class="s">감정가 그대로</div>' : it.appr ? '<div class="s">감정가 ' + esc(won(it.appr)) + '</div>' : '') + afBadge(it) + '</div></a>';
+      (it.rate === 100 ? '<div class="s">감정가 그대로</div>' : it.appr ? '<div class="s">감정가 ' + esc(won(it.appr)) + '</div>' : '') + afBadge(it) + '</div></a>';
   }
   function renderHero() {
     if (MODE !== 'goods' || !document.getElementById('wall')) return;
@@ -1312,7 +1312,7 @@
       ['종류·지역', function (i) { return esc(catLabel(i) + (i.sd ? ' · ' + shortSido(i.sd) + (i.sgg && !isGd(i) ? ' ' + i.sgg : '') : '')); }],
       ['최저 입찰가', function (i) { return hit(i.min === best.min && items.length > 1, wonU(i.min)); }],
       ['감정가', function (i) { return i.appr ? wonU(i.appr) : '비공개'; }],
-      ['감정가 대비', function (i) { return i.rate == null ? '-' : hit(i.rate === best.rate && items.length > 1, i.rate + '%' + (i.rate >= 100 ? ' (그대로)' : '')); }],
+      ['감정가 대비', function (i) { return i.rate == null ? '-' : hit(i.rate === best.rate && items.length > 1, i.rate + '%' + (i.rate === 100 ? ' (그대로)' : '')); }],
       ['유찰', function (i) { return i.fails ? i.fails + '번' : '첫 회차'; }],
       ['마감', function (i) { var h = hoursLeft(i); return h === Infinity ? '-' : h <= 0 ? '마감됨' : (h < 48 ? '<b class="cmp-warn">' : '') + kdateS(i.en) + ' (' + (h < 24 ? Math.max(1, Math.round(h)) + '시간 남음' : 'D-' + Math.ceil(h / 24)) + ')' + (h < 48 ? '</b>' : ''); }],
       ['주변 시세 대비', function (i) { return i.mkt ? hit(i.mkt.ratio === best.mkt && items.length > 1, i.mkt.ratio + '%') : '-'; }],
