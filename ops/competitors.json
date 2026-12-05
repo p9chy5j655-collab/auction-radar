@@ -61,7 +61,7 @@
       "name": "두인경매",
       "domain": "dooinauction.com",
       "monthly": null,
-      "src": "",
+      "src": "Semrush 공개 페이지 검색 결과 없음(2026-12-06)",
       "at": ""
     },
     {
@@ -96,7 +96,7 @@
       "name": "오토마트",
       "domain": "automart.co.kr",
       "monthly": null,
-      "src": "",
+      "src": "Semrush 공개 페이지 있음(2025-11 기준), 수치 미확인(2026-12-06)",
       "at": ""
     },
     {
@@ -118,6 +118,27 @@
       "domain": "",
       "monthly": null,
       "src": "",
+      "at": ""
+    },
+    {
+      "name": "서울옥션",
+      "domain": "seoulauction.com",
+      "monthly": null,
+      "src": "명품·미술·중고차 '경매' 검색어 경쟁(2026-12-06 추가, 수치 미확인)",
+      "at": ""
+    },
+    {
+      "name": "케이옥션",
+      "domain": "k-auction.com",
+      "monthly": null,
+      "src": "명품·미술·중고차 '경매' 검색어 경쟁(2026-12-06 추가, 수치 미확인)",
+      "at": ""
+    },
+    {
+      "name": "헤이딜러",
+      "domain": "heydealer.com",
+      "monthly": null,
+      "src": "명품·미술·중고차 '경매' 검색어 경쟁(2026-12-06 추가, 수치 미확인)",
       "at": ""
     }
   ]

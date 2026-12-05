@@ -539,11 +539,14 @@ function nrgGrp(s) {
 // 같은 단지 비교가 없는 물건: 같은 법정동·같은 종류의 최근 3개월 실거래 ㎡당 중간값 × 이 물건 면적으로 '주변 시세(추정)'
 function attachNearMarket(items, byKind, months) {
   const detail = {};
+  // 시세 비교가 안 붙는 이유를 종류별로 세어 로그에 남겨요 (다음 개선 대상 고르기용)
+  const why = {}; const no = (k, r) => { const o = (why[k || '없음'] ||= {}); o[r] = (o[r] || 0) + 1; };
   for (const it of items) {
-    if (it.mkt || !it.min || !it.pnu || it.pnu.length < 5 || isTrap(it)) continue;
-    const kind = tradeKind(it); const trades = byKind[kind]; if (!trades) continue;
+    if (it.mkt || isTrap(it) || it.cat === 'goods' || it.cat === 'car') continue;
+    if (!it.min || !it.pnu || it.pnu.length < 5) { no(tradeKind(it), '지번 없음'); continue; }
+    const kind = tradeKind(it); const trades = byKind[kind]; if (!trades) { no(kind, '거래 자료 없음'); continue; }
     const area = kind === 'land' ? (it.land || 0) : (it.bld || 0);
-    if (!area || area < 5) continue;
+    if (!area || area < 5) { no(kind, '면적 없음'); continue; }
     const code = it.pnu.slice(0, 5);
     const grp = kind === 'nrg' ? nrgGrp(it.use) : '';
     const all = months.flatMap((ym) => trades[`${code}:${ym}`] || []).filter((t) => t.area > 0 && t.price
@@ -556,16 +559,17 @@ function attachNearMarket(items, byKind, months) {
     if (pool.length < 3) {
       pool = all;
       scope = 'sigungu';
-      if (pool.length < 5) continue;
+      if (pool.length < 5) { no(kind, '거래 5건 미만'); continue; }
     }
     const ppm = median(pool.map((t) => t.price / t.area));
     const est = Math.round((ppm * area) / 1e4) * 1e4;
     const ratio = Math.round((it.min / est) * 100);
     // 추정값이 실거래와 너무 동떨어지면(면적 기준·권리관계 차이 등) 비교를 달지 않아요
-    if (!est || ratio < 30 || ratio > 200) continue;
+    if (!est || ratio < 30 || ratio > 200) { no(kind, ratio < 30 ? '최저가가 추정의 30% 미만' : '최저가가 추정의 2배 초과'); continue; }
     it.mkt = { med: est, n: pool.length, ratio, est: 1, ppm: Math.round(ppm), kind, area: Math.round(area * 10) / 10, scope };
     detail[it.id] = pool.sort((a, b) => b.ymd.localeCompare(a.ymd)).slice(0, 6);
   }
+  log('시세 비교 못 붙인 이유:', Object.entries(why).map(([k, o]) => `${(TRADE_KINDS[k] && TRADE_KINDS[k].name) || k} ` + Object.entries(o).map(([r, n]) => `${r} ${n}`).join('·')).join(' / '));
   return detail;
 }
 
@@ -1565,7 +1569,7 @@ ${pics.length ? PHOTO_CREDIT : ''}
 ${it.prop ? `<span class="badge">${esc(it.prop)} 공매</span>` : ''}
 ${it.pv ? '<span class="badge badge-blue">수의계약 가능</span>' : ''}
 ${it.rank ? `<span class="badge badge-hot">온비드 관심 ${it.rank}위</span>` : ''}
-<span class="badge badge-red" data-dday="${esc(it.en || '')}">마감 -</span>
+<span class="badge badge-red" data-dday="${esc(it.en || '')}">${it.en ? esc(kdate(it.en)) + ' 마감' : '마감일 확인'}</span>
 </div>
 <h1 class="item-title">${esc(it.t)}</h1>
 <p class="muted">${G ? esc(place ? `보관: ${place}` : (it.sd || '')) : esc(it.addr && it.addr !== it.t ? it.addr : region)} ${it.fails ? ` · 유찰 ${it.fails}회` : ' · 첫 회차'}${it.st && new Date(it.st).getTime() > Date.now() ? ` · 입찰 시작 ${esc(kdate(it.st))}` : ''}</p>
@@ -1578,7 +1582,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 <div><span class="muted small">감정가</span><b>${it.appr ? won(it.appr) : '비공개'}</b></div>
 <div><span class="muted small">감정가보다</span><b class="orange">${apprCmp(it) == null ? '-' : apprCmp(it) < 0 ? won(it.appr - it.min) + ' 낮음' : apprCmp(it) === 0 ? '감정가 그대로' : won(it.min - it.appr) + ' 높음'}</b></div>
 <div><span class="muted small">입찰 기간</span><b><span class="nw">${kdate(it.st)}</span> ~ <span class="nw">${kdate(it.en)}</span></b></div>
-<div><span class="muted small">마감까지</span><b class="red" id="countdown">-</b></div>
+<div><span class="muted small">마감까지</span><b class="red" id="countdown">${it.en ? esc(kdate(it.en)) : '온비드 확인'}</b></div>
 </div>
 </div>
 ${bidRange(it)}
@@ -2128,7 +2132,22 @@ async function main() {
     // (목록 밖 물건이라도 건축물대장·공고 내용·시세 중 하나가 있으면 내용이 있는 페이지라 검색에 내보내요)
     for (const it of items) it.lowValue = (['right', 'stock'].includes(it.sub) || !!it.trap
       || (!it.thumb && !it.dtl && !it.mkt && !it.bl)
-      || (!listedIds.has(it.id) && !it.thumb && !it.bl && !it.dtl && !it.mkt)) || undefined; }
+      || (!listedIds.has(it.id) && !it.thumb && !it.bl && !it.dtl && !it.mkt)) || undefined;
+    // 한 건물의 호실 수십 개가 한꺼번에 나오면 페이지가 거의 같아져요(중복 콘텐츠).
+    // 같은 건물은 사진·시세 있는 것 위주로 5개만 검색에 내보내고, 나머지는 검색 제외(페이지는 그대로 열려요).
+    const grp = new Map();
+    for (const it of items) {
+      if (it.lowValue || !['home', 'shop', 'land', 'etc'].includes(it.cat)) continue;
+      const k = `${it.sgg || ''}|${String(it.addr || it.t || '').replace(/제?\s*[\d-]+\s*(동|층|호)|[\d.,]+\s*㎡|\(.*?\)|\s+/g, '')}`;
+      if (!grp.has(k)) grp.set(k, []); grp.get(k).push(it);
+    }
+    let dup = 0;
+    for (const arr of grp.values()) {
+      if (arr.length <= 5) continue;
+      arr.sort((x, y) => (!!y.thumb - !!x.thumb) || (!!y.mkt - !!x.mkt) || (!!y.bl - !!x.bl) || String(x.en || '9').localeCompare(String(y.en || '9')));
+      for (const it of arr.slice(5)) { it.lowValue = true; dup++; }
+    }
+    log(`같은 건물 호실 중복: ${dup}건 검색 제외 (건물당 5건만 검색에 내보내요)`); }
   // 카톡 공유 카드: 동산·차량(권리·재고 제외)과 우선순위 높은 부동산 600건만 만들어요 (scripts/og.py가 그림을 그려요)
   const OG_MAX_RE = Number(process.env.OG_MAX_RE || 600);
   const ogTargets = [...gList.filter((it) => !['right', 'stock'].includes(it.sub)), ...rList.slice(0, OG_MAX_RE)].filter((it) => it.min);
