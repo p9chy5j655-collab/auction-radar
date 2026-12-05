@@ -361,7 +361,34 @@
       low: function (a, b) { return (a.min == null ? Infinity : a.min) - (b.min == null ? Infinity : b.min); },
       high: function (a, b) { return (b.min || 0) - (a.min || 0); }
     }[sort];
-    return list.sort(cmp);
+    list.sort(cmp);
+    return sort === 'score' ? mixUp(list) : list;
+  }
+  // 추천순에서 같은 종류·같은 지역 물건(한 기관이 한꺼번에 올린 귀금속 묶음 등)이 줄줄이 붙지 않게 섞어요.
+  // 순서는 거의 그대로 두고, 바로 앞과 같은 묶음이면 뒤에서 가장 가까운 다른 물건을 당겨 와요.
+// 목록 끝에 닿으면 다음 물건을 자동으로 이어 붙여요 (한 번에 3번까지, 그 뒤엔 버튼으로 — 아래 메뉴·안내에도 닿을 수 있게)
+  var autoN = 0, moreIO = null;
+  function autoMore() {
+    if (!('IntersectionObserver' in window)) return;
+    if (!moreIO) moreIO = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting && autoN < 3) { autoN++; st.shown += PAGE; render(); } });
+    }, { rootMargin: '600px 0px' });
+    moreIO.disconnect(); var m = $('more'); if (m && !m.hidden) moreIO.observe(m);
+  }
+  function mixUp(list) {
+    var key = function (it) { return MODE === 'goods' ? (it.sub || it.cat) : it.cat + '|' + (it.sgg || it.sd || ''); };
+    var out = [], rest = list.slice();
+    while (rest.length) {
+      // 바로 앞(옆 칸)과 두 칸 앞(2열에서 바로 위 칸)이 모두 다른 물건을 먼저 찾고, 없으면 바로 앞과만 달라도 돼요
+      var last = out.length ? key(out[out.length - 1]) : null, above = out.length > 1 ? key(out[out.length - 2]) : null, j = 0, k, lim = Math.min(rest.length, 150), f = -1;
+      if (last) {
+        for (k = 0; k < lim; k++) { var kk = key(rest[k]); if (kk !== last && kk !== above) { f = k; break; } }
+        if (f < 0) for (k = 0; k < lim; k++) if (key(rest[k]) !== last) { f = k; break; }
+        if (f >= 0) j = f;
+      }
+      out.push(rest.splice(j, 1)[0]);
+    }
+    return out;
   }
 
   // 사진이 없을 때 쓰는 2톤 일러스트 (사람 없음)
@@ -427,9 +454,9 @@
     // 카드당 배지는 1개만: 3일 안에 마감이면 빨강, 입찰 전이면 '예정', 아니면 날짜를 회색으로
     // (위험 신호 개수는 카드가 아니라 상세 화면에서 설명과 함께 보여줘요)
     var h = hoursLeft(it);
-    if (notStarted(it)) return '<span class="badge badge-soon">' + esc(ddayLabel(it)) + '</span>';
+    // 모든 카드에 날짜가 붙으면 아무것도 눈에 안 들어와요: 3일 안에 시작하거나 끝나는 것만 표시
+    if (notStarted(it)) return (new Date(it.st) - Date.now() <= 72 * 3600e3) ? '<span class="badge badge-soon">' + esc(ddayLabel(it)) + '</span>' : '';
     if (h <= 72) return '<span class="badge badge-red">' + esc(ddayLabel(it)) + '</span>';
-    if (isFinite(h)) return '<span class="badge">' + esc(ddayLabel(it)) + '</span>';
     return '';
   }
   function cardHtml(it) {
@@ -532,6 +559,8 @@
     else $('list').innerHTML = (ex || '<div class="empty">' + (st.tab === 'liked' ? '하트를 눌러 관심 물건을 모아보세요.' : st.q.trim() ? '‘' + esc(st.q.trim()) + '’ 물건은 지금 공매에 없어요.<br>새로 들어오면 매시간 여기 보여드려요.' : '조건에 맞는 물건이 지금은 없어요.<br>종류나 지역을 넓혀 보세요.') + '</div>');
     $('more').hidden = list.length <= st.shown;
     $('more').textContent = '더 보기 (' + (list.length - st.shown).toLocaleString('ko-KR') + '건 남음)';
+    if (st.shown === PAGE) autoN = 0;
+    setTimeout(autoMore, 0);
 
     // 관심 개수는 아직 진행 중인 물건만 세요 (끝난 물건은 결과 알림 뒤 정리돼요)
     var liveL = {}; allItems.forEach(function (i) { if (liked[i.id]) liveL[i.id] = 1; });
@@ -1123,7 +1152,7 @@
       go('cond');
     } else if (b.id === 'likedBtn') { go('liked'); }
     else if (b.id === 'siteShare') { shareSite(); }
-    else if (b.id === 'more') { st.shown += PAGE; render(); }
+    else if (b.id === 'more') { autoN = 0; st.shown += PAGE; render(); }
     else if (b.id === 'clearQ') { st.q = ''; $('q').value = ''; render(); $('q').focus(); }
   });
   var qTimer;
