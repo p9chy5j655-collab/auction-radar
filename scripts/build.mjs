@@ -1081,6 +1081,26 @@ function bidRange(it) {
   const where = it.min > hi ? '지금 최저가가 보통 낙찰 범위보다 높아요.' : it.min >= Math.round((it.appr * b.q1) / 100) ? '지금 최저가가 보통 낙찰 범위 안이에요.' : '보통은 최저가보다 높게 써야 낙찰돼요.';
   return `<div class="bidrange"><b class="rounds-h">얼마 쓰면 낙찰될까</b><p>최근 2주 ${esc(area + what)} ${b.n}건은 감정가의 <b>${b.q1}~${b.q3}%</b>에 낙찰됐어요(중간 ${b.med}%).</p>${hi > it.min ? `<div class="br-row"><span>이 물건이면</span><b>${won(lo)} ~ ${won(hi)}</b></div>` : ''}<small>${where} 실제 입찰가는 물건 상태와 권리 관계를 보고 정하세요. 참고용이에요.</small></div>`;
 }
+// 회차별 최저가 선 그래프 (크림 시세 그래프처럼): 감정가 → 지금 → 유찰 시. 지난 값은 실선, 앞으로는 점선
+function roundsChart(it) {
+  const pts = [];
+  if (it.appr) pts.push({ v: it.appr, k: 'past' });
+  pts.push({ v: it.min, k: 'now' });
+  (it.next || []).slice(0, 2).forEach((n) => pts.push({ v: n.min, k: 'next' }));
+  if (pts.length < 2 || pts.some((p) => !(p.v > 0))) return '';
+  const W = 320, H = 96, top = 14, bot = 14;
+  const vs = pts.map((p) => p.v), hi = Math.max(...vs), lo = Math.min(...vs), span = hi - lo || hi * 0.1;
+  const x = (i) => ((i + 0.5) * W) / pts.length; // 아래 회차 칸 가운데에 점이 오게
+  const y = (v) => top + ((hi - v) / span) * (H - top - bot);
+  const ni = pts.findIndex((p) => p.k === 'now');
+  const seg = (a, b) => pts.slice(a, b + 1).map((p, j) => `${x(a + j).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  return `<svg class="rd-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="회차별 최저가 변화 그래프">`
+    + `<line x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}" stroke="#E6E6E6"/>`
+    + (ni > 0 ? `<polyline points="${seg(0, ni)}" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round"/>` : '')
+    + (ni < pts.length - 1 ? `<polyline points="${seg(ni, pts.length - 1)}" fill="none" stroke="#999" stroke-width="2" stroke-dasharray="4 4"/>` : '')
+    + pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${p.k === 'now' ? 5 : 3.5}" fill="${p.k === 'now' ? '#E5484D' : p.k === 'past' ? '#111' : '#fff'}" stroke="${p.k === 'next' ? '#999' : 'none'}" stroke-width="2"/>`).join('')
+    + `</svg>`;
+}
 // 최저가와 감정가 비교: 0.5% 안쪽 차이(반올림·몇백 원)는 '같음'으로 봐요
 function apprCmp(it) { if (!it.appr || !it.min) return null; const d = it.min - it.appr; return Math.abs(d) <= it.appr * 0.005 ? 0 : d < 0 ? -1 : 1; }
 function insightLines(it) {
@@ -1550,7 +1570,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 </div>
 </div>
 ${bidRange(it)}
-${it.next && it.next.length ? `<div class="rounds" aria-label="회차별 최저 입찰가"><b class="rounds-h">회차별 최저 입찰가</b><div class="rounds-row">${it.appr ? `<div class="rd past"><span>감정가</span><b>${won(it.appr)}</b></div>` : ''}<div class="rd now"><span>지금 · ${esc(kdate(it.en).replace(/\s.*$/, ''))}</span><b>${won(it.min)}</b>${it.rate ? `<em>${it.rate}%</em>` : ''}</div>${it.next.slice(0, 2).map((n) => `<div class="rd"><span>유찰 시 · ${esc(kdate(n.en).replace(/\s.*$/, ''))}</span><b>${won(n.min)}</b>${n.rate ? `<em>${n.rate}%</em>` : ''}</div>`).join('')}</div><small>유찰되면 이 일정·가격으로 다시 나와요.</small></div>` : ''}
+${it.next && it.next.length ? `<div class="rounds" aria-label="회차별 최저 입찰가"><b class="rounds-h">회차별 최저 입찰가</b>${roundsChart(it)}<div class="rounds-row">${it.appr ? `<div class="rd past"><span>감정가</span><b>${won(it.appr)}</b></div>` : ''}<div class="rd now"><span>지금 · ${esc(kdate(it.en).replace(/\s.*$/, ''))}</span><b>${won(it.min)}</b>${it.rate ? `<em>${it.rate}%</em>` : ''}</div>${it.next.slice(0, 2).map((n) => `<div class="rd"><span>유찰 시 · ${esc(kdate(n.en).replace(/\s.*$/, ''))}</span><b>${won(n.min)}</b>${n.rate ? `<em>${n.rate}%</em>` : ''}</div>`).join('')}</div><small>유찰되면 이 일정·가격으로 다시 나와요.</small></div>` : ''}
 ${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
 ${G ? '' : bldCard(it)}
@@ -1687,7 +1707,7 @@ ${SRC_KO}
 <div class="bottom-bar">
 <button class="bb-share" id="share2" type="button" aria-label="공유하기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>공유</span></button>
 <button class="btn-outline" id="like2">관심 등록</button>
-<a class="btn-primary" href="${esc(it.url)}" target="_blank" rel="noopener">온비드 원문 보기</a>
+<a class="btn-primary bb-go" href="${esc(it.url)}" target="_blank" rel="noopener"><span>온비드에서 입찰하기</span>${it.min ? `<small>최저 ${won(it.min)}</small>` : ''}</a>
 </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

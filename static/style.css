@@ -1487,3 +1487,7 @@ body[data-mode="re"] .card2 .badges{order:3;margin-top:6px}
 body[data-mode="re"] .card2 .badges .badge{background:none!important;border:0!important;padding:0!important;font-size:12px;font-weight:600;color:var(--muted)}
 body[data-mode="re"] .card2 .badges .badge-red{color:var(--red)}
 body[data-mode="re"] .card2 .badges{margin-top:4px}
+/* 상세: 회차 그래프 · 하단 고정 버튼(가격 함께) */
+.rd-chart{display:block;width:100%;height:auto;margin:6px 0 2px}
+.bottom-bar .bb-go{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;gap:2px;padding-top:6px;padding-bottom:6px}
+.bottom-bar .bb-go small{font-size:11.5px;font-weight:600;opacity:.75;font-variant-numeric:tabular-nums}
