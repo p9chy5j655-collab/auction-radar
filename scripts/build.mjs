@@ -1054,10 +1054,10 @@ function placeOf(it) {
 }
 
 // 물건마다 달라지는 해설 3줄: 값, 다음 회차·시세, 같은 종류 낙찰 수준·주의점 (사실만, 단정하지 않게)
-let RES_BENCH = new Map();
+let RES_BENCH = new Map(), RES_LIST = new Map();
 function setResBench(results) {
-  RES_BENCH = new Map();
-  const add = (k, r) => { if (!RES_BENCH.has(k)) RES_BENCH.set(k, []); RES_BENCH.get(k).push(r.rate); };
+  RES_BENCH = new Map(); RES_LIST = new Map();
+  const add = (k, r) => { if (!RES_BENCH.has(k)) { RES_BENCH.set(k, []); RES_LIST.set(k, []); } RES_BENCH.get(k).push(r.rate); RES_LIST.get(k).push(r); };
   for (const r of results || []) {
     if (!r.rate || !r.cat) continue;
     if (r.cat === 'goods' || r.cat === 'car') { add(`g:${r.sub || r.cat}`, r); continue; }
@@ -1080,6 +1080,18 @@ function bidRange(it) {
   const lo = Math.max(it.min, Math.round((it.appr * b.q1) / 100 / 1e4) * 1e4), hi = Math.round((it.appr * b.q3) / 100 / 1e4) * 1e4;
   const where = it.min > hi ? '지금 최저가가 보통 낙찰 범위보다 높아요.' : it.min >= Math.round((it.appr * b.q1) / 100) ? '지금 최저가가 보통 낙찰 범위 안이에요.' : '보통은 최저가보다 높게 써야 낙찰돼요.';
   return `<div class="bidrange"><b class="rounds-h">얼마 쓰면 낙찰될까</b><p>최근 2주 ${esc(area + what)} ${b.n}건은 감정가의 <b>${b.q1}~${b.q3}%</b>에 낙찰됐어요(중간 ${b.med}%).</p>${hi > it.min ? `<div class="br-row"><span>이 물건이면</span><b>${won(lo)} ~ ${won(hi)}</b></div>` : ''}<small>${where} 실제 입찰가는 물건 상태와 권리 관계를 보고 정하세요. 참고용이에요.</small></div>`;
+}
+// 비슷한 물건 최근 낙찰 (크림 '체결 거래'처럼): 같은 종류(부동산은 같은 시도 먼저) 최근 5건
+function recentDeals(it) {
+  const keys = (it.cat === 'goods' || it.cat === 'car') ? [`g:${it.sub || it.cat}`] : [`re:${it.cat}:${SD_SHORT(it.sd)}`, `re:${it.cat}`];
+  let k = keys.find((x) => (RES_LIST.get(x) || []).length >= 3); if (!k) return '';
+  const list = [...RES_LIST.get(k)].filter((r) => r.price > 0).sort((a, b) => String(b.dt || '').localeCompare(String(a.dt || ''))).slice(0, 5);
+  if (list.length < 3) return '';
+  const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
+  const area = k.split(':').length === 3 && it.sd ? `${SD_SHORT(it.sd)} ` : '';
+  const d = (t) => { if (!t) return '-'; const x = new Date(new Date(t).getTime() + 9 * 3600e3); return `${String(x.getUTCFullYear()).slice(2)}.${String(x.getUTCMonth() + 1).padStart(2, '0')}.${String(x.getUTCDate()).padStart(2, '0')}`; };
+  const short = (t) => { const v = String(t || '').replace(/\s*\(.*$/, ''); return v.length > 18 ? v.slice(0, 17) + '…' : v; };
+  return `<div class="deals"><b class="rounds-h">최근 낙찰 · ${esc(area + what)}</b><table class="trades deals-t"><thead><tr><th>날짜</th><th>물건</th><th class="r">낙찰가</th></tr></thead><tbody>${list.map((r) => `<tr><td>${d(r.dt)}</td><td>${esc(short(r.t))}${r.bidders ? `<small>${r.bidders}명 입찰</small>` : ''}</td><td class="r"><b>${won(r.price)}</b>${r.rate ? `<small class="${r.rate > 100 ? 'up' : ''}">감정가의 ${r.rate}%</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 // 회차별 최저가 선 그래프 (크림 시세 그래프처럼): 감정가 → 지금 → 유찰 시. 지난 값은 실선, 앞으로는 점선
 function roundsChart(it) {
@@ -1570,6 +1582,7 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 </div>
 </div>
 ${bidRange(it)}
+${recentDeals(it)}
 ${it.next && it.next.length ? `<div class="rounds" aria-label="회차별 최저 입찰가"><b class="rounds-h">회차별 최저 입찰가</b>${roundsChart(it)}<div class="rounds-row">${it.appr ? `<div class="rd past"><span>감정가</span><b>${won(it.appr)}</b></div>` : ''}<div class="rd now"><span>지금 · ${esc(kdate(it.en).replace(/\s.*$/, ''))}</span><b>${won(it.min)}</b>${it.rate ? `<em>${it.rate}%</em>` : ''}</div>${it.next.slice(0, 2).map((n) => `<div class="rd"><span>유찰 시 · ${esc(kdate(n.en).replace(/\s.*$/, ''))}</span><b>${won(n.min)}</b>${n.rate ? `<em>${n.rate}%</em>` : ''}</div>`).join('')}</div><small>유찰되면 이 일정·가격으로 다시 나와요.</small></div>` : ''}
 ${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
