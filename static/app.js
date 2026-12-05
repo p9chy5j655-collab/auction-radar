@@ -5,6 +5,7 @@
   var $ = function (id) { return document.getElementById(id) || DUMMY; };
   var MODE = document.body.getAttribute('data-mode') || 'goods'; // goods: 동산·차량 구경, re: 부동산
   var allItems = [];
+  var SINCE = {}, sinceN = 0, sinceDone = false;
   var PAGE = 24; // PC 3열·4열 모두 줄이 딱 맞게
   var CAT = { home: '아파트·주택', shop: '상가·업무', land: '토지', etc: '기타 부동산', goods: '동산', car: '차량' };
   var SUB = { right: '주식·채권·권리', gold: '금·귀금속', luxury: '명품·시계', elec: '전자기기', machine: '기계·장비', living: '생활·가구', stock: '재고·원자재', goods_etc: '기타 동산', car: '자동차', bike: '오토바이', heavy: '중장비·선박' };
@@ -275,19 +276,48 @@
     if (MODE === 'goods') t.push({ id: 'cheap', label: '시세보다 낮게', head: '같은 단지 실거래가보다 낮게 시작하는 아파트', sub: '최저가가 같은 단지 비슷한 면적 실거래 중간값의 85% 이하예요.', hidden: true });
     if (cond) t.unshift({ id: 'cond', label: '맞춤', head: '나에게 맞는 물건', sub: '' });
     if (afP) t.unshift({ id: 'afford', label: '내 예산', head: '내 돈으로 살 수 있는 물건', sub: '부동산은 대출 규칙(LTV·DSR)까지, 동산은 현금으로, 차는 ' + (afP.carLoan ? '신용대출(5년)까지 더해' : '현금으로(취득세 약 7% 포함)') + ' 계산했어요. 실제 대출 한도는 심사에서 더 적을 수 있어요.' });
+    if (sinceN) t.push({ id: 'since', label: '새 물건 ' + sinceN, head: '지난 방문 이후 새로 올라온 물건', sub: '이 기기에서 마지막으로 본 뒤 온비드에 새로 올라온 물건이에요.', hidden: true });
     var n = allItems.filter(function (i) { return liked[i.id]; }).length;
     if (n || st.tab === 'liked') t.push({ id: 'liked', label: '관심 ' + n, head: '관심 등록한 물건', sub: '동산·부동산 모두 모아 보여드려요. 마감이 지나면 사라져요.' });
     return t;
   }
 
+
+  // ---------- 지난 방문 이후 새 물건 ----------
+  // 지난 방문 때 본 물건 목록(짧은 지문)을 기기에만 저장해 두고, 다시 오면 그 뒤 새로 올라온 물건을 세요.
+  function hid(id) { var h = 5381; for (var i = 0; i < id.length; i++) h = ((h << 5) + h + id.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function calcSince(items) {
+    try {
+      var ss = sessionStorage.getItem('ar_since');
+      if (ss) { JSON.parse(ss).forEach(function (id) { SINCE[id] = 1; }); }
+      else {
+        var prev = JSON.parse(localStorage.getItem('ar_visit') || 'null');
+        if (prev && prev.h && Date.now() - prev.t > 30 * 60e3) {
+          var seen = {}; prev.h.split(',').forEach(function (x) { seen[x] = 1; });
+          var ids = items.filter(function (i) { return !seen[hid(i.id)]; }).map(function (i) { return i.id; });
+          ids.forEach(function (id) { SINCE[id] = 1; });
+          sessionStorage.setItem('ar_since', JSON.stringify(ids));
+        }
+        if (!prev || Date.now() - prev.t > 30 * 60e3) localStorage.setItem('ar_visit', JSON.stringify({ t: Date.now(), h: items.map(function (i) { return hid(i.id); }).join(',') }));
+      }
+    } catch (e) {}
+    sinceN = Object.keys(SINCE).length;
+    if (sinceN > 0 && sinceN < items.length * 0.9) setTimeout(sinceBar, 0); else { SINCE = {}; sinceN = 0; }
+  }
+  function sinceBar() {
+    var tail = $('heroTail'); if (!tail || document.querySelector('.since-bar')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'since-bar'; b.setAttribute('data-go', 'since');
+    b.innerHTML = '<span>지난 방문 이후 새 물건</span><b>' + sinceN.toLocaleString() + '건</b><i aria-hidden="true">→</i>';
+    tail.insertBefore(b, tail.firstChild);
+  }
   function filtered() {
     var q = st.q.trim().toLowerCase();
     // 관심·맞춤은 화면(구경/부동산)과 상관없이 모든 물건에서 찾아요 ('내가 살 집'을 구경 화면에서 골라도 집이 나오게)
-    var source = (st.tab === 'liked' || st.tab === 'cond' || st.tab === 'afford' || MODE === 'goods') ? allItems : data.items;
+    var source = (st.tab === 'liked' || st.tab === 'since' || st.tab === 'cond' || st.tab === 'afford' || MODE === 'goods') ? allItems : data.items;
     var hideRights = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked';
     // 구경 화면의 '전체'는 동산·차량만. 부동산은 부동산 칩·부동산 진열 줄의 '전체'로만 보여요
     var RE_TABS = ['halfre', 'under1', 'metro', 'cheap'];
-    var goodsOnly = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked' && st.tab !== 'cond' && st.tab !== 'afford' && RE_TABS.indexOf(st.tab) === -1;
+    var goodsOnly = MODE === 'goods' && st.cat === 'all' && !q && st.tab !== 'liked' && st.tab !== 'since' && st.tab !== 'cond' && st.tab !== 'afford' && RE_TABS.indexOf(st.tab) === -1;
     var qv = q ? qVariants(q) : null, pq = q ? parseQ(st.q) : null;
     var list = source.filter(function (it) {
       if (hideRights && isRight(it)) return false;
@@ -308,6 +338,7 @@
         case 'closing': return hoursLeft(it) <= 48;
         case 'odd': return isOdd(it);
         case 'liked': return !!liked[it.id];
+        case 'since': return !!SINCE[it.id];
         case 'cond': return matchesCond(it, cond);
         case 'afford': return !isRight(it) && (!st.aft || st.aft === 'all' || afType(it) === st.aft) && afPass(it);
         default: return true;
@@ -1060,6 +1091,7 @@
     else if (ds.like) {
       if (liked[ds.like]) delete liked[ds.like]; else { liked[ds.like] = Date.now(); toast('관심 물건에 담았어요.'); }
       store.set('ar_liked', liked); render();
+      if (window.ARLikeHook) window.ARLikeHook(ds.like, !!liked[ds.like]);
     } else if (ds.share) {
       share(data.items.filter(function (i) { return i.id === ds.share; })[0]);
     } else if (ds.hot) {
@@ -1131,6 +1163,7 @@
   function setData(d) {
     d.items = d.items.filter(function (i) { return !(i.en && new Date(i.en).getTime() < Date.now()); });
     allItems = d.items;
+    if (!sinceDone) { sinceDone = true; calcSince(d.items); }
     data = Object.assign({}, d, { items: d.items.filter(function (i) { return MODE === 'goods' ? isGx(i) : !isGx(i); }) });
     // 결과: 구경 화면은 동산·차량 결과를 먼저, 없으면 전체
     var gRes = (d.results || []).filter(isGx);

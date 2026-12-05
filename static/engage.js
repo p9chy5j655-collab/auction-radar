@@ -167,4 +167,48 @@
   }
   function boot() { catTabs(); itemPage(); recentStrip(); nearRow(); quizTeaser(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
+  // ---------- 관심 담으면: 알림 켠 기기는 바로 서버와 맞추고, 아니면 한 번만 알림을 권해요 ----------
+  window.ARLikeHook = function (id, on) {
+    var P = window.ARPush; if (!P) return;
+    P.current().then(function (s) {
+      if (s) { P.sync(); return; }
+      if (!on || ls('ar_likeask', 0)) return;
+      lsSet('ar_likeask', Date.now());
+      var ios = /iphone|ipad|ipod/i.test(navigator.userAgent), sa = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      if (!P.supported() && !(ios && !sa)) return;
+      nudge(ios && !sa ? '홈 화면에 추가하면 값이 내려갈 때 알림을 받을 수 있어요.' : '이 물건 값이 내려가거나 마감 전날이면 알려드릴까요?',
+        ios && !sa ? null : '알림 받기', function (b) { b.disabled = true; P.subscribe().then(function (r) { b.closest('.nudge').remove(); if (r && r.ok) flash('알림을 켰어요. 관심 물건 소식을 보내드려요.'); }); });
+    });
+  };
+  function nudge(text, btn, fn) {
+    var old = document.querySelector('.nudge'); if (old) old.remove();
+    var d = document.createElement('div'); d.className = 'nudge'; d.setAttribute('role', 'status');
+    d.innerHTML = '<span>' + text + '</span>' + (btn ? '<button type="button" class="nd-go">' + btn + '</button>' : '') + '<button type="button" class="nd-x" aria-label="닫기">×</button>';
+    document.body.appendChild(d);
+    d.querySelector('.nd-x').onclick = function () { d.remove(); };
+    if (btn) d.querySelector('.nd-go').onclick = function () { fn(this); };
+    setTimeout(function () { if (d.isConnected) d.remove(); }, 12000);
+  }
+  function flash(t) { nudge(t, null); }
+
+  // ---------- 두 번째 방문부터: 홈 화면에 추가 안내 (한 번 닫으면 30일 동안 안 보여요) ----------
+  var bip = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); bip = e; installCard(); });
+  try { if (!sessionStorage.getItem('ar_vs')) { sessionStorage.setItem('ar_vs', 1); lsSet('ar_visits', (ls('ar_visits', 0) || 0) + 1); } } catch (e) {}
+  function installCard() {
+    if ((ls('ar_visits', 0) || 0) < 2) return;
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+    if (Date.now() - (ls('ar_a2hs_x', 0) || 0) < 30 * 86400e3) return;
+    var tail = document.getElementById('heroTail'); if (!tail || document.querySelector('.a2hs')) return;
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/CriOS|FxiOS|KAKAOTALK|NAVER/i.test(navigator.userAgent);
+    if (!bip && !ios) return;
+    var c = document.createElement('div'); c.className = 'a2hs';
+    c.innerHTML = '<div><b>공매24를 앱처럼 쓰기</b><span>' + (bip ? '홈 화면에 추가하면 바로 열리고 알림도 받을 수 있어요.' : '아래 공유 버튼 → ‘홈 화면에 추가’를 누르면 앱처럼 열리고 알림도 받을 수 있어요.') + '</span></div>' +
+      (bip ? '<button type="button" class="a2-go">추가</button>' : '') + '<button type="button" class="a2-x" aria-label="닫기">×</button>';
+    tail.appendChild(c);
+    c.querySelector('.a2-x').onclick = function () { lsSet('ar_a2hs_x', Date.now()); c.remove(); };
+    if (bip) c.querySelector('.a2-go').onclick = function () { bip.prompt(); bip.userChoice.then(function () { c.remove(); bip = null; }); };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installCard); else setTimeout(installCard, 0);
 })();

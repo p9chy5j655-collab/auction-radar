@@ -19,9 +19,9 @@ function json(obj, status = 200) {
   });
 }
 
-async function readJson(env, request) {
-  // 배포된 사이트의 data/changes.json을 그대로 읽어요 (같은 사이트 안이라 ASSETS로 바로)
-  const url = new URL('/data/changes.json', request.url);
+async function readJson(env, request, file = '/data/changes.json') {
+  // 배포된 사이트의 data 파일을 그대로 읽어요 (같은 사이트 안이라 ASSETS로 바로)
+  const url = new URL(file, request.url);
   try {
     if (env.ASSETS) {
       const res = await env.ASSETS.fetch(new Request(url.toString(), { headers: { 'Cache-Control': 'no-cache' } }));
@@ -46,6 +46,7 @@ export async function onRequestPost(context) {
   try { body = (await request.json()) || {}; } catch { body = {}; }
   const changes = await readJson(env, request).catch(() => null);
   if (!changes || !changes.generatedAt) return json({ ok: false, error: 'no_changes' }, 200);
+  changes._sold = await readJson(env, request, '/data/sold.json').catch(() => null) || {};
 
   const last = await kv.get('state:lastBuild');
   if (!body.force && last === changes.generatedAt) {
@@ -193,6 +194,19 @@ function buildMessages(rec, changes) {
         url: `${SITE}/item/${encodeURIComponent(d.id)}`,
         tag: 'drop-' + d.id
       }
+    });
+  }
+
+  // 관심 물건 결과: 낙찰됐으면 얼마에 팔렸는지, 유찰됐으면 다음 회차 안내 (물건마다 한 번, 최근 3일 결과만)
+  const since3 = new Date(Date.now() - 3 * 86400e3 + 9 * 3600e3).toISOString().slice(0, 10);
+  const res = Object.keys(liked).filter((id) => changes._sold && changes._sold[id] && !sent['res-' + id] && (changes._sold[id][4] || '') >= since3);
+  res.forEach((id) => mark('res-' + id));
+  if (res.length) {
+    const id = res[0], r = changes._sold[id], more = res.length > 1 ? ` 외 ${res.length - 1}건` : '';
+    msgs.push({
+      payload: r[6]
+        ? { title: '관심 물건이 유찰됐어요', body: `${short(r[5])} · 다음 회차에 더 낮은 값으로 다시 나올 수 있어요${more}`, url: `${SITE}/item/${encodeURIComponent(id)}`, tag: 'res-' + id }
+        : { title: '관심 물건 낙찰 결과가 나왔어요', body: `${short(r[5])} ${won(r[0])}${r[2] ? ` (감정가의 ${r[2]}%)` : ''}${r[3] ? ` · ${r[3]}명 입찰` : ''}${more}`, url: `${SITE}/item/${encodeURIComponent(id)}`, tag: 'res-' + id }
     });
   }
 
