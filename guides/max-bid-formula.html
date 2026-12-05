@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<script>if(/\.pages\.dev$/.test(location.hostname))location.replace("https://gongmae24.com"+location.pathname+location.search+location.hash)</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>공매 최대 입찰가, 감정가가 아니라 시세에서 거꾸로 계산합니다 | 공매24</title>
+<meta name="description" content="공매에서 손해 보지 않는 최대 입찰가를 구하는 공식과 비용 항목(취득세·등기비·수리비·명도비·보유비용)을 정리했습니다. 아파트와 상가 계산 예시, 민감도 표, 흔한 실수까지 실제 숫자로 확인하세요.">
+<link rel="canonical" href="https://gongmae24.com/guides/max-bid-formula">
+<meta property="og:type" content="article">
+<meta property="og:title" content="공매 최대 입찰가, 감정가가 아니라 시세에서 거꾸로 계산합니다">
+<meta property="og:description" content="공매에서 손해 보지 않는 최대 입찰가를 구하는 공식과 비용 항목(취득세·등기비·수리비·명도비·보유비용)을 정리했습니다. 아파트와 상가 계산 예시, 민감도 표, 흔한 실수까지 실제 숫자로 확인하세요.">
+<meta property="og:url" content="https://gongmae24.com/guides/max-bid-formula">
+<meta property="og:image" content="https://gongmae24.com/og.png">
+<meta property="og:site_name" content="공매24">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F3EFE7">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../style.css?v=mxaw3fdg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://gongmae24.com/"},{"@type":"ListItem","position":2,"name":"공매 가이드","item":"https://gongmae24.com/guides/"},{"@type":"ListItem","position":3,"name":"공매 최대 입찰가, 감정가가 아니라 시세에서 거꾸로 계산합니다","item":"https://gongmae24.com/guides/max-bid-formula"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"공매 최대 입찰가, 감정가가 아니라 시세에서 거꾸로 계산합니다","description":"공매에서 손해 보지 않는 최대 입찰가를 구하는 공식과 비용 항목(취득세·등기비·수리비·명도비·보유비용)을 정리했습니다. 아파트와 상가 계산 예시, 민감도 표, 흔한 실수까지 실제 숫자로 확인하세요.","inLanguage":"ko","datePublished":"2026-11-29","dateModified":"2026-11-29","mainEntityOfPage":"https://gongmae24.com/guides/max-bid-formula","author":{"@type":"Organization","name":"공매24"},"publisher":{"@type":"Organization","name":"공매24"}}</script></head>
+<body>
+<div class="app">
+<div class="topbar">
+<a class="icon-btn" href="/" aria-label="홈으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<span class="topbar-title">공매 가이드</span>
+<span style="width:44px"></span>
+</div>
+<nav class="crumbs" aria-label="위치"><a href="/">홈</a> <span aria-hidden="true">›</span> <a href="./">공매 가이드</a> <span aria-hidden="true">›</span> <span>입찰 전략</span></nav>
+
+<header class="guide-hero">
+<p class="kicker">입찰 전략 · 10/25 · 2026-11-29 기준</p>
+<h1>공매 최대 입찰가, 감정가가 아니라 시세에서 거꾸로 계산합니다</h1>
+<p>공매에서 손해 보지 않는 최대 입찰가를 구하는 공식과 비용 항목(취득세·등기비·수리비·명도비·보유비용)을 정리했습니다. 아파트와 상가 계산 예시, 민감도 표, 흔한 실수까지 실제 숫자로 확인하세요.</p>
+<nav class="toc" aria-label="목차"><a href="#s1">1. 공식부터: 시세에서 거꾸로</a><a href="#s2">2. 비용 항목을 빠뜨리지 않기</a><a href="#s3">3. 아파트 계산 예시</a><a href="#s4">4. 상가 계산 예시</a><a href="#s5">5. 민감도: 무엇이 입찰가를 가장 많이 깎나</a><a href="#s6">6. 감정가 대비 비율은 왜 기준이 못 되나</a><a href="#s7">7. 흔한 실수 4가지</a><a href="#s8">8. 자주 묻는 질문</a><a href="#s9">공매24에서 이어서 보기</a></nav>
+</header>
+
+<article class="article" id="intro">
+<p>공매 화면에는 “감정가의 46%”, “감정가의 30%” 같은 숫자가 큼직하게 뜹니다. 이 숫자는 눈길을 끌지만, <strong>입찰가를 정하는 기준이 될 수 없습니다.</strong> 감정가는 감정평가사가 본 값이고, 내가 되팔 때 받는 가격은 시세입니다. 둘이 벌어지는 경우가 많습니다.</p>
+<p>입찰가는 “얼마에 낙찰될까”가 아니라 <strong>“얼마까지 써도 손해가 아닐까”</strong> 에서 출발해야 합니다. 이 글은 그 계산을 공식으로 정리합니다.</p>
+</article>
+<article class="article">
+<h2 id="s1">1. 공식부터: 시세에서 거꾸로</h2>
+<blockquote><p><strong>최대 입찰가 = (예상 매도가 × (1 − 목표 이익률) − 수리비 − 명도비 − 보유비용) ÷ (1 + 취득세율 + 등기·법무비율)</strong></p></blockquote>
+<p>순서대로 뜻을 풀면 이렇습니다.</p>
+<ol><li>팔 때 받을 수 있는 가격(시세)을 정합니다.</li><li>원하는 이익률을 곱해 뺍니다. “시세의 85%에 사서 15%를 남긴다”는 뜻입니다.</li><li>수리비, 명도비, 보유비용 같은 <strong>고정비</strong>를 뺍니다.</li><li>남은 금액을 세금·등기비 비율로 나눕니다. 이 비용은 낙찰가에 비례해 붙기 때문에 마지막에 나눠야 정확합니다.</li></ol>
+<p>이 공식은 공매24 물건 상세의 “최대 입찰가 거꾸로 계산”과 같은 구조입니다. 화면에서 예상 매도가·이익률·세율·수리비·명도비를 넣으면 손해 보지 않는 상한이 나옵니다.</p>
+</article>
+<article class="article">
+<h2 id="s2">2. 비용 항목을 빠뜨리지 않기</h2>
+<div class="gtable"><table><thead><tr><th>비용</th><th>기준</th><th>놓치면</th></tr></thead><tbody><tr><td>취득세</td><td>주택 1~3%(중과 8·12%), 상가·토지·오피스텔 4.6%, 자동차 7%</td><td>수백만~수천만 원</td></tr><tr><td>등기·법무비</td><td>낙찰가의 0.3~0.5%, 말소 건수에 따라</td><td>수십만 원</td></tr><tr><td>국민주택채권</td><td>시가표준액 기준, 즉시 매도 시 할인 손실</td><td>수십만 원</td></tr><tr><td>수리·원상복구</td><td>현장 상태</td><td>수백만 원</td></tr><tr><td>명도·이사비</td><td>점유자 협의 또는 소송</td><td>수백만~수천만 원</td></tr><tr><td>보유비용</td><td>대출 이자, 관리비, 공실 기간</td><td>월 단위로 누적</td></tr><tr><td>양도 비용</td><td>중개보수, 양도세</td><td>이익을 갉아먹음</td></tr></tbody></table></div>
+<p>특히 <strong>보유비용</strong>을 빼먹는 경우가 많습니다. 낙찰부터 매도까지 6개월이 걸리고 대출 이자가 연 5%라면, 4억 원 기준 1,000만 원입니다. 이 돈은 아무리 싸게 사도 나가는 돈입니다.</p>
+</article>
+<article class="article">
+<h2 id="s3">3. 아파트 계산 예시</h2>
+<ul><li>시세 4억 원, 목표 이익 15%, 취득세 1.1%(6억 이하·85㎡ 이하·1주택), 등기·법무 0.4%</li><li>수리비 500만 원, 명도비 300만 원</li></ul>
+<p>계산은 이렇습니다.</p>
+<ol><li>4억 × (1 − 0.15) = <strong>3억 4,000만 원</strong></li><li>3억 4,000만 − 800만 = <strong>3억 3,200만 원</strong></li><li>3억 3,200만 ÷ (1 + 0.011 + 0.004) = 3억 3,200만 ÷ 1.015 ≈ <strong>3억 2,709만 원</strong></li></ol>
+<p>최대 입찰가는 약 <strong>3억 2,700만 원</strong>입니다. 만약 이 물건의 최저 입찰가가 2억 8,000만 원이라면 4,700만 원의 여유가 있고, 그 범위 안에서 경쟁을 예상해 금액을 정합니다.</p>
+</article>
+<article class="article">
+<h2 id="s4">4. 상가 계산 예시</h2>
+<ul><li>시세 6억 원, 목표 이익 12%, 취득세 4.6%, 등기·법무 0.5%</li><li>수리·원상복구 2,000만 원, 명도비 1,000만 원</li></ul>
+<ol><li>6억 × 0.88 = <strong>5억 2,800만 원</strong></li><li>5억 2,800만 − 3,000만 = <strong>4억 9,800만 원</strong></li><li>4억 9,800만 ÷ 1.051 ≈ <strong>4억 7,383만 원</strong></li></ol>
+<p>같은 6억 시세라도 상가는 취득세가 4.6%라서, 주택(1.1%)보다 세금만 2,100만 원 더 나갑니다. 상가 입찰가를 주택 기준으로 계산하면 정확히 그만큼 과대평가됩니다.</p>
+</article>
+<article class="article">
+<h2 id="s5">5. 민감도: 무엇이 입찰가를 가장 많이 깎나</h2>
+<div class="gtable"><table><thead><tr><th>조건 변화</th><th>최대 입찰가 변화(4억 아파트 기준)</th></tr></thead><tbody><tr><td>취득세 1.1% → 4.6%(상가화)</td><td>약 1,100만 원 감소</td></tr><tr><td>수리비 500만 → 1,500만</td><td>약 985만 원 감소</td></tr><tr><td>명도 6개월 지연(보유비용 1,000만)</td><td>약 985만 원 감소</td></tr><tr><td>목표 이익 15% → 20%</td><td>약 1,970만 원 감소</td></tr><tr><td>공실 6개월(월 200만)</td><td>약 1,182만 원 감소</td></tr></tbody></table></div>
+<p>보시다시피 <strong>목표 이익률</strong>과 <strong>기간 비용</strong>이 가장 크게 작용합니다. “얼마에 낙찰되느냐”보다 “얼마에 팔리고, 얼마나 빨리 팔리느냐”가 수익을 결정합니다.</p>
+</article>
+<article class="article">
+<h2 id="s6">6. 감정가 대비 비율은 왜 기준이 못 되나</h2>
+<p>감정가의 30%라도 시세가 감정가의 20%라면 손해입니다. 반대로 감정가의 90%라도 시세가 감정가의 120%라면 남는 장사입니다.</p>
+<p>공매24가 집계한 최근 2주 낙찰 사례를 보면, 동산·차량 38건 중 26건은 2명 이상이 경쟁했습니다. 물건 상세 화면의 같은 종류 낙찰 통계에서 감정가의 95~143%(중간 102%)처럼 감정가를 넘는 범위가 표시되기도 합니다. 감정가보다 비싸게 팔리는 물건이 적지 않다는 뜻이고, “감정가보다 싸면 무조건 이득”이 성립하지 않는 이유입니다.</p>
+</article>
+<article class="article">
+<h2 id="s7">7. 흔한 실수 4가지</h2>
+<ol><li><strong>감정가를 시세로 착각합니다.</strong> 감정가는 평가 시점과 방법에 따라 시세와 벌어집니다. 주변 실거래가를 따로 확인하세요.</li><li><strong>취득세를 낙찰가의 1%로 계산합니다.</strong> 상가·토지·오피스텔은 4.6%, 다주택자는 8~12%입니다. 물건 종류와 내 주택 수를 먼저 확인하세요.</li><li><strong>명도비를 0으로 둡니다.</strong> 점유자가 있으면 반드시 넣어야 합니다. 공고에 “명도 책임: 낙찰자”라고 적혀 있으면 확정 비용으로 보세요.</li><li><strong>경쟁을 무시합니다.</strong> 최대 입찰가까지 쓸 수 있다는 것과 그 가격에 낙찰된다는 것은 다릅니다. 인기 물건은 상한에 가깝게 올라옵니다.</li></ol>
+</article>
+<article class="article">
+<h2 id="s8">8. 자주 묻는 질문</h2>
+<p><strong>Q. 목표 이익률은 몇 %로 잡아야 하나요?</strong> 정답은 없습니다. 다만 수리·명도·보유비용을 모두 넣고도 남는 이익이어야 합니다. 초보라면 15~20%를 잡고, 예상보다 오래 걸릴 경우를 대비해 예비비를 더 두는 편이 안전합니다.</p>
+<p><strong>Q. 계산기 값이 실제 낙찰가와 너무 다릅니다.</strong> 계산기는 “손해 보지 않는 상한”을 알려 줄 뿐, 낙찰가를 예측하지 않습니다. 경쟁이 붙으면 상한에 가까워지고, 유찰되면 최저가 근처에서 끝납니다.</p>
+<p><strong>Q. 대출 이자도 넣어야 하나요?</strong> 넣어야 합니다. 잔금을 대출로 내고 6개월 뒤에 팔 계획이라면, 그 이자가 수익에서 빠집니다. 공매는 잔금 기한이 짧아 대출 일정이 빡빡하니, 금융기관 사전 상담을 먼저 받으세요.</p>
+</article>
+<article class="article">
+<h2 id="s9">공매24에서 이어서 보기</h2>
+<ul><li><a href="https://gongmae24.com/realestate">부동산 공매 모아보기: 최대 입찰가 계산기</a> — 시세 비교와 손해 보지 않는 상한 계산</li><li><a href="https://gongmae24.com/guide">공매가 처음이라면: 최대 입찰가, 이렇게 정하세요</a></li><li><a href="https://gongmae24.com">공매24 홈</a> — 오늘 마감·반값 물건 확인</li></ul>
+</article>
+<article class="article">
+<h2 id="s10">참고한 자료</h2>
+<ul><li>지방세법 제11조(취득세율), 2026-11-29 확인</li><li>온비드, 「낙찰 후 절차」·물건 상세의 취득세·등기비 안내, 2026-11-29 확인</li><li>공매24 「공매가 처음이라면 — 최대 입찰가」 및 물건 상세 계산기, 2026-11-29 확인</li><li>공매24 최근 2주 낙찰 통계(동산·차량 38건, 감정가의 95~143%, 중간 102%), 2026-11-29 21:10 기준</li></ul>
+<p>이 글은 일반 정보이며 투자 권유가 아닙니다. 세율·비용·시세는 개인 상황과 시점에 따라 달라지므로, 실제 입찰 전 세무사·법무사 확인을 권합니다.</p>
+</article>
+
+<nav class="guide-pager" aria-label="이전·다음 가이드">
+<a class="prev" href="./small-budget-practice"><small>← 이전 가이드</small><b>100만 원 이하 공매로 연습하는 법, 보증금 10만 원이면 시작됩니다</b></a>
+<a class="next" href="./auction-sites-kamco-onbid"><small>다음 가이드 →</small><b>경매·공매 사이트 어디서 보나: 법원경매정보와 캠코 온비드, 무엇이 다른가</b></a>
+</nav>
+<script>try{var r=JSON.parse(localStorage.getItem('ar_gread')||'{}');r["max-bid-formula"]=1;localStorage.setItem('ar_gread',JSON.stringify(r));}catch(e){}</script>
+<nav class="guide-links" aria-label="공매 가이드 전체" style="margin:14px 16px 0">
+<a href="./">공매 가이드 25편 전체 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/guide">초보 가이드: 공매 5단계<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/realestate">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+</nav>
+
+<p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+<p class="src-note">데이터 출처: 공공데이터포털(data.go.kr) · 한국자산관리공사(캠코) 온비드 OpenAPI · 국토교통부 실거래가 공개시스템(아파트·연립다세대·단독/다가구·오피스텔·상업업무용·토지 매매) · 국토교통부 건축물대장(건축HUB) 표제부<br>물건 사진 출처: 한국자산관리공사 온비드(onbid.co.kr) 공고 원문</p>
+
+<nav class="bottom-nav five" aria-label="하단 메뉴">
+<a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>구경</a>
+<a href="/realestate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
+<a href="/?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
+<a href="/#alert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>맞춤</a>
+<a href="/guides/" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+</nav>
+</div>
+<script src="/lang.js?v=mxaw3fdg" defer></script>
+<script src="/feedback.js?v=mxaw3fdg" defer></script>
+<script src="/engage.js?v=mxaw3fdg" defer></script>
+</body>
+</html>
