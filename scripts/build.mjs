@@ -2301,19 +2301,24 @@ async function main() {
     // 검색로봇이 '무슨 문서부터 볼지'를 정할 때 품질 문서가 먼저 잡히게 하려는 목적이에요.
     const urlTag = (u) => { const m = modOf.has(u) ? modOf.get(u) : today0; return `<url><loc>${esc(u)}</loc>${/^\d{4}-\d{2}-\d{2}$/.test(m) ? `<lastmod>${m}</lastmod>` : ''}</url>`; };
     const asUrlset = (list) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${list.map(urlTag).join('\n')}\n</urlset>\n`;
-    const coreUrls = urls.filter((u) => !u.includes('/item/'));
+    // 핵심(첫화면·가이드·소개 등 40여 개) / 동네 모아보기(/c/) / 물건 상세를 서로 다른 파일로 나눠요
+    const isColl = (u) => /\/c\/[^/]*$/.test(u) || /\/c\/$/.test(u);
+    const coreUrls = urls.filter((u) => !u.includes('/item/') && !isColl(u));
+    const collUrls = urls.filter(isColl);
     const itemUrls = urls.filter((u) => u.includes('/item/'));
     const SHARD = 1000;
     const shards = [];
     for (let i = 0; i < itemUrls.length; i += SHARD) shards.push(itemUrls.slice(i, i + SHARD));
     await fs.writeFile(path.join(DIST, 'sitemap-core.xml'), asUrlset(coreUrls));
+    await fs.writeFile(path.join(DIST, 'sitemap-collections.xml'), asUrlset(collUrls));
     const indexEntries = [`${SITE}/sitemap-core.xml`];
+    if (collUrls.length) indexEntries.push(`${SITE}/sitemap-collections.xml`);
     for (let i = 0; i < shards.length; i++) {
       const name = `sitemap-items-${i + 1}.xml`;
       await fs.writeFile(path.join(DIST, name), asUrlset(shards[i]));
       indexEntries.push(`${SITE}/${name}`);
     }
-    log(`사이트맵 인덱스: 핵심 ${coreUrls.length}개 + 물건 ${itemUrls.length}개(파일 ${shards.length}개)`);
+    log(`사이트맵 인덱스: 핵심 ${coreUrls.length}개 + 모아보기 ${collUrls.length}개 + 물건 ${itemUrls.length}개(파일 ${shards.length}개)`);
     await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexEntries.map((u) => `<sitemap><loc>${esc(u)}</loc><lastmod>${today0}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
     // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
     const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);
