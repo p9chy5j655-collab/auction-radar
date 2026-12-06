@@ -2297,7 +2297,24 @@ async function main() {
     for (const g of guides.list || []) modOf.set(`${SITE}/guides/${g.slug}`, String(g.updated || '').slice(0, 10));
     if (guides.list && guides.list.length) modOf.set(`${SITE}/guides/`, String(guides.list.map((g) => g.updated || '').sort().pop() || '').slice(0, 10));
     for (const x of ARC_SOLD) modOf.set(`${SITE}/item/${x.id}`, String(x.d || '').slice(0, 10));
-    await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => { const m = modOf.has(u) ? modOf.get(u) : today0; return `<url><loc>${esc(u)}</loc>${/^\d{4}-\d{2}-\d{2}$/.test(m) ? `<lastmod>${m}</lastmod>` : ''}</url>`; }).join('\n')}\n</urlset>\n`);
+    // 사이트맵 인덱스로 나눠요: 핵심·가이드(품질 문서)를 먼저 한 파일로, 물건은 1,000개씩.
+    // 검색로봇이 '무슨 문서부터 볼지'를 정할 때 품질 문서가 먼저 잡히게 하려는 목적이에요.
+    const urlTag = (u) => { const m = modOf.has(u) ? modOf.get(u) : today0; return `<url><loc>${esc(u)}</loc>${/^\d{4}-\d{2}-\d{2}$/.test(m) ? `<lastmod>${m}</lastmod>` : ''}</url>`; };
+    const asUrlset = (list) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${list.map(urlTag).join('\n')}\n</urlset>\n`;
+    const coreUrls = urls.filter((u) => !u.includes('/item/'));
+    const itemUrls = urls.filter((u) => u.includes('/item/'));
+    const SHARD = 1000;
+    const shards = [];
+    for (let i = 0; i < itemUrls.length; i += SHARD) shards.push(itemUrls.slice(i, i + SHARD));
+    await fs.writeFile(path.join(DIST, 'sitemap-core.xml'), asUrlset(coreUrls));
+    const indexEntries = [`${SITE}/sitemap-core.xml`];
+    for (let i = 0; i < shards.length; i++) {
+      const name = `sitemap-items-${i + 1}.xml`;
+      await fs.writeFile(path.join(DIST, name), asUrlset(shards[i]));
+      indexEntries.push(`${SITE}/${name}`);
+    }
+    log(`사이트맵 인덱스: 핵심 ${coreUrls.length}개 + 물건 ${itemUrls.length}개(파일 ${shards.length}개)`);
+    await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexEntries.map((u) => `<sitemap><loc>${esc(u)}</loc><lastmod>${today0}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
     // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
     const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);
     const rfc = (d) => { const t = new Date(d); return isNaN(t) ? new Date().toUTCString() : t.toUTCString(); };
