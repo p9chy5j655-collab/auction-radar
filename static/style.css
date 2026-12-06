@@ -1528,3 +1528,11 @@ body[data-mode="re"] .card2 .badges{margin-top:4px}
 .deals-t td a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .pre-links-nav{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px}
 .pre-links-nav a{padding:8px 12px;border:1px solid var(--line);border-radius:999px;font-size:14px;color:var(--ink);text-decoration:none}
+/* 광고 자리: '광고' 표시, 버튼과 떨어지게 위아래 여백, 자리 높이를 미리 잡아 화면 밀림 방지 */
+.ad-slot{display:block;margin:20px 0;padding:10px 0 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);min-height:280px}
+.ad-label{display:block;margin-bottom:6px;font-size:11px;color:var(--muted);letter-spacing:.02em}
+/* 진열장·카드: 사진이 있으면 뒤의 대체 아이콘을 숨기고(사진 위로 비치던 문제), 사진을 배경과 섞지 않아요 */
+.cv.art:has(> img.fgimg) > svg,.cv.art:has(> img.fgimg) > .art-ico{display:none}
+body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;background:#F4F4F4}
+/* 사진이 없을 때 보이는 대체 아이콘은 흑백으로(디자인 규칙) */
+.cv.art > svg,.cat2 i svg{filter:grayscale(1)}

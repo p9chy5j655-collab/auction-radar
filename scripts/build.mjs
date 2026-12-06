@@ -1,6 +1,7 @@
 // 공매24 빌드 스크립트
 // 온비드·실거래가 공공데이터를 받아 정적 사이트(dist/)를 만듭니다.
 // 인증키(DATA_GO_KR_KEY)가 없으면 예시 데이터로 만듭니다.
+import { loadAds, applyAds, adsTxt } from './ads.mjs';
 import fs from 'node:fs/promises';
 import fssync from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -1626,6 +1627,7 @@ ${risks.length ? `<ul class="risks">${risks.map(([h, d]) => { const gs = riskGui
 <span class="muted small push-msg" id="pushItemMsg" hidden></span>
 </section>
 ${G ? '' : bldCard(it)}
+${it.lowValue ? '' : '<!--AD:item_mid-->'}
 
 ${G ? goodsCards(it, kw, place) : ''}
 
@@ -1739,6 +1741,7 @@ ${it.lat ? `<button class="mini-btn" type="button" id="locBtn" data-lat="${it.la
 <div class="prep" id="checks"></div>
 </details>
 
+${it.lowValue ? '' : '<!--AD:item_end-->'}
 ${similar.length ? `<section class="card-block no-pad-x"><h2 class="pad-x">비슷한 물건</h2><div class="scroller">${simCards}</div></section>` : ''}
 ${it._coll ? `<a class="coll-link" href="${esc(it._coll.href)}"><span>${esc(it._coll.name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
 ${!G && it.sd && it.sgg ? `<section class="card-block sub-area"><h2>${esc(it.sgg)} 새 공매 알림</h2><p class="muted small">이 동네에 새 물건이 올라오면 알려 드려요. 무료, 언제든 끌 수 있어요.</p><button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify({ sggs: [`${SD_SHORT(it.sd)}|${it.sgg}`] }))}' data-label="${esc(it.sgg)} 새 공매">${esc(it.sgg)} 새 물건 알림 받기</button><p class="cond-msg" role="status" hidden></p></section>` : ''}
@@ -2358,6 +2361,20 @@ async function main() {
       }
     } };
     await walkHtml(DIST);
+  }
+  // 애드센스: config/ads.json 설정대로 head 코드·광고 자리·ads.txt를 넣거나(켜짐) 자리 표시만 지워요(꺼짐)
+  {
+    const ads = await loadAds(ROOT); let nAd = 0;
+    const walkAd = async (d) => { for (const e of await fs.readdir(d, { withFileTypes: true })) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) { await walkAd(f); continue; }
+      if (!e.name.endsWith('.html') || /^google|^naver/.test(e.name)) continue;
+      const h0 = await fs.readFile(f, 'utf8'); const h = applyAds(ads, h0, path.relative(DIST, f).split(path.sep).join('/'));
+      if (h !== h0) { await fs.writeFile(f, h); if (h.includes('class="ad-slot"')) nAd++; }
+    } };
+    await walkAd(DIST);
+    if (ads.client) await fs.writeFile(path.join(DIST, 'ads.txt'), adsTxt(ads));
+    log(`애드센스: ${ads.client ? `게시자 ID 있음, ads.txt 생성, ${ads.enabled ? `광고 켜짐(광고 자리 있는 페이지 ${nAd}개)` : '광고 꺼짐(심사용 코드만)'}` : '게시자 ID 없음(광고 자리 표시만 지움)'}`);
   }
   // Cloudflare Pages는 한 사이트에 파일 2만 개까지라 미리 확인해요 (공유 카드는 다음 단계에서 더해져요)
   { let n = 0; const walk = async (d) => { for (const e of await fs.readdir(d, { withFileTypes: true })) { if (e.isDirectory()) await walk(path.join(d, e.name)); else n++; } };

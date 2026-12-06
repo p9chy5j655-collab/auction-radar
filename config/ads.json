@@ -1,0 +1,6 @@
+{
+  "_설명": "애드센스는 이 파일 한 곳에서 켜요. client에 게시자 ID(ca-pub-로 시작, 공개 정보)를 넣으면 모든 페이지에 애드센스 코드와 ads.txt가 들어가요(신청·심사용). 승인 뒤 enabled를 true로 바꾸고 광고 단위 ID를 slots에 넣으면 정해 둔 자리에 '광고' 표시와 함께 나와요. slots가 비어 있으면 애드센스 화면의 자동 광고 설정을 따라요.",
+  "client": "",
+  "enabled": false,
+  "slots": { "item_mid": "", "item_end": "", "guide_mid": "", "stats_mid": "" }
+}
