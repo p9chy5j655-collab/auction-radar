@@ -696,12 +696,13 @@ async function fetchResults() {
 // 하루 호출 상한(BF_PER_DAY)을 따로 세고, 과거 범위가 비어 있으면(API가 지원 안 함) 멈추고 이유를 남겨요.
 const BF_PER_BUILD = Number(process.env.BF_PER_BUILD || 6), BF_PER_DAY = Number(process.env.BF_PER_DAY || 150), BF_FLOOR_DAYS = 365;
 const BACKFILL = [];
+const nextYmd = (d) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
 async function fetchBackfill() {
   const f = path.join(CACHE, 'backfill.json');
   let st = {};
   try { st = JSON.parse(await fs.readFile(f, 'utf8')); } catch { /* 처음 */ }
   const todayK = ymdKst(0);
-  if (!st.d) Object.assign(st, { d: ymdKst(-15), t: 0, p: 1, empty: 0, got: 0 });
+  if (!st.d || st.v !== 2) Object.assign(st, { v: 2, d: ymdKst(-15), t: 0, p: 1, empty: 0, got: 0, done: false, note: '' }); // v2: 끝 날짜를 다음 날로(하루 범위 정확히)
   if (st.day !== todayK) Object.assign(st, { day: todayK, calls: 0 });
   const floor = ymdKst(-BF_FLOOR_DAYS);
   let calls = 0, got = 0, dayTotal = st.dayTotal || 0;
@@ -710,7 +711,7 @@ async function fetchBackfill() {
     const type = RESULT_TYPES[st.t];
     let items = [], total = 0;
     try {
-      ({ items, total } = await callApi(RESULT_URL, { pageNo: st.p, numOfRows: 1000, resultType: 'json', cltrTypeCd: type, prptDivCd: PROP_CODES, opbdDtStart: st.d, opbdDtEnd: st.d }, { tries: 2 }));
+      ({ items, total } = await callApi(RESULT_URL, { pageNo: st.p, numOfRows: 1000, resultType: 'json', cltrTypeCd: type, prptDivCd: PROP_CODES, opbdDtStart: st.d, opbdDtEnd: nextYmd(st.d) }, { tries: 2 }));
     } catch (e) {
       st.err = (st.err || 0) + 1; st.calls++;
       if (st.err >= 8) { st.done = true; st.note = `과거 날짜 조회가 8번 연속 오류: ${String(e.message).slice(0, 80)}`; }
@@ -718,6 +719,7 @@ async function fetchBackfill() {
     }
     st.err = 0; calls++; st.calls++;
     dayTotal += total || 0;
+    const got0 = got;
     for (const r of items) {
       if (String(r.dspsMthodCd || '') === '0002') continue; // 임대 제외
       const price = pickPrice(r), appr = num(r.apslEvlAmt);
@@ -738,6 +740,7 @@ async function fetchBackfill() {
       });
       got++;
     }
+    log(`  지난 결과 ${st.d} 유형${type} ${st.p}쪽: ${items.length}건/전체 ${total} → 낙찰 ${got - got0}건`);
     if (items.length && st.p * 1000 < total) { st.p++; continue; }
     st.p = 1; st.t++;
     if (st.t >= RESULT_TYPES.length) {
