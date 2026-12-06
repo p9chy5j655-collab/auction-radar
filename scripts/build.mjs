@@ -425,7 +425,8 @@ async function loadTrades(lawdCodes, kind = 'apt') {
     const olds = (await fs.readdir(CACHE).catch(() => [])).filter((f) => /^trades-\d{8}\.json$/.test(f)).sort();
     if (olds.length) { try { const o = JSON.parse(await fs.readFile(path.join(CACHE, olds.at(-1)), 'utf8')); for (const [k, d] of Object.entries(o)) store[k] = { t: 0, d }; } catch { /* 무시 */ } }
   }
-  const months = recentMonths(3);
+  // 아파트 말고는 거래가 드물어서 6개월치를 받아 둬요(3개월로 부족할 때만 넓혀 씀). 지난 달 자료는 7일에 한 번만 다시 받아요.
+  const months = recentMonths(kind === 'apt' ? 3 : 6);
   const now = Date.now();
   const ttl = (ym) => (ym === months[0] ? 864e5 : 7 * 864e5);
   const jobs = [];
@@ -436,7 +437,8 @@ async function loadTrades(lawdCodes, kind = 'apt') {
   log(`실거래가(${KN}): 새로 받을 것 ${jobs.length}건 (보관 중 ${Object.keys(store).length}건)`);
   const MAX_CALLS = Number(process.env.TRADE_MAX_CALLS || (kind === 'apt' ? 400 : 200));
   // 토지는 개발계정 일일 트래픽이 1,000건이에요. 매시간 빌드가 돌아도 하루 상한을 넘지 않게 따로 세요.
-  const DAY_CAP = { land: Number(process.env.TRADE_LAND_DAY || 700) };
+  // 다른 종류도 개발계정 일일 한도(1,000건)를 넘지 않게 하루 900건까지만 불러요.
+  const DAY_CAP = { land: Number(process.env.TRADE_LAND_DAY || 700), rh: 900, sh: 900, offi: 900, nrg: 900 };
   const dayFile = path.join(CACHE, 'trade-day.json');
   let dayRec = { day: '', calls: {} };
   try { const j = JSON.parse(await fs.readFile(dayFile, 'utf8')); if (j && j.day) dayRec = j; } catch { /* 처음 */ }
@@ -540,6 +542,7 @@ function nrgGrp(s) {
 function attachNearMarket(items, byKind, months) {
   const detail = {};
   // 시세 비교가 안 붙는 이유를 종류별로 세어 로그에 남겨요 (다음 개선 대상 고르기용)
+  const m6 = recentMonths(6);
   const why = {}; const no = (k, r) => { const o = (why[k || '없음'] ||= {}); o[r] = (o[r] || 0) + 1; };
   for (const it of items) {
     if (it.mkt || isTrap(it) || it.cat === 'goods' || it.cat === 'car') continue;
@@ -550,17 +553,23 @@ function attachNearMarket(items, byKind, months) {
     if (!area || area < 5) { no(kind, '면적 없음'); continue; }
     const code = it.sgc;
     const grp = kind === 'nrg' ? nrgGrp(it.use) : '';
-    const all = months.flatMap((ym) => trades[`${code}:${ym}`] || []).filter((t) => t.area > 0 && t.price
+    const okTrade = (t) => t.area > 0 && t.price
       // 면적이 너무 다른 거래는 빼요 (㎡당 값이 크게 달라져요)
       && t.area >= area * 0.4 && t.area <= area * 2.5
-      && (!grp || !nrgGrp(t.use) || nrgGrp(t.use) === grp));
+      && (!grp || !nrgGrp(t.use) || nrgGrp(t.use) === grp);
+    const all = months.flatMap((ym) => trades[`${code}:${ym}`] || []).filter(okTrade);
     // 같은 동 거래가 적으면 시·군·구 전체로 넓혀서 봐요 (읍·면은 한 달 거래가 몇 건뿐이에요)
     let pool = all.filter((t) => t.emd === it.emd);
     let scope = 'dong';
     if (pool.length < 3) {
       pool = all;
       scope = 'sigungu';
-      if (pool.length < 5) { no(kind, '거래 5건 미만'); continue; }
+      if (pool.length < 5) {
+        // 3개월 거래가 적으면 같은 시·군·구 6개월로 넓혀요 (상가·토지는 거래가 드물어요)
+        pool = m6.flatMap((ym) => trades[`${code}:${ym}`] || []).filter(okTrade);
+        scope = 'sigungu6';
+        if (pool.length < 5) { no(kind, '6개월 거래 5건 미만'); continue; }
+      }
     }
     const ppm = median(pool.map((t) => t.price / t.area));
     const est = Math.round((ppm * area) / 1e4) * 1e4;
@@ -1129,7 +1138,7 @@ function insightLines(it) {
     else if (ac === 0) L.push(`감정가 ${won(it.appr)} 그대로 시작하는 ${it.fails ? `${it.fails + 1}번째 회차` : '첫 회차'} 물건이에요.${it.fails ? ' 유찰돼도 값을 내리지 않고 다시 내놓은 물건이에요.' : ''}`);
     else L.push(`감정가 ${won(it.appr)}보다 ${won(it.min - it.appr)} 높은 ${won(it.min)}(감정가의 ${Math.round(it.min / it.appr * 100)}%)부터 시작해요. 부가세 포함 등 파는 기관이 정한 값일 수 있으니 공고문에서 확인하세요.`);
   }
-  if (it.mkt && !isTrap(it)) L.push(it.mkt.est ? `${it.mkt.scope === 'sigungu' ? '같은 시·군·구' : '같은 동'} 최근 실거래의 ㎡당 값으로 낸 주변 시세(추정)의 ${it.mkt.ratio}% 수준에서 시작해요.` : `같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
+  if (it.mkt && !isTrap(it)) L.push(it.mkt.est ? `${String(it.mkt.scope).startsWith('sigungu') ? '같은 시·군·구' : '같은 동'} 최근 실거래의 ㎡당 값으로 낸 주변 시세(추정)의 ${it.mkt.ratio}% 수준에서 시작해요.` : `같은 단지 비슷한 면적 실거래 중간값의 ${it.mkt.ratio}% 수준에서 시작해요.`);
   else if (it.next && it.next.length) {
     const n = it.next.find((x) => x.min && it.min && x.min < it.min) || it.next[0];
     L.push(n.min && it.min && n.min < it.min ? `이번에 팔리지 않으면 ${kdate(n.en)} 마감 회차에 최저 ${won(n.min)}${n.rate ? `(${n.rate}%)` : ''}로 내려가 다시 나올 예정이에요.` : `이번에 팔리지 않아도 다음 회차(${kdate(n.en)} 마감)는 같은 가격으로 다시 나올 예정이에요.`);
@@ -1623,7 +1632,7 @@ ${!G && !isTrap(it) && it.rr && it.rr.n >= 5 && it.appr && it.min && it.appr * i
 
 ${it.mkt && !isTrap(it) ? `<section class="card-block" id="mktSec">
 <h2>${it.mkt.est ? '주변 시세와 비교' : '같은 단지 시세와 비교'}</h2>
-<p class="muted small">${it.mkt.est ? `${it.mkt.scope === 'sigungu' ? `같은 시·군·구(${esc(it.sgg)})` : `같은 동(${esc(it.emd)})`} ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 3개월 실거래 ${it.mkt.n}건의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡ · 평당 ${won(it.mkt.ppm * 3.3058)}) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
+<p class="muted small">${it.mkt.est ? `${String(it.mkt.scope).startsWith('sigungu') ? `같은 시·군·구(${esc(it.sgg)})` : `같은 동(${esc(it.emd)})`} ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 ${it.mkt.scope === 'sigungu6' ? 6 : 3}개월 실거래 ${it.mkt.n}건의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡ · 평당 ${won(it.mkt.ppm * 3.3058)}) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
 <div class="compare">
 <div><span class="muted small">${it.mkt.est ? '주변 시세(추정)' : '실거래 중간값'}</span><b>${won(it.mkt.med)}</b></div>
 <div><span class="muted small">최저 입찰가는</span><b class="${it.mkt.ratio <= 80 ? 'orange' : ''}">시세의 ${it.mkt.ratio}%</b></div>
