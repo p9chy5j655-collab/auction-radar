@@ -1497,9 +1497,12 @@ function noticeSection(it) {
   return `<section class="card-block notice-sec">
 <h2>온비드 공고에 적힌 내용</h2>
 <p class="muted small">온비드 공고 원문을 그대로 옮겼어요. 일부가 잘렸을 수 있고, 원문이 우선이에요.</p>
+<div class="ns-body" id="nsBody">
 ${rows.map(([k, v, hl]) => `<div class="nt-row${hl ? ' hl' : ''}"><b>${esc(k)}</b><p>${br(v)}</p></div>`).join('')}
 ${ap ? `<div class="nt-row"><b>감정평가서</b><ul class="apsl">${ap}</ul><p class="muted small">감정평가서에는 사진, 내부 구조, 평가 근거가 자세히 있어요. 온비드 파일이 바로 내려받아져요.</p></div>` : ''}
 ${d.cond ? `<details class="nt-more"><summary>입찰 조건 전체 보기</summary><p>${br(d.cond)}</p></details>` : ''}
+</div>
+<button class="ns-more" type="button" id="nsMore" aria-expanded="false" aria-controls="nsBody" hidden><span>공고 내용 펼쳐보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 </section>`;
 }
 function itemPage(it, trades, similar, demo, updatedAt) {

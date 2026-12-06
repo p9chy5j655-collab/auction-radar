@@ -1,7 +1,8 @@
 // 방문자 의견·요청 받기
 // - POST {kind:'불편해요'|'기능 제안'|'정보 오류'|'기타', text, email?, page}  → 운영자 메일로 바로 보내고 KV에 180일 보관
 // - POST {kind:'react', target:'insight'|'afford', vote:'up'|'down', text?, page} → 반응 수를 세고, 아쉬운 점을 적으면 메일로 보내요
-// - GET  ?stats=1 → 반응 수(👍/👎)만 공개
+// - POST {kind:'open', ev:'notice:shown'|'notice:open'} → '공고 내용 펼쳐보기'가 보인 횟수(10명 중 1명만 셈)·누른 횟수
+// - GET  ?stats=1 → 반응 수(👍/👎)와 펼쳐보기 비율만 공개
 // 이름·전화번호는 받지 않아요. 같은 접속(IP 해시)에서 10분에 5번까지만 받아요.
 import { sendMail } from './email-alert.js';
 
@@ -35,6 +36,14 @@ export async function onRequestPost(context) {
   const page = clip(b.page, 300).replace(/[^\x20-\x7E가-힣]/g, '');
   const ua = clip(request.headers.get('User-Agent'), 200);
   const to = env.FEEDBACK_TO || 'woo13105685@gmail.com';
+
+  if (b.kind === 'open') {
+    const ev = ['notice:shown', 'notice:open'].includes(b.ev) ? b.ev : null;
+    if (!ev) return json({ ok: false, error: 'bad' }, 400);
+    const ck = 'fbo:' + ev;
+    await kv.put(ck, String(parseInt((await kv.get(ck)) || '0', 10) + 1));
+    return json({ ok: true });
+  }
 
   if (b.kind === 'react') {
     const target = TARGETS.includes(b.target) ? b.target : null;
@@ -71,5 +80,8 @@ export async function onRequestGet(context) {
   if (!kv) return json({ ok: false }, 503);
   const out = {};
   for (const t of TARGETS) out[t] = { up: parseInt((await kv.get(`fbc:${t}:up`)) || '0', 10), down: parseInt((await kv.get(`fbc:${t}:down`)) || '0', 10) };
-  return json({ ok: true, react: out });
+  // 보인 횟수는 10명 중 1명만 세서(KV 쓰기 한도 절약) ×10으로 추정해요
+  const shown = parseInt((await kv.get('fbo:notice:shown')) || '0', 10) * 10;
+  const opened = parseInt((await kv.get('fbo:notice:open')) || '0', 10);
+  return json({ ok: true, react: out, noticeOpen: { shownEst: shown, opened, rate: shown ? Math.round((opened / shown) * 1000) / 10 : null } });
 }

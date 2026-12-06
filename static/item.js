@@ -600,3 +600,24 @@
     });
   });
 })();
+
+// 공고 내용 펼쳐보기: 길면 처음엔 접어 두고, 누르면 전부 보여줘요.
+// 내용은 페이지 안에 그대로 있어서 검색엔진도 읽어요. 보인 횟수(10명 중 1명)·누른 횟수만 세요.
+(function () {
+  var body = document.getElementById('nsBody'), btn = document.getElementById('nsMore');
+  if (!body || !btn || body.scrollHeight <= 420) return;
+  body.classList.add('clamped'); btn.hidden = false;
+  function count(ev) {
+    try { fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'open', ev: ev }), keepalive: true }).catch(function () {}); } catch (e) {}
+  }
+  if (Math.random() < 0.1) count('notice:shown');
+  var sent = false, label = btn.querySelector('span');
+  btn.addEventListener('click', function () {
+    var open = body.classList.toggle('clamped') === false;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.classList.toggle('open', open);
+    label.textContent = open ? '공고 내용 접기' : '공고 내용 펼쳐보기';
+    if (open && !sent) { sent = true; count('notice:open'); }
+    if (!open) body.parentNode.scrollIntoView({ block: 'start' });
+  });
+})();
