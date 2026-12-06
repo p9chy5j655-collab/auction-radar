@@ -566,3 +566,37 @@
     paint();
   }
 })();
+
+// 위치 지도: '지도로 위치 보기'를 누를 때만 카카오 지도를 불러와요 (처음 화면은 가볍게)
+(function () {
+  var btn = document.getElementById('locBtn');
+  if (!btn) return;
+  var box = document.getElementById('locMap'), note = document.getElementById('locNote');
+  function say(t) { note.textContent = t; note.hidden = false; }
+  btn.addEventListener('click', function () {
+    btn.disabled = true; btn.textContent = '불러오는 중…';
+    var lat = Number(btn.getAttribute('data-lat')), lng = Number(btn.getAttribute('data-lng'));
+    fetch('/api/config', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (c) {
+      if (!c || !c.kakaoJsKey) throw new Error('nokey');
+      return new Promise(function (ok, no) {
+        if (window.kakao && window.kakao.maps) return window.kakao.maps.load(ok);
+        var s = document.createElement('script');
+        s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + encodeURIComponent(c.kakaoJsKey) + '&autoload=false';
+        s.onload = function () { if (window.kakao && window.kakao.maps) window.kakao.maps.load(ok); else no(new Error('nosdk')); };
+        s.onerror = function () { no(new Error('blocked')); };
+        document.head.appendChild(s);
+      });
+    }).then(function () {
+      box.hidden = false;
+      var pos = new kakao.maps.LatLng(lat, lng);
+      var map = new kakao.maps.Map(box, { center: pos, level: 4 });
+      new kakao.maps.Marker({ position: pos, map: map });
+      map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+      btn.hidden = true;
+      say('주소로 찾은 대략적인 위치예요. 정확한 경계는 공고문과 현장에서 확인하세요.');
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = '지도로 위치 보기';
+      say('지도를 불러오지 못했어요. 아래 \'입찰 준비 도우미\'의 네이버 지도·카카오맵 링크로 확인하세요.');
+    });
+  });
+})();

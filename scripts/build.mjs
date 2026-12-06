@@ -904,7 +904,7 @@ async function attachPhotos(list) {
   if (Object.keys(dead).length) log('  → 공공데이터포털에서 "차세대 온비드 부동산/동산/차량 물건상세 조회서비스"를 활용신청하고, 주소가 다르면 ONBID_RLST_DTL_URL 등 변수로 알려 주세요.');
 }
 
-async function downloadThumbs(list) {
+async function downloadThumbs(list, { clean = true } = {}) {
   const dir = path.join(CACHE, 'thumbs');
   await fs.mkdir(dir, { recursive: true });
   const { createHash } = await import('node:crypto');
@@ -977,6 +977,7 @@ async function downloadThumbs(list) {
     }
   }
   log(`사진: 새로 받음 ${ok}장${sizeNote ? ` (예: ${sizeNote})` : ''}, 실패 ${fail}장, 남은 대기 ${Math.max(0, jobs.length - MAX_NEW)}장${firstFail ? ` (첫 실패: ${firstFail})` : ''}`);
+  if (!clean) return;
   // 60일 넘게 안 쓰인 사진 캐시는 정리
   const used = new Set(list.flatMap((it) => [it._thumbFile, it._bigFile, ...(it._gallery || [])]).filter(Boolean));
   for (const f of await fs.readdir(dir)) {
@@ -1713,6 +1714,14 @@ ${it.mkt ? '<div class="stat"><span class="muted small">입찰보증금(10%)</sp
 <p class="note">보증금은 압류재산 공매 기준(입찰가의 10%)으로 계산했어요. 공고마다 다를 수 있으니 원문을 꼭 확인하세요.</p>
 </details>
 
+${!['goods', 'car'].includes(it.cat) && (it.lat || it.addr) ? `<section class="card-block" id="locBox">
+<h2>위치</h2>
+<p class="muted small">${esc(it.addr || [it.sd, it.sgg, it.emd].filter(Boolean).join(' '))}</p>
+${it.lat ? `<button class="mini-btn" type="button" id="locBtn" data-lat="${it.lat}" data-lng="${it.lng}">지도로 위치 보기</button>
+<div id="locMap" class="loc-map" hidden></div>
+<p class="muted small" id="locNote" hidden></p>` : '<p class="muted small">지도 좌표를 아직 찾지 못했어요. 아래 \'입찰 준비 도우미\'의 지도 링크로 확인하세요.</p>'}
+</section>` : ''}
+
 <section class="card-block">
 <h2>물건 정보</h2>
 <dl class="info">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
@@ -1738,7 +1747,7 @@ ${SRC_KO}
 </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="application/json" id="item-data">${JSON.stringify({ id: it.id, t: it.t, cat: it.cat, sub: it.sub || '', sd: it.sd || '', sgg: it.sgg || '', emd: it.emd || '', use: it.use || '', appr: it.appr, min: it.min, st: it.st, en: it.en, mkt: it.mkt || null, trap: !!isTrap(it), addr: ['goods', 'car'].includes(it.cat) ? '' : (it.addr || [it.sd, it.sgg, it.emd].filter(Boolean).join(' ')), place: placeOf(it), url: it.url }).replace(/</g, '\\u003c')}</script>
+<script type="application/json" id="item-data">${JSON.stringify({ id: it.id, t: it.t, cat: it.cat, sub: it.sub || '', sd: it.sd || '', sgg: it.sgg || '', emd: it.emd || '', use: it.use || '', appr: it.appr, min: it.min, st: it.st, en: it.en, mkt: it.mkt || null, trap: !!isTrap(it), lat: it.lat || null, lng: it.lng || null, addr: ['goods', 'car'].includes(it.cat) ? '' : (it.addr || [it.sd, it.sgg, it.emd].filter(Boolean).join(' ')), place: placeOf(it), url: it.url }).replace(/</g, '\\u003c')}</script>
 <script src="../cal.js?v=${ASSET_V}" defer></script>
 <script src="../afford-calc.js?v=${ASSET_V}" defer></script>
 <script src="../push.js?v=${ASSET_V}" defer></script>
@@ -2060,7 +2069,7 @@ async function main() {
   // 지도에 찍을 부동산 좌표(주소 → 위경도)를 미리 계산해 두고,
   // 지난 빌드와 비교해 '새 물건'·'값이 내려간 물건'을 data/changes.json에 남겨요 (웹 푸시 알림용)
   if (!demo) {
-    await attachGeo(listed);
+    await attachGeo(items); // 목록 밖 물건도 상세 페이지 위치 지도에 쓰려고 전체 부동산을 좌표로 바꿔요
     await writeChanges(items, listed);
   }
   // 관심·예측 물건 결과 알림: 최근 40일 안에 사이트에 올라왔던 물건의 낙찰/유찰 결과만 data/sold.json에 모아요
@@ -2151,6 +2160,22 @@ async function main() {
       it.thumb = `/t/${it._thumbFile}`;
       if (it._bigFile) { await fs.copyFile(path.join(CACHE, 'thumbs', it._bigFile), path.join(DIST, 't', it._bigFile)); it.big = `/t/${it._bigFile}`; }
     }
+    // 목록 밖 물건도 상세 페이지에 사진 1장씩 (예전엔 목록 2,500건만 받아 상세 페이지 65%가 사진 없음이었어요)
+    // 파일 수 한도(2만 개) 때문에 1장·최대 EXTRA_PHOTO_MAX건, 마감 가까운 순. 사진은 빌드마다 900장씩 캐시에 쌓여요.
+    try {
+      const EXTRA = Number(process.env.EXTRA_PHOTO_MAX || 2500);
+      const inList = new Set(listed.map((x) => x.id));
+      const extra = items.filter((it) => !inList.has(it.id) && it.src && !isTrap(it) && !['right', 'stock'].includes(it.sub))
+        .sort((a, b) => String(a.en || '9').localeCompare(String(b.en || '9'))).slice(0, EXTRA);
+      await downloadThumbs(extra, { clean: false });
+      let nx = 0;
+      for (const it of extra) {
+        const f = it._bigFile || it._thumbFile; if (!f) continue;
+        await fs.copyFile(path.join(CACHE, 'thumbs', f), path.join(DIST, 't', f));
+        it.thumb = it.big = `/t/${f}`; nx++;
+      }
+      log(`목록 밖 물건 사진: ${nx}건에 붙임 (대상 ${extra.length}건, 최대 ${EXTRA})`);
+    } catch (e) { log('목록 밖 물건 사진 건너뜀', e.message); }
   }
   // 검색엔진에 내보낼 가치가 낮은 페이지(권리·재고, 함정 물건, 목록 밖이면서 사진 없는 물건)는 검색 제외
   { const listedIds = new Set(listed.map((x) => x.id));
