@@ -165,7 +165,75 @@
     if (!c || !top || c.classList.contains('cat-tabs')) return;
     c.classList.add('cat-tabs'); top.parentNode.insertBefore(c, top.nextSibling);
   }
-  function boot() { catTabs(); itemPage(); recentStrip(); nearRow(); quizTeaser(); }
+
+  // 다른 기기로 옮기기: 로그인 없이 8자리 코드(또는 링크)로 관심 물건·조건·최근 본 물건을 옮겨요. 코드는 24시간 뒤 사라져요.
+  var MK = ['ar_liked', 'ar_cond', 'ar_pred', 'ar_recent'];
+  function moveMerge(d) {
+    var n = 0;
+    ['ar_liked', 'ar_pred'].forEach(function (k) {
+      if (!d[k]) return; var cur = ls(k, {}) || {};
+      Object.keys(d[k]).forEach(function (id) { if (!cur[id]) { cur[id] = d[k][id]; if (k === 'ar_liked') n++; } });
+      lsSet(k, cur);
+    });
+    if (Array.isArray(d.ar_recent)) {
+      var r = ls(RK, []), seen = {}; r.forEach(function (x) { if (x && x.id) seen[x.id] = 1; });
+      d.ar_recent.forEach(function (x) { if (x && x.id && !seen[x.id]) { seen[x.id] = 1; r.push(x); } });
+      lsSet(RK, r.slice(0, 12));
+    }
+    var condNew = d.ar_cond && !ls('ar_cond', null);
+    if (condNew) lsSet('ar_cond', d.ar_cond);
+    return '관심 물건 ' + n + '개를 더했어요' + (condNew ? ', 맞춤 조건도 가져왔어요' : '') + '. 알림은 이 기기에서 다시 켜 주세요.';
+  }
+  function moveGet(code, out) {
+    out.textContent = '가져오는 중…';
+    fetch('/api/transfer?c=' + encodeURIComponent(code)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.d) { out.textContent = j && j.error === 'not_found' ? '코드를 찾지 못했어요. 24시간이 지났거나 잘못 입력했을 수 있어요.' : '코드를 확인해 주세요(영문·숫자 8자리).'; return; }
+      out.textContent = moveMerge(j.d);
+      setTimeout(function () { location.href = location.pathname; }, 1800);
+    }).catch(function () { out.textContent = '연결이 불안정해요. 잠시 뒤 다시 해 주세요.'; });
+  }
+  function moveSheet() {
+    var old = document.getElementById('moveSheet'); if (old) { old.remove(); return; }
+    var liked = Object.keys(ls('ar_liked', {}) || {}).length, cond = ls('ar_cond', null);
+    var box = document.createElement('section');
+    box.id = 'moveSheet'; box.className = 'card-block move-sheet';
+    box.innerHTML = '<h2>다른 기기로 옮기기</h2><p class="muted small">로그인 없이 코드로 옮겨요. 이메일·이름은 받지 않아요. 코드는 24시간 뒤 사라져요.</p>' +
+      '<p><b>이 기기에서 보내기</b><br><span class="muted small">관심 물건 ' + liked + '개' + (cond ? ' · 맞춤 조건 1개' : '') + '</span></p>' +
+      '<button type="button" class="btn-outline" data-mv="make">옮기기 코드 만들기</button><p class="move-out" aria-live="polite"></p>' +
+      '<p><b>다른 기기에서 받은 코드 넣기</b></p><div class="input-row"><input id="moveCode" inputmode="text" autocapitalize="characters" maxlength="9" placeholder="예: AB3K7QMZ" aria-label="옮기기 코드"><button type="button" class="btn-outline" data-mv="get">가져오기</button></div><p class="move-in" aria-live="polite"></p>';
+    var anchor = document.querySelector('.move-row');
+    anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mv]'); if (!b) return;
+      if (b.getAttribute('data-mv') === 'get') { var c = (box.querySelector('#moveCode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); moveGet(c, box.querySelector('.move-in')); return; }
+      if (b.getAttribute('data-mv') === 'share') { var u = b.getAttribute('data-u'); if (navigator.share) navigator.share({ title: '공매24 관심 물건 옮기기', url: u }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { b.textContent = '링크 복사됨'; }); return; }
+      var d = {}; MK.forEach(function (k) { var v = ls(k, null); if (v) d[k] = v; });
+      var out = box.querySelector('.move-out');
+      if (!Object.keys(d).length) { out.textContent = '옮길 관심 물건이 아직 없어요. 물건 상세에서 하트를 눌러 담아 보세요.'; return; }
+      b.disabled = true; out.textContent = '만드는 중…';
+      fetch('/api/transfer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ d: d }) }).then(function (r) { return r.json(); }).then(function (j) {
+        b.disabled = false;
+        if (!j || !j.code) { out.textContent = j && j.error === 'busy' ? '오늘 요청이 많아요. 내일 다시 해 주세요.' : '만들지 못했어요. 잠시 뒤 다시 해 주세요.'; return; }
+        var u = location.origin + '/?move=' + j.code;
+        out.innerHTML = '코드 <b class="move-code">' + esc(j.code) + '</b><br><span class="muted small">다른 기기에서 이 코드를 넣거나, 아래 링크를 그 기기로 보내 여세요(카톡 나에게 보내기·메일 등).</span><br><button type="button" class="btn-outline" data-mv="share" data-u="' + esc(u) + '">링크 보내기</button>';
+      }).catch(function () { b.disabled = false; out.textContent = '연결이 불안정해요. 잠시 뒤 다시 해 주세요.'; });
+    });
+  }
+  function moveRow() {
+    if (document.querySelector('.move-row')) return;
+    var home = document.getElementById('heroTail'), like2 = document.getElementById('like2');
+    var host = home || (like2 && like2.parentNode); if (!host) return;
+    var row = document.createElement('p');
+    row.className = 'move-row small';
+    row.innerHTML = '<button type="button" class="link-btn" data-move="1">관심 물건 다른 기기로 옮기기</button>';
+    if (home) { var me = home.querySelector('.map-entry'); if (me) home.insertBefore(row, me); else home.appendChild(row); }
+    else host.parentNode.insertBefore(row, host.nextSibling);
+    row.addEventListener('click', function (e) { if (e.target.closest('[data-move]')) moveSheet(); });
+    // 링크(?move=코드)로 들어오면 바로 가져와요
+    var q = /[?&]move=([A-Za-z0-9]{8})/.exec(location.search);
+    if (q) { moveSheet(); var inp = document.getElementById('moveCode'); if (inp) inp.value = q[1].toUpperCase(); moveGet(q[1].toUpperCase(), document.querySelector('#moveSheet .move-in')); }
+  }
+  function boot() { catTabs(); itemPage(); recentStrip(); nearRow(); quizTeaser(); moveRow(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
   // ---------- 관심 담으면: 알림 켠 기기는 바로 서버와 맞추고, 아니면 한 번만 알림을 권해요 ----------

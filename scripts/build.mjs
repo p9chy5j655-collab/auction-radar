@@ -691,6 +691,69 @@ async function fetchResults() {
   else log(`입찰결과 낙찰 사례 ${out.length}건 집계 (최근 2주·매각 기준)`);
   return out;
 }
+// ---------- 지난 낙찰 결과 거슬러 받기 (입찰결과목록 API, 날짜 범위) ----------
+// 매 빌드 몇 번만(BF_PER_BUILD) 하루치씩 과거로 내려가며 '낙찰'된 것만 결과 보관소에 넣어요.
+// 하루 호출 상한(BF_PER_DAY)을 따로 세고, 과거 범위가 비어 있으면(API가 지원 안 함) 멈추고 이유를 남겨요.
+const BF_PER_BUILD = Number(process.env.BF_PER_BUILD || 6), BF_PER_DAY = Number(process.env.BF_PER_DAY || 150), BF_FLOOR_DAYS = 365;
+const BACKFILL = [];
+async function fetchBackfill() {
+  const f = path.join(CACHE, 'backfill.json');
+  let st = {};
+  try { st = JSON.parse(await fs.readFile(f, 'utf8')); } catch { /* 처음 */ }
+  const todayK = ymdKst(0);
+  if (!st.d) Object.assign(st, { d: ymdKst(-15), t: 0, p: 1, empty: 0, got: 0 });
+  if (st.day !== todayK) Object.assign(st, { day: todayK, calls: 0 });
+  const floor = ymdKst(-BF_FLOOR_DAYS);
+  let calls = 0, got = 0, dayTotal = st.dayTotal || 0;
+  while (!st.done && calls < BF_PER_BUILD && st.calls < BF_PER_DAY) {
+    if (st.d < floor) { st.done = true; st.note = `1년 전(${floor})까지 다 받음`; break; }
+    const type = RESULT_TYPES[st.t];
+    let items = [], total = 0;
+    try {
+      ({ items, total } = await callApi(RESULT_URL, { pageNo: st.p, numOfRows: 1000, resultType: 'json', cltrTypeCd: type, prptDivCd: PROP_CODES, opbdDtStart: st.d, opbdDtEnd: st.d }, { tries: 2 }));
+    } catch (e) {
+      st.err = (st.err || 0) + 1; st.calls++;
+      if (st.err >= 8) { st.done = true; st.note = `과거 날짜 조회가 8번 연속 오류: ${String(e.message).slice(0, 80)}`; }
+      log('지난 결과 받기 실패(다음 빌드에 이어서)', st.d, type, e.message); break;
+    }
+    st.err = 0; calls++; st.calls++;
+    dayTotal += total || 0;
+    for (const r of items) {
+      if (String(r.dspsMthodCd || '') === '0002') continue; // 임대 제외
+      const price = pickPrice(r), appr = num(r.apslEvlAmt);
+      const stat = `${r.pbctStatNm || ''}${r.bidRsltNm || ''}${r.pbctStatCd || ''}`;
+      if (!price || !appr || /유찰|취소|0011|0012/.test(stat) || !r.cltrMngNo || r.pbctCdtnNo == null) continue;
+      const rate = Math.round(price / appr * 100);
+      if (rate < 20 || rate > 300) continue;
+      const kind0 = type === '0001' ? 're' : type === '0002' ? 'car' : 'goods';
+      const rr = { ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm || '' };
+      const cat = categoryOf(rr, kind0), reg = regionFromName(rr.onbidCltrNm);
+      const dt = parseKst(r.cltrOpbdDt || r.opbdDt || '') || `${st.d.slice(0, 4)}-${st.d.slice(4, 6)}-${st.d.slice(6, 8)}`;
+      BACKFILL.push({
+        id: `${r.cltrMngNo}_${r.pbctCdtnNo}`.replace(/[^A-Za-z0-9_-]/g, '-'),
+        a: { t: String(friendlyTitle(rr, cat, num(r.landSqms), num(r.bldSqms))).slice(0, 40), c: cat, s: (cat === 'goods' || cat === 'car') ? subOf(rr, cat) : undefined,
+          sd: SD_SHORT(r.lctnSdnm) || reg.sd || undefined, sg: r.lctnSggnm || reg.sgg || undefined, ap: appr, mn: num(r.lowstBidPrcIndctCont) || undefined,
+          u: r.cltrUsgSclsCtgrNm || r.cltrUsgMclsCtgrNm || undefined, ar: num(r.bldSqms) || num(r.landSqms) || undefined, fl: num(r.usbdNft) || undefined,
+          r: [price, rate, pickBidders(r) || 0, String(dt).slice(0, 10), 0], bf: 1 }
+      });
+      got++;
+    }
+    if (items.length && st.p * 1000 < total) { st.p++; continue; }
+    st.p = 1; st.t++;
+    if (st.t >= RESULT_TYPES.length) {
+      // 하루치를 다 받았어요 → 하루 전으로. 사흘 연속 0건이면 과거 범위를 지원하지 않는 것으로 보고 멈춰요.
+      st.empty = dayTotal ? 0 : (st.empty || 0) + 1;
+      if (st.empty >= 3) { st.done = true; st.note = `과거 날짜(${st.d} 전후) 조회 결과가 사흘 연속 0건 — API가 이 범위를 주지 않음`; }
+      const d = new Date(`${st.d.slice(0, 4)}-${st.d.slice(4, 6)}-${st.d.slice(6, 8)}T00:00:00Z`);
+      st.d = new Date(d.getTime() - 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+      st.t = 0; dayTotal = 0;
+    }
+  }
+  st.dayTotal = dayTotal; st.got = (st.got || 0) + got;
+  await fs.mkdir(CACHE, { recursive: true });
+  await fs.writeFile(f, JSON.stringify(st));
+  log(`지난 낙찰 결과 거슬러 받기: 이번 호출 ${calls}회 · 새 낙찰 ${got}건 · 지금 위치 ${st.d} · 오늘 호출 ${st.calls}/${BF_PER_DAY} · 누적 ${st.got}건${st.done ? ` · 멈춤: ${st.note}` : ''}`);
+}
 // 동산·차량: 같은 종류(명품·금·전자·차량 등) 최근 낙찰가율 분포 (중간값과 가운데 50% 범위)
 function goodsRates(results) {
   const g = {};
@@ -2026,6 +2089,7 @@ async function main() {
       }
     }
     if (RESULT_URL) { try { results = await fetchResults(); } catch (e) { log('낙찰 결과 받기 실패(이번 빌드는 결과 없이 진행)', e.message); } }
+    if (RESULT_URL) { try { await fetchBackfill(); } catch (e) { log('지난 낙찰 결과 거슬러 받기 건너뜀', e.message); } }
   }
   const rates = regionRates(results);
   const gRates = goodsRates(results);
@@ -2124,10 +2188,18 @@ async function main() {
       arc[id] = a;
     }
     for (const it of items) { const a = arc[it.id]; if (a) { a.fl = it.fails || undefined; a.ar = it.area || undefined; a.u = it.use || it.sub && SUB_NAME[it.sub] || undefined; a.ad = it.addr ? String(it.addr).slice(0, 60) : undefined; } }
+    // 거슬러 받은 지난 낙찰 결과: 보관소에 없는 것만 넣어요 (ls·fs = 결과 날짜, 1년 보관 규칙 그대로)
+    let nBf = 0;
+    for (const { id, a } of BACKFILL) {
+      if (arc[id]) continue;
+      const dd = Math.floor(new Date(`${a.r[3]}T00:00:00+09:00`).getTime() / 864e5) || today;
+      arc[id] = { ...a, ls: dd, fs: dd }; nBf++;
+    }
+    if (BACKFILL.length) log(`지난 낙찰 결과 보관소 반영: ${nBf}건 새로 (받은 ${BACKFILL.length}건)`);
     let nRes = 0;
     for (const [id, r] of SOLD_RAW) {
       const a = arc[id]; if (!a) continue;
-      if (!a.r || a.r[4] !== (r.d ? r.d.slice(0, 10) : '')) nRes++;
+      if (!a.r || a.r[3] !== (r.d ? r.d.slice(0, 10) : '')) nRes++;
       a.r = r.f ? [0, 0, r.b || 0, r.d ? r.d.slice(0, 10) : '', 1] : [r.p, (r.a || a.ap) ? Math.round(r.p / (r.a || a.ap) * 100) : 0, r.b || 0, r.d ? r.d.slice(0, 10) : '', 0];
       if (r.a && !a.ap) a.ap = r.a;
       // 그때의 같은 지역·종류 낙찰 수준 (해설 비교용)

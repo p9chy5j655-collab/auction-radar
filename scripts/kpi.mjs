@@ -36,7 +36,13 @@ if (refs) {
 }
 // 2) 검색 노출 페이지(사이트맵), 3) 낙찰 결과 페이지
 const sm = await get(`${SITE}/sitemap.xml`, false);
-const pages = sm ? (sm.match(/<loc>/g) || []).length : null;
+// sitemap.xml이 묶음(sitemapindex)이면 하위 사이트맵의 <loc>을 모두 셉니다.
+const locs = (x) => [...x.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+let pages = null;
+if (sm && /<sitemapindex/.test(sm)) {
+  const subs = await Promise.all(locs(sm).map((u) => get(u, false)));
+  pages = subs.every((x) => x) ? subs.reduce((n, x) => n + locs(x).length, 0) : null;
+} else if (sm) pages = locs(sm).length;
 let results = 0, okShards = 0;
 await Promise.all(Array.from({ length: 64 }, async (_, i) => {
   const d = await get(`${SITE}/data/arc/${String(i).padStart(2, '0')}.json`);

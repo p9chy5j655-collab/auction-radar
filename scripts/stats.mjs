@@ -19,21 +19,23 @@ function rowsOf(arc) {
   for (const a of Object.values(arc)) {
     const r = a.r; if (!r || !r[3]) continue;
     const failed = Boolean(r[4]);
-    out.push({ d: String(r[3]).slice(0, 10), c: a.c || '', sd: a.sd || '', failed, rate: !failed && r[1] > 0 && r[1] < 1000 ? r[1] : null, bid: !failed && r[2] > 0 ? r[2] : null });
+    out.push({ d: String(r[3]).slice(0, 10), c: a.c || '', sd: a.sd || '', failed, bf: !!a.bf, rate: !failed && r[1] > 0 && r[1] < 1000 ? r[1] : null, bid: !failed && r[2] > 0 ? r[2] : null });
   }
   return out;
 }
 
 function summarize(rows) {
+  // 거슬러 받은 지난 결과(bf)는 낙찰만 있어서 유찰률 계산에서는 빼요(건수·낙찰가율·경쟁률에는 넣어요).
+  const base = rows.filter((x) => !x.bf);
   const n = rows.length;
   const sold = rows.filter((x) => !x.failed);
   const rates = sold.map((x) => x.rate).filter((v) => v != null);
   const bids = sold.map((x) => x.bid).filter((v) => v != null);
   return {
-    n, sold: sold.length, failed: n - sold.length,
+    n, sold: sold.length, failed: base.filter((x) => x.failed).length,
     rate: rates.length >= MIN_N ? median(rates) : null,
     bid: bids.length >= MIN_N ? Math.round(bids.reduce((s, v) => s + v, 0) / bids.length * 10) / 10 : null,
-    fail: n >= MIN_N ? Math.round((n - sold.length) / n * 1000) / 10 : null
+    fail: base.length >= MIN_N ? Math.round(base.filter((x) => x.failed).length / base.length * 1000) / 10 : null
   };
 }
 
