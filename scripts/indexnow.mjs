@@ -11,8 +11,18 @@ const SITE = RAW && !RAW.includes('.pages.dev') ? RAW : 'https://gongmae24.com';
 const host = new URL(SITE).hostname;
 const ENDPOINTS = ['https://api.indexnow.org/indexnow', 'https://searchadvisor.naver.com/indexnow'];
 
+const locsOf = (x) => [...x.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
 const xml = await fs.readFile(path.join(ROOT, 'dist', 'sitemap.xml'), 'utf8');
-const now = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+let now = locsOf(xml);
+// 사이트맵이 인덱스면 안에 든 사이트맵 파일들을 펼쳐서 실제 페이지 주소를 모아요
+if (/<sitemapindex/.test(xml)) {
+  const all = [];
+  for (const u of now) {
+    const rel = new URL(u).pathname.replace(/^\//, '');
+    try { all.push(...locsOf(await fs.readFile(path.join(ROOT, 'dist', rel), 'utf8'))); } catch { /* 없는 파일은 건너뜀 */ }
+  }
+  now = all;
+}
 const file = path.join(ROOT, '.cache', 'indexnow.json');
 let sent = {};
 try { sent = JSON.parse(await fs.readFile(file, 'utf8')); } catch { /* 처음 */ }
