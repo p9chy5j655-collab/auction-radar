@@ -500,8 +500,8 @@ function attachMarket(items, trades, months) {
   const detail = {};
   for (const it of items) {
     // 아파트만, 같은 단지 이름이 확인될 때만 비교해요
-    if (it.cat !== 'home' || !/아파트/.test(it.use) || !it.bld || !it.min || it.pnu.length < 5 || isTrap(it)) continue;
-    const code = it.pnu.slice(0, 5);
+    if (it.cat !== 'home' || !/아파트/.test(it.use) || !it.bld || !it.min || !it.sgc || isTrap(it)) continue;
+    const code = it.sgc;
     const pool = months.flatMap((ym) => trades[`${code}:${ym}`] || []);
     const tol = Math.max(3, it.bld * 0.07);
     // 주소의 시·구·동 이름은 빼고 단지 이름끼리만 비교해요 (예: '태평동'이 '태평' 단지와 섞이지 않게)
@@ -543,11 +543,12 @@ function attachNearMarket(items, byKind, months) {
   const why = {}; const no = (k, r) => { const o = (why[k || '없음'] ||= {}); o[r] = (o[r] || 0) + 1; };
   for (const it of items) {
     if (it.mkt || isTrap(it) || it.cat === 'goods' || it.cat === 'car') continue;
-    if (!it.min || !it.pnu || it.pnu.length < 5) { no(tradeKind(it), '지번 없음'); continue; }
+    if (!it.min) { no(tradeKind(it), '최저가 없음'); continue; }
+    if (!it.sgc) { no(tradeKind(it), '시군구 코드 없음'); continue; }
     const kind = tradeKind(it); const trades = byKind[kind]; if (!trades) { no(kind, '거래 자료 없음'); continue; }
     const area = kind === 'land' ? (it.land || 0) : (it.bld || 0);
     if (!area || area < 5) { no(kind, '면적 없음'); continue; }
-    const code = it.pnu.slice(0, 5);
+    const code = it.sgc;
     const grp = kind === 'nrg' ? nrgGrp(it.use) : '';
     const all = months.flatMap((ym) => trades[`${code}:${ym}`] || []).filter((t) => t.area > 0 && t.price
       // 면적이 너무 다른 거래는 빼요 (㎡당 값이 크게 달라져요)
@@ -1941,9 +1942,25 @@ async function main() {
 
   if (!demo) await attachNewPrices(items);
   else for (const it of items) if (it.t.includes('롤렉스')) it.newp = 15900000;
+  // 시·군·구 코드(실거래가 조회용 5자리): 온비드가 지번 코드(PNU)를 안 준 물건이 많아요(상가 1천여 건).
+  // 지번 코드가 있는 다른 물건에서 '시·도+시·군·구 이름 → 코드'를 배워서 채워요. (새 데이터 호출 없음)
+  {
+    const nm = (it) => `${it.sd || ''}|${it.sgg || ''}`;
+    const learn = new Map();
+    for (const it of items) if (it.pnu && /^\d{5}/.test(it.pnu) && it.sgg) {
+      const k = nm(it), c = it.pnu.slice(0, 5); const o = learn.get(k) || {}; o[c] = (o[c] || 0) + 1; learn.set(k, o);
+    }
+    let filled = 0;
+    for (const it of items) {
+      if (it.pnu && /^\d{5}/.test(it.pnu)) { it.sgc = it.pnu.slice(0, 5); continue; }
+      const o = it.sgg && learn.get(nm(it));
+      if (o) { it.sgc = Object.entries(o).sort((a, b) => b[1] - a[1])[0][0]; filled++; }
+    }
+    log(`시·군·구 코드: 지번 코드 없는 물건 중 ${filled}건을 주소 이름으로 채움`);
+  }
   let tradeDetail = {};
   if (!demo && process.env.SKIP_TRADES !== '1') {
-    const codes = [...new Set(items.filter((it) => it.cat === 'home' && it.pnu.length >= 5).map((it) => it.pnu.slice(0, 5)))];
+    const codes = [...new Set(items.filter((it) => it.cat === 'home' && it.sgc).map((it) => it.sgc))];
     let months = recentMonths(3); const byKind = {};
     try {
       const r = await loadTrades(codes); months = r.months; byKind.apt = r.cache;
@@ -1952,7 +1969,7 @@ async function main() {
     // 다른 종류(빌라·단독·오피스텔·상가·토지): 물건이 있는 지역만 받아요
     if (process.env.SKIP_TRADES_MORE !== '1') {
       for (const kind of Object.keys(TRADE_KINDS)) {
-        const kc = [...new Set(items.filter((it) => tradeKind(it) === kind && it.pnu && it.pnu.length >= 5 && !isTrap(it)).map((it) => it.pnu.slice(0, 5)))];
+        const kc = [...new Set(items.filter((it) => tradeKind(it) === kind && it.sgc && !isTrap(it)).map((it) => it.sgc))];
         if (!kc.length) continue;
         try { byKind[kind] = (await loadTrades(kc, kind)).cache; } catch (e) { log(`실거래가(${TRADE_KINDS[kind].name}) 건너뜀`, e.message); }
       }
@@ -2165,7 +2182,7 @@ async function main() {
   log(`공유 카드 대상 ${ogJobs.length}건`);
 
   const slim = listed.map((it) => {
-    const { plate, pnu, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, _area, spec, og, lowValue, ...rest } = it;
+    const { plate, pnu, sgc, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, _area, spec, og, lowValue, ...rest } = it;
     // fl: 조건 버튼용 표시 (jb=지분·토지만 등, dh=대항력 임차인 안내, yc=유치권, js=법정지상권). 공고 원문을 받은 물건만 fl이 있어요
     const rk = risksOf(it).map(([h]) => h);
     const jb = rk.some((h) => /공유지분|주의 단어/.test(h)) || undefined;
