@@ -926,13 +926,13 @@ function pickDetail(json) {
   for (const k of Object.keys(d)) if (d[k] === undefined) delete d[k];
   return Object.keys(d).length ? d : null;
 }
-async function attachPhotos(list) {
+async function attachPhotos(list, { max = null, dtlOnly = false } = {}) {
   const dir = path.join(CACHE, 'detail');
   await fs.mkdir(dir, { recursive: true });
   const file = path.join(dir, 'photos.json');
   let cache = {};
   try { cache = JSON.parse(await fs.readFile(file, 'utf8')); } catch { /* 처음 */ }
-  const MAX = Number(process.env.DETAIL_MAX_CALLS || 450); // 한 번 빌드에 부르는 최대 횟수
+  const MAX = max ?? Number(process.env.DETAIL_MAX_CALLS || 450); // 한 번 빌드에 부르는 최대 횟수
   const DAY_MAX = Number(process.env.DETAIL_DAY_MAX || 900); // 종류별 하루 최대 (개발계정 하루 1,000건 한도 안에서)
   const today = kstNow().toISOString().slice(0, 10);
   const day = cache.__day && cache.__day.d === today ? cache.__day : { d: today, n: {} };
@@ -945,7 +945,7 @@ async function attachPhotos(list) {
   const order = [...list].sort((a, b) => (cache[a.id] && cache[a.id].d ? 1 : 0) - (cache[b.id] && cache[b.id].d ? 1 : 0));
   for (const it of order) {
     const c = cache[it.id] && cache[it.id].v >= 2 ? cache[it.id] : null;
-    if (c) { if (c.p.length) it.photos = c.p; if (c.d) it.dtl = c.d; }
+    if (c) { if (c.p.length && !dtlOnly) it.photos = c.p; if (c.d) it.dtl = c.d; }
     if (c && c.v === 3 && Date.now() - c.t < 7 * 864e5) continue;
     const k = kindOf(it);
     if (dead[k] || calls >= MAX || !DTL_URL[k] || (day.n[k] || 0) >= DAY_MAX) continue;
@@ -956,7 +956,7 @@ async function attachPhotos(list) {
       const urls = [...new Set(photoUrlsIn(json, text))].slice(0, k === 're' ? 3 : 4);
       const d = pickDetail(json);
       cache[it.id] = { v: 3, t: Date.now(), p: urls, d };
-      if (urls.length) { it.photos = urls; found++; }
+      if (urls.length && !dtlOnly) { it.photos = urls; found++; }
       if (d) it.dtl = d;
     } catch (e) {
       if (!firstErr) firstErr = `${k}: ${e.message}`;
@@ -968,7 +968,7 @@ async function attachPhotos(list) {
   for (const [id, c] of Object.entries(cache)) if (Date.now() - c.t > 60 * 864e5) delete cache[id];
   cache.__day = day;
   await fs.writeFile(file, JSON.stringify(cache));
-  log(`큰 사진: 상세 조회 ${calls}건, 사진 찾음 ${found}건${Object.keys(dead).length ? `, 사용 안 됨: ${Object.keys(dead).join(',')}` : ''}${firstErr ? ` (첫 오류: ${firstErr.slice(0, 160)})` : ''}`);
+  log(`${dtlOnly ? '목록 밖 공고 내용' : '큰 사진'}: 상세 조회 ${calls}건, 공고 내용 있음 ${list.filter((x) => x.dtl).length}/${list.length}건, 사진 찾음 ${found}건${Object.keys(dead).length ? `, 사용 안 됨: ${Object.keys(dead).join(',')}` : ''}${firstErr ? ` (첫 오류: ${firstErr.slice(0, 160)})` : ''}`);
   if (Object.keys(dead).length) log('  → 공공데이터포털에서 "차세대 온비드 부동산/동산/차량 물건상세 조회서비스"를 활용신청하고, 주소가 다르면 ONBID_RLST_DTL_URL 등 변수로 알려 주세요.');
 }
 
@@ -2239,6 +2239,8 @@ async function main() {
   if (!demo) {
     // 동산·차량과 우선순위 높은 부동산부터 큰 사진을 찾아요
     await attachPhotos(listed);
+    // 목록 밖 물건도 상세 페이지에 '온비드 공고에 적힌 내용'(펼쳐보기)이 나오게 공고 내용만 받아요 (같은 캐시·하루 상한 공유)
+    { const inList = new Set(listed.map((x) => x.id)); await attachPhotos(items.filter((x) => !inList.has(x.id)), { max: Number(process.env.DETAIL_OUT_MAX || 200), dtlOnly: true }); }
     await downloadThumbs(listed);
     await fs.mkdir(path.join(DIST, 't'), { recursive: true });
     for (const it of listed) {
