@@ -1536,3 +1536,11 @@ body[data-mode="re"] .card2 .badges{margin-top:4px}
 body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;background:#F4F4F4}
 /* 사진이 없을 때 보이는 대체 아이콘은 흑백으로(디자인 규칙) */
 .cv.art > svg,.cat2 i svg{filter:grayscale(1)}
+/* 가이드: 3줄 요약·접는 목차·난이도별 목록 */
+.g-sum{margin:14px 0 4px;padding:14px 16px;background:var(--soft);border-radius:12px}
+.g-sum b{display:block;font-size:14px;margin-bottom:6px;color:var(--ink)}
+.g-sum ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:16px;line-height:1.55;color:var(--ink)}
+.toc-fold{margin-top:10px}
+.toc-fold summary{cursor:pointer;font-size:14px;font-weight:700;padding:10px 0;min-height:44px;box-sizing:border-box}
+.glist-h{margin:22px 16px 8px;font-size:18px}
+.gcard-meta{display:block;margin-top:4px;font-size:12px;color:var(--muted)}

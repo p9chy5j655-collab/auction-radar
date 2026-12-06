@@ -206,7 +206,8 @@ function detailPage(g, all, { SITE, ASSET_V }) {
     publisher: { '@type': 'Organization', name: '공매24' }
   };
 
-  const tocHtml = toc.length ? `<nav class="toc" aria-label="목차">${toc.map((s) => `<a href="#${s.id}">${esc(s.heading)}</a>`).join('')}</nav>` : '';
+  const tocHtml = toc.length ? `<details class="toc-fold"><summary>목차 ${toc.length}개</summary><nav class="toc" aria-label="목차">${toc.map((s) => `<a href="#${s.id}">${esc(s.heading)}</a>`).join('')}</nav></details>` : '';
+  const sumHtml = g.summary.length ? `<section class="g-sum" aria-label="3줄 요약"><b>3줄 요약</b><ol>${g.summary.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>` : '';
 
   const body = [
     ...intro.map((b, i) => `<article class="article"${i === 0 ? ' id="intro"' : ''}>\n${b.html}\n</article>`),
@@ -225,9 +226,9 @@ ${topbar('..')}
 <nav class="crumbs" aria-label="위치"><a href="/">홈</a> <span aria-hidden="true">›</span> <a href="./">공매 가이드</a> <span aria-hidden="true">›</span> <span>${esc(g.category || '가이드')}</span></nav>
 
 <header class="guide-hero">
-<p class="kicker">${esc(g.category || '공매 가이드')} · ${g.order}/${all.length}${g.updated ? ` · ${esc(g.updated)} 기준` : ''}</p>
+<p class="kicker">${g.level ? `${esc(g.level)} · ` : ''}${esc(g.category || '공매 가이드')} · 약 ${g.readMin}분${g.updated ? ` · ${esc(g.updated)} 기준` : ''}</p>
 <h1>${esc(g.title)}</h1>
-<p>${esc(g.description)}</p>
+${sumHtml}
 ${tocHtml}
 </header>
 
@@ -264,14 +265,22 @@ function listPage(all, { SITE, ASSET_V }) {
       }))
     }
   };
-  const cards = all.map((g) => `<a class="gcard" href="./${g.slug}" data-gslug="${g.slug}">
-<span class="gnum">${g.order}</span>
+  const card = (g, i) => `<a class="gcard" href="./${g.slug}" data-gslug="${g.slug}">
+<span class="gnum">${i + 1}</span>
 <span class="gcard-body">
 <span class="gcard-cat">${esc(g.category || '공매 가이드')}</span>
 <b class="gcard-title">${esc(g.title)}</b>
-<span class="gcard-desc">${esc(g.description)}</span>
+<span class="gcard-desc">${esc(g.summary[0] || g.description)}</span>
+<span class="gcard-meta">${g.level ? `${esc(g.level)} · ` : ''}약 ${g.readMin}분</span>
 </span>
-</a>`).join('\n');
+</a>`;
+  // 처음 온 사람은 이 5편부터 (순서대로)
+  const START = ['first-auction-steps', 'auction-vs-gongmae', 'onbid-signup-certificate', 'onbid-deposit-refund', 'small-budget-practice'];
+  const start = START.map((sl) => all.find((g) => g.slug === sl)).filter(Boolean);
+  const rest = all.filter((g) => !start.includes(g));
+  const byLv = (lv) => rest.filter((g) => (g.level || '실전') === lv);
+  const group = (h, list) => list.length ? `<h2 class="glist-h">${h}</h2>\n${list.map(card).join('\n')}` : '';
+  const cards = [group('처음이라면 이 5편부터', start), group('입문', byLv('입문')), group('실전', byLv('실전')), group('심화', byLv('심화'))].join('\n');
 
   return `${head({
     title: `공매 가이드 ${all.length}편: 온비드 공매 입문부터 입찰가 계산까지`,
@@ -285,7 +294,7 @@ ${topbar('..')}
 <header class="guide-hero">
 <p class="kicker">공매24 가이드 · ${all.length}편</p>
 <h1>공매 가이드 ${all.length}편</h1>
-<p>온비드 공매를 처음 시작할 때 순서대로 읽으면 좋은 글 ${all.length}편입니다. 가입과 인증서부터 보증금, 권리분석, 명도, 잔금·등기, 최대 입찰가 계산, 유찰·저감률, 임차인 배분요구, 공유지분, 농지 자격, 잔금 대출까지 실제 숫자와 예시로 정리했어요.</p>
+<p>처음이면 아래 5편만 순서대로 읽어도 돼요. 한 편에 2~5분이에요.</p>
 <nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a></nav>
 </header>
 
@@ -317,7 +326,10 @@ export async function buildGuides({ ROOT, DIST, SITE, ASSET_V }) {
     guides.push({
       slug: String(meta.slug), title: String(meta.title || ''), description: String(meta.description || ''),
       order: Number(meta.order) || guides.length + 1, category: String(meta.category || ''),
-      updated: String(meta.updated || ''), tags: meta.tags || [], body
+      updated: String(meta.updated || ''), tags: meta.tags || [], body,
+      level: String(meta.level || ''), summary: [meta.summary1, meta.summary2, meta.summary3].filter(Boolean).map(String),
+      // 읽는 시간: 한국어 1분에 약 500자
+      readMin: Math.max(1, Math.round(body.replace(/\s|[#>*|`\-]/g, '').length / 500))
     });
   }
   guides.sort((a, b) => a.order - b.order);
