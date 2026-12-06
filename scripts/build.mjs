@@ -317,7 +317,7 @@ function normalize(r, kind) {
   return {
     id, key: String(r.cltrMngNo || ''), sub: sub0 || undefined,
     t: friendlyTitle(r, cat0, land0, bld0) || '이름 없는 물건',
-    addr: (r.onbidCltrNm || '').trim(),
+    addr: (r.onbidCltrNm || '').replace(/\(\s*\(/g, '(').replace(/\)\s*\)/g, ')').replace(/\s+\)/g, ')').replace(/\s{2,}/g, ' ').trim(),
     plate: kind === 'car' ? findPlate(r.onbidCltrNm, r.cltrNm, ...Object.values(r).filter((v) => typeof v === 'string' && v.length < 400)) : undefined,
     sd: r.lctnSdnm || '', sgg: r.lctnSggnm || '', emd: r.lctnEmdNm || '',
     cat: categoryOf(r, kind),
@@ -633,7 +633,7 @@ function ymdKst(offsetDays) {
   return d.toISOString().slice(0, 10).replace(/-/g, '');
 }
 const SOLD_RAW = new Map();
-let ARC_SOLD = [], ARC_CARS = [], ARC_GOODS = [];
+let ARC_SOLD = [], ARC_CARS = [], ARC_GOODS = [], ARC_IDSET = new Set();
 let STATS = { urls: [], rss: [] }; // 공매 낙찰 통계 리포트(/stats)
 // 결과 보관소 조각 번호 (functions/item/[id].js와 같은 계산)
 function arcShard(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 64; }
@@ -668,6 +668,7 @@ async function fetchResults() {
           const cat0 = categoryOf({ ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm }, kind0);
           const reg = regionFromName(r.onbidCltrNm || r.cltrNm);
           out.push({
+            id: r.cltrMngNo && r.pbctCdtnNo != null ? `${r.cltrMngNo}_${r.pbctCdtnNo}`.replace(/[^A-Za-z0-9_-]/g, '-') : undefined,
             t: friendlyTitle({ ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm || '' }, cat0, num(r.landSqms), num(r.bldSqms)), sd: SD_SHORT(r.lctnSdnm) || reg.sd, sgg: r.lctnSggnm || reg.sgg,
             cat: cat0, appr, price,
             sub: (cat0 === 'goods' || cat0 === 'car') ? subOf({ ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm || '' }, cat0) : undefined,
@@ -1106,7 +1107,7 @@ function recentDeals(it) {
   const area = k.split(':').length === 3 && it.sd ? `${SD_SHORT(it.sd)} ` : '';
   const d = (t) => { if (!t) return '-'; const x = new Date(new Date(t).getTime() + 9 * 3600e3); return `${String(x.getUTCFullYear()).slice(2)}.${String(x.getUTCMonth() + 1).padStart(2, '0')}.${String(x.getUTCDate()).padStart(2, '0')}`; };
   const short = (t) => { const v = String(t || '').replace(/\s*\(.*$/, ''); return v.length > 18 ? v.slice(0, 17) + '…' : v; };
-  return `<div class="deals"><b class="rounds-h">최근 낙찰 · ${esc(area + what)}</b><table class="trades deals-t"><thead><tr><th>날짜</th><th>물건</th><th class="r">낙찰가</th></tr></thead><tbody>${list.map((r) => `<tr><td>${d(r.dt)}</td><td>${esc(short(r.t))}${r.bidders ? `<small>${r.bidders}명 입찰</small>` : ''}</td><td class="r"><b>${won(r.price)}</b>${r.rate ? `<small class="${r.rate > 100 ? 'up' : ''}">감정가의 ${r.rate}%</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="deals"><b class="rounds-h">최근 낙찰 · ${esc(area + what)}</b><table class="trades deals-t"><thead><tr><th>날짜</th><th>물건</th><th class="r">낙찰가</th></tr></thead><tbody>${list.map((r) => `<tr><td>${d(r.dt)}</td><td>${r.id && ARC_IDSET.has(r.id) ? `<a href="/item/${esc(r.id)}">${esc(short(r.t))}</a>` : esc(short(r.t))}${r.bidders ? `<small>${r.bidders}명 입찰</small>` : ''}</td><td class="r"><b>${won(r.price)}</b>${r.rate ? `<small class="${r.rate > 100 ? 'up' : ''}">감정가의 ${r.rate}%</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 // 회차별 최저가 선 그래프 (크림 시세 그래프처럼): 감정가 → 지금 → 유찰 시. 지난 값은 실선, 앞으로는 점선
 function roundsChart(it) {
@@ -1594,9 +1595,9 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 </div>
 <div class="grid2">
 <div><span class="muted small">감정가</span><b>${it.appr ? won(it.appr) : '비공개'}</b></div>
-<div><span class="muted small">감정가보다</span><b class="orange">${apprCmp(it) == null ? '-' : apprCmp(it) < 0 ? won(it.appr - it.min) + ' 낮음' : apprCmp(it) === 0 ? '감정가 그대로' : won(it.min - it.appr) + ' 높음'}</b></div>
-<div><span class="muted small">입찰 기간</span><b><span class="nw">${kdate(it.st)}</span> ~ <span class="nw">${kdate(it.en)}</span></b></div>
-<div><span class="muted small">마감까지</span><b class="red" id="countdown">${it.en ? esc(kdate(it.en)) : '온비드 확인'}</b></div>
+<div><span class="muted small">감정가보다</span><b class="${apprCmp(it) != null && apprCmp(it) < 0 ? 'orange' : ''}">${apprCmp(it) == null ? '-' : apprCmp(it) < 0 ? won(it.appr - it.min) + ' 낮음' : apprCmp(it) === 0 ? '감정가 그대로' : won(it.min - it.appr) + ' 높음'}</b></div>
+<div><span class="muted small">입찰 기간</span><b>${it.st || it.en ? `<span class="nw">${kdate(it.st)}</span> ~ <span class="nw">${kdate(it.en)}</span>` : '온비드 공고 확인'}</b></div>
+<div><span class="muted small">마감까지</span><b id="countdown">${it.en ? esc(kdate(it.en)) : '온비드 확인'}</b></div>
 </div>
 </div>
 ${bidRange(it)}
@@ -1604,13 +1605,6 @@ ${recentDeals(it)}
 ${it.next && it.next.length ? `<div class="rounds" aria-label="회차별 최저 입찰가"><b class="rounds-h">회차별 최저 입찰가</b>${roundsChart(it)}<div class="rounds-row">${it.appr ? `<div class="rd past"><span>감정가</span><b>${won(it.appr)}</b></div>` : ''}<div class="rd now"><span>지금 · ${esc(kdate(it.en).replace(/\s.*$/, ''))}</span><b>${won(it.min)}</b>${it.rate ? `<em>${it.rate}%</em>` : ''}</div>${it.next.slice(0, 2).map((n) => `<div class="rd"><span>유찰 시 · ${esc(kdate(n.en).replace(/\s.*$/, ''))}</span><b>${won(n.min)}</b>${n.rate ? `<em>${n.rate}%</em>` : ''}</div>`).join('')}</div><small>유찰되면 이 일정·가격으로 다시 나와요.</small></div>` : ''}
 ${(() => { const ls = insightLines(it); return ls.length ? `<section class="insight" aria-label="이 물건 해설"><b class="insight-k">공매24 해설</b><ul>${ls.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : `<p class="plain">${esc(plainSummary(it))}</p>`; })()}
 ${whyCard(it)}
-${G ? '' : bldCard(it)}
-<section class="card-block push-item" id="pushItemBox">
-<div class="push-head"><b>가격 알림</b><span class="push-free">무료</span></div>
-<p class="muted small">가격 인하·마감 임박 시 알림. 아이폰은 이메일로.</p>
-<button type="button" class="btn-outline" id="pushItem" data-id="${esc(it.id)}" aria-pressed="false">값이 내려가면 알려줘</button>
-<span class="muted small push-msg" id="pushItemMsg" hidden></span>
-</section>
 <details class="glossary"><summary>이 말이 무슨 뜻이에요?</summary>
 <dl>
 <div><dt>감정가</dt><dd>전문 감정평가사가 매긴 물건의 값이에요. 시세와 다를 수 있어요.</dd></div>
@@ -1620,6 +1614,18 @@ ${G ? '<div><dt>인도</dt><dd>낙찰 뒤 대금을 다 내고 물건을 넘겨�
 <div><dt>수의계약</dt><dd>입찰 없이 정해진 가격에 바로 계약할 수 있는 상태예요.</dd></div>
 </dl></details>
 </section>
+
+<section class="card-block" id="riskSec">
+<h2>위험 신호</h2>
+${risks.length ? `<ul class="risks">${risks.map(([h, d]) => { const gs = riskGuide(h); return `<li><b>${esc(h)}</b><span>${esc(d)}</span>${gs ? `<a class="risk-guide" href="/guides/${gs}">가이드: ${esc(GUIDES[gs])} →</a>` : ''}</li>`; }).join('')}</ul>` : `<p class="ok-line">데이터상 눈에 띄는 위험 신호는 없어요. 그래도 ${G ? '공고문의 물건 상태·인도 조건은' : '공고문과 등기부는'} 꼭 확인하세요.</p>`}
+</section>
+<section class="card-block push-item" id="pushItemBox">
+<div class="push-head"><b>결과·가격 알림</b><span class="push-free">무료</span></div>
+<p class="muted small">얼마에 팔렸는지(낙찰 결과), 값 내림, 마감 하루 전을 알려 드려요. 아이폰은 이메일로.</p>
+<button type="button" class="btn-outline" id="pushItem" data-id="${esc(it.id)}" aria-pressed="false">얼마에 팔렸는지·값 내림 알려줘</button>
+<span class="muted small push-msg" id="pushItemMsg" hidden></span>
+</section>
+${G ? '' : bldCard(it)}
 
 ${G ? goodsCards(it, kw, place) : ''}
 
@@ -1671,10 +1677,7 @@ ${isCar ? '' : `<a class="btn-outline" href="https://search.shopping.naver.com/s
 </section>`;
 })() : ''}
 
-<section class="card-block">
-<h2>위험 신호</h2>
-${risks.length ? `<ul class="risks">${risks.map(([h, d]) => { const gs = riskGuide(h); return `<li><b>${esc(h)}</b><span>${esc(d)}</span>${gs ? `<a class="risk-guide" href="/guides/${gs}">가이드: ${esc(GUIDES[gs])} →</a>` : ''}</li>`; }).join('')}</ul>` : `<p class="ok-line">데이터상 눈에 띄는 위험 신호는 없어요. 그래도 ${G ? '공고문의 물건 상태·인도 조건은' : '공고문과 등기부는'} 꼭 확인하세요.</p>`}
-</section>
+
 ${noticeSection(it)}
 ${guideSection(it)}
 
@@ -1738,7 +1741,11 @@ ${it.lat ? `<button class="mini-btn" type="button" id="locBtn" data-lat="${it.la
 
 ${similar.length ? `<section class="card-block no-pad-x"><h2 class="pad-x">비슷한 물건</h2><div class="scroller">${simCards}</div></section>` : ''}
 ${it._coll ? `<a class="coll-link" href="${esc(it._coll.href)}"><span>${esc(it._coll.name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
+${!G && it.sd && it.sgg ? `<section class="card-block sub-area"><h2>${esc(it.sgg)} 새 공매 알림</h2><p class="muted small">이 동네에 새 물건이 올라오면 알려 드려요. 무료, 언제든 끌 수 있어요.</p><button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify({ sggs: [`${SD_SHORT(it.sd)}|${it.sgg}`] }))}' data-label="${esc(it.sgg)} 새 공매">${esc(it.sgg)} 새 물건 알림 받기</button><p class="cond-msg" role="status" hidden></p></section>` : ''}
 ${it._area ? `<a class="coll-link" href="${esc(it._area.href)}"><span>${esc(it._area.name)} 모두 보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
+
+<a class="coll-link" href="/report"><span>이번 주 주목할 공매</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a class="coll-link" href="/stats/weekly"><span>지난주 공매 낙찰 통계</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 
 <p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 데이터 기준 ${esc(kdate(updatedAt))}. 정보에 오류가 있을 수 있으니 입찰 전 반드시 온비드 원문 공고를 확인하세요. 계산 결과는 참고용이며 낙찰이나 수익을 보장하지 않아요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 ${SRC_KO}
@@ -2141,6 +2148,7 @@ async function main() {
     ARC_GOODS = Object.values(arc).filter((a) => a.c === 'goods' && a.r).map((a) => ({ t: a.t, sub: a.s, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0 }));
     ARC_CARS = Object.values(arc).filter((a) => a.c === 'car' && a.r).map((a) => ({ t: a.t, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0, appr: a.ap }));
     ARC_SOLD = Object.entries(arc).filter(([id, a]) => !live2.has(id) && a.r && !a.r[4] && a.r[0]).map(([id, a]) => ({ id, d: a.r[3] })).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 20000);
+    ARC_IDSET = new Set(ARC_SOLD.map((x) => x.id));
     // 공매 낙찰 통계(주간판·월간판) — 결과 보관소 전체(.cache/archive.json) 기준
     try {
       STATS = buildStats(arc, { SITE, esc, CAT_NAME, ASSET_V, SRC_KO });
@@ -2192,7 +2200,10 @@ async function main() {
     const grp = new Map();
     for (const it of items) {
       if (it.lowValue || !['home', 'shop', 'land', 'etc'].includes(it.cat)) continue;
-      const k = `${it.sgg || ''}|${String(it.addr || it.t || '').replace(/제?\s*[\d-]+\s*(동|층|호)|[\d.,]+\s*㎡|\(.*?\)|\s+/g, '')}`;
+      // 지번(첫 번째 숫자)만 남기고 그 뒤 호실 번호(예: '122-203')·층·호·면적·괄호는 지워서 같은 건물로 묶어요
+      let firstNo = true;
+      const base = String(it.addr || it.t || '').replace(/\(.*?\)/g, ' ').replace(/(^|\s)(산?\d+(?:-\d+)?)(?=\s|$|,)/g, (m0, sp) => (firstNo ? ((firstNo = false), m0) : sp));
+      const k = `${it.sgg || ''}|${base.replace(/제?\s*[\d-]+\s*(동|층|호)|[\d.,]+\s*㎡|\s+/g, '')}`;
       if (!grp.has(k)) grp.set(k, []); grp.get(k).push(it);
     }
     let dup = 0;
@@ -2295,6 +2306,19 @@ async function main() {
   // 지역·종류별 모아보기 (/c/)
   const coll = await buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT, arcCars: ARC_CARS, arcGoods: ARC_GOODS });
   log(`모아보기 페이지 ${coll.count}개`);
+  // 부동산 화면도 스크립트 없이 읽히게: 마감 가까운 물건 30개 + 지역·종류별 모아보기 링크를 미리 그려 둬요
+  try {
+    const fp = path.join(DIST, 'realestate.html');
+    const preRe = items.filter((x) => ['home', 'shop', 'land', 'etc'].includes(x.cat) && !x.lowValue && !isTrap(x) && x.min)
+      .sort((a, b) => String(a.en || '9').localeCompare(String(b.en || '9'))).slice(0, 30);
+    const reHtml = preRe.map((x) => `<a class="pre-item" href="/item/${esc(x.id)}"><b>${esc(x.t)}</b><span>${won(x.min)}${x.rate && x.rate < 100 ? ` · 감정가의 ${x.rate}%` : ''}</span></a>`).join('');
+    const links = (coll.reLinks || []).map((l) => `<a href="${esc(l.href)}">${esc(l.name)}</a>`).join('');
+    let h = await fs.readFile(fp, 'utf8');
+    h = h.replace('<div class="list" id="list"></div>', `<div class="list" id="list">${reHtml}</div>`);
+    if (links) h = h.replace('<button class="more" id="more" hidden>더 보기</button>', `<button class="more" id="more" hidden>더 보기</button>\n<details class="card-block fold pre-links"><summary>지역·종류별 모아보기 (${coll.reLinks.length}곳)</summary><nav class="pre-links-nav">${links}</nav></details>`);
+    await fs.writeFile(fp, h);
+    log(`부동산 화면 미리 그림: 물건 ${preRe.length}개, 모아보기 링크 ${coll.reLinks.length}개`);
+  } catch (e) { log('부동산 화면 미리 그리기 건너뜀', e.message); }
   // 정보성 가이드 10편 (/guides/). 원고는 content/guides/*.md 에 있어요.
   const guides = await buildGuides({ ROOT, DIST, SITE, ASSET_V });
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }

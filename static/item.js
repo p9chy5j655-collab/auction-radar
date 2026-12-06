@@ -38,6 +38,7 @@
     if (ms <= 0) { el.textContent = '마감됐어요'; if (dd) dd.textContent = '마감'; return; }
     var d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
     el.textContent = (d ? d + '일 ' : '') + h + '시간 ' + m + '분';
+    el.classList.toggle('red', ms <= 48 * 36e5); // 빨강은 48시간 안 마감일 때만
     var kd = function (t) { return Math.floor((t + 9 * 3600e3) / 864e5); };
     var cd = kd(new Date(it.en).getTime()) - kd(Date.now());
     if (dd) dd.textContent = cd <= 0 ? '오늘 마감' : cd === 1 ? '내일 마감' : '마감 D-' + cd;
@@ -407,6 +408,11 @@
   var ctx = null;
   try { ctx = JSON.parse(sessionStorage.getItem('ar_ctx') || 'null'); } catch (e) { ctx = null; }
   var bar = document.querySelector('.bottom-bar');
+  // 검색으로 바로 들어와 목록 기록이 없으면, 아래 '비슷한 물건' 순서로 다음 물건을 이어 줘요
+  if (!(ctx && ctx.ids && ctx.ids.indexOf(it.id) !== -1)) {
+    var sim = [].map.call(document.querySelectorAll('a.mini[href^="/item/"]'), function (a) { return decodeURIComponent(a.getAttribute('href').slice(6)); });
+    if (sim.length) { ctx = { ids: [it.id].concat(sim.filter(function (x) { return x !== it.id; })), label: '비슷한 물건' }; try { sessionStorage.setItem('ar_ctx', JSON.stringify(ctx)); } catch (e) { /* 무시 */ } }
+  }
   if (ctx && ctx.ids && ctx.ids.length > 1 && bar) {
     var i = ctx.ids.indexOf(it.id);
     if (i === -1) { ctx.ids.unshift(it.id); i = 0; try { sessionStorage.setItem('ar_ctx', JSON.stringify(ctx)); } catch (e) { /* 무시 */ } }

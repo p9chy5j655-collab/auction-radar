@@ -1518,3 +1518,13 @@ body[data-mode="re"] .card2 .badges{margin-top:4px}
 .ns-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;margin-top:12px;border:1px solid var(--ink);border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .ns-more svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .15s}
 .ns-more.open svg{transform:rotate(180deg)}
+/* 12-06 개편: 첫 화면 소개 고정·검색 위로, 터치 영역, 팔레트 정리 */
+.hero4 h1{min-height:0}
+.rot-line{margin:0 0 8px;font-size:15px;font-weight:700;color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hero-copy .search2{margin:14px 0 4px}
+.nopic-sum{color:var(--ink)}
+.link-btn,.crumb a{display:inline-block;padding:10px 4px;min-height:44px;box-sizing:border-box}
+.sub-area .btn-outline{width:100%;margin-top:8px}
+.deals-t td a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.pre-links-nav{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px}
+.pre-links-nav a{padding:8px 12px;border:1px solid var(--line);border-radius:999px;font-size:14px;color:var(--ink);text-decoration:none}

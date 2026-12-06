@@ -290,7 +290,7 @@
     if (!b) return;
     var id = b.getAttribute('data-id');
     var on = !!(store('ar_alert', {}) || {})[id];
-    b.textContent = on ? '이 물건 알림 끄기' : '값이 내려가면 알려줘';
+    b.textContent = on ? '이 물건 알림 끄기' : '얼마에 팔렸는지·값 내림 알려줘';
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.classList.toggle('on', on);
   }
