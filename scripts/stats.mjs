@@ -5,7 +5,7 @@
 //  - /stats/ : 모아보기
 // 언론·블로그가 그대로 인용할 수 있게 '요약 3줄'과 출처 문구를 함께 넣어요.
 
-const FIRST_MONTH = '2026-12';
+const FIRST_MONTH = '2026-11'; // 12-08: 지난 낙찰 거슬러 받기로 11월 자료가 차서 11월판부터 열어요
 const MIN_N = 5; // 이보다 적으면 비율을 보여 주지 않아요(표본 적음)
 
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
@@ -16,10 +16,10 @@ const ymd = (t) => new Date(t).toISOString().slice(0, 10);
 
 function rowsOf(arc) {
   const out = [];
-  for (const a of Object.values(arc)) {
+  for (const [id, a] of Object.entries(arc)) {
     const r = a.r; if (!r || !r[3]) continue;
     const failed = Boolean(r[4]);
-    out.push({ d: String(r[3]).slice(0, 10), c: a.c || '', sd: a.sd || '', failed, bf: !!a.bf, rate: !failed && r[1] > 0 && r[1] < 1000 ? r[1] : null, bid: !failed && r[2] > 0 ? r[2] : null });
+    out.push({ id, t: a.t || '', price: r[0] || 0, d: String(r[3]).slice(0, 10), c: a.c || '', sd: a.sd || '', failed, bf: !!a.bf, rate: !failed && r[1] > 0 && r[1] < 1000 ? r[1] : null, bid: !failed && r[2] > 0 ? r[2] : null });
   }
   return out;
 }
@@ -52,7 +52,7 @@ function diff(cur, prev, unit) {
   return `<span class="${d > 0 ? 'st-up' : 'st-dn'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}${unit}</span>`;
 }
 
-export function buildStats(arc, { SITE = '', esc, CAT_NAME = {}, ASSET_V = '', SRC_KO = '', now = Date.now() }) {
+export function buildStats(arc, { SITE = '', esc, CAT_NAME = {}, ASSET_V = '', SRC_KO = '', now = Date.now(), pageIds = null }) {
   const rows = rowsOf(arc);
   const kst = new Date(now + 9 * 3600e3);
   const today = kst.toISOString().slice(0, 10);
@@ -98,12 +98,17 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE + canon)}">` : ''}
 .st-table th,.st-table td{padding:8px 6px;border-bottom:1px solid rgba(127,127,127,.2);text-align:right;white-space:nowrap}
 .st-table th:first-child,.st-table td:first-child{text-align:left;white-space:normal}
 .st-wrap{overflow-x:auto}
-.st-up{color:#d4483b;font-size:12px}.st-dn{color:#2f6fdb;font-size:12px}.st-eq{opacity:.6;font-size:12px}
+.st-up{color:#E5484D;font-size:12px}.st-dn{color:#555;font-size:12px}.st-eq{opacity:.6;font-size:12px}
 .st-sum{margin:0;padding-left:18px;line-height:1.7}
 .st-kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
 .st-kpi div{border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:10px}
 .st-kpi b{display:block;font-size:20px}
 .st-cite{font-size:13px;opacity:.8}
+.st-cases{list-style:none;margin:0;padding:0}
+.st-cases li{border-bottom:1px solid rgba(127,127,127,.2)}
+.st-cases a{display:flex;justify-content:space-between;gap:8px;padding:9px 0;color:inherit;text-decoration:none;font-size:14px}
+.st-cases a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-cases b{white-space:nowrap;font-weight:600}
 </style>
 </head>
 <body>
@@ -113,7 +118,7 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE + canon)}">` : ''}
 <span class="topbar-title">공매 낙찰 통계</span>
 <span style="width:44px"></span>
 </div>`;
-  const foot = `<p class="disclaimer">출처: 공매24 집계(한국자산관리공사 온비드 공개 입찰결과를 공매24가 모아 계산). 공매24 사이트에 올라왔던 물건 기준이라 전체 공매와 다를 수 있는 참고 자료예요. 낙찰가율은 감정가 대비 낙찰가의 중앙값, 경쟁률은 낙찰된 물건의 평균 입찰자 수, 유찰률은 결과가 나온 회차 중 유찰 비율이에요.</p>
+  const foot = `<p class="disclaimer">출처: 공매24 집계(한국자산관리공사 온비드 공개 입찰결과를 공매24가 모아 계산). 공매24가 받은 결과만 모은 것이라 전체 공매와 다를 수 있는 참고 자료예요. 거슬러 받은 지난 결과는 낙찰만 있어 유찰률 계산에서 뺐어요. 낙찰가율은 감정가 대비 낙찰가의 중앙값, 경쟁률은 낙찰된 물건의 평균 입찰자 수, 유찰률은 결과가 나온 회차 중 유찰 비율이에요.</p>
 ${SRC_KO}
 </div>
 </body>
@@ -125,6 +130,13 @@ ${SRC_KO}
 ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? p0 : {}; return `<tr><td>${esc(g.name)}</td><td>${g.n.toLocaleString('ko-KR')}건<br>${diff(g.n, p.n, '건')}</td><td>${pct(g.rate)}<br>${diff(g.rate, p.rate, '%p')}</td><td>${g.bid == null ? num(null) : `${g.bid}명`}<br>${diff(g.bid, p.bid, '명')}</td><td>${pct(g.fail)}<br>${diff(g.fail, p.fail, '%p')}</td></tr>`; }).join('\n')}
 </tbody></table></div><p class="muted small">아래 작은 글씨는 ${esc(prevLabel)} 대비 변화예요.</p></section>`;
 
+  // 이 기간 낙찰 사례: 낙찰 결과 페이지가 있는 것만 링크(최근 순 30건) — '공매 낙찰가' 검색과 결과 페이지 발견용
+  const wonK = (v) => { v = Number(v) || 0; if (v >= 1e8) { const e = Math.floor(v / 1e8), m = Math.round((v % 1e8) / 1e4); return `${e}억${m ? ' ' + m.toLocaleString('ko-KR') + '만' : ''}원`; } return v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString('ko-KR')}만원` : `${v.toLocaleString('ko-KR')}원`; };
+  const casesHtml = (cur) => {
+    const list = cur.filter((x) => !x.failed && x.price && x.t && (!pageIds || pageIds.has(x.id))).sort((a, b) => b.d.localeCompare(a.d) || b.price - a.price).slice(0, 30);
+    if (!list.length) return '';
+    return `<section class="card-block"><h2>이 기간 낙찰 사례 (최근 ${list.length}건)</h2><ul class="st-cases">${list.map((x) => `<li><a href="/item/${esc(x.id)}"><span>${esc(x.d.slice(5).replace('-', '/'))} · ${esc(x.t)}</span><b>${wonK(x.price)}${x.rate ? ` · ${x.rate}%` : ''}</b></a></li>`).join('')}</ul><p class="muted small">금액은 낙찰가, %는 감정가 대비 낙찰가율이에요. 누르면 물건별 낙찰 결과를 볼 수 있어요.</p></section>`;
+  };
   for (const P of periods) {
     const cur = rows.filter((x) => x.d >= P.start && x.d <= P.end);
     const prev = rows.filter((x) => x.d >= P.pStart && x.d <= P.pEnd);
@@ -151,12 +163,13 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const ld = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${P.title} (${P.label})`, description: desc, creator: { '@type': 'Organization', name: '공매24', url: SITE || undefined }, temporalCoverage: `${P.start}/${P.end}`, isAccessibleForFree: true, url: SITE ? SITE + canon : undefined };
     const html = `${head(title, desc, canon)}
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
-<header class="report-hero"><span>${esc(P.kind)}판 · ${esc(P.start)} ~ ${esc(P.end)}</span><h1>${esc(P.title)}<br>${esc(P.label)}</h1><p>온비드 공개 입찰결과 중 공매24에 올라왔던 물건의 결과를 모아 계산했어요.</p></header>
+<header class="report-hero"><span>${esc(P.kind)}판 · ${esc(P.start)} ~ ${esc(P.end)}</span><h1>${esc(P.title)}<br>${esc(P.label)}</h1><p>온비드 공개 입찰결과(공매24에 올라왔던 물건과 온비드에서 거슬러 받은 지난 낙찰)를 모아 계산했어요.</p></header>
 <section class="card-block"><h2>한눈에 보기 (인용용 요약)</h2><ol class="st-sum">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
 <div class="st-kpi"><div>결과 건수<b>${all.n.toLocaleString('ko-KR')}건</b>${diff(all.n, pall.n, '건')}</div><div>낙찰가율<b>${all.rate == null ? '-' : all.rate + '%'}</b>${diff(all.rate, pall.rate, '%p')}</div><div>경쟁률<b>${all.bid == null ? '-' : all.bid + '명'}</b>${diff(all.bid, pall.bid, '명')}</div><div>유찰률<b>${all.fail == null ? '-' : all.fail + '%'}</b>${diff(all.fail, pall.fail, '%p')}</div></div>
 <p class="st-cite">인용하실 때: “출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${esc(P.start)}~${esc(P.end)}”</p></section>
 ${table('종류별', byCat, pCat, P.prevLabel)}
 ${table('지역별 (결과 많은 순 12곳)', bySd, pSd, P.prevLabel)}
+${casesHtml(cur)}
 <section class="card-block"><h2>더 보기</h2><ul><li><a href="/stats/">다른 주·달 통계</a></li><li><a href="/">지금 입찰할 수 있는 공매 물건</a></li><li><a href="/guide">처음이라면: 공매 가이드</a></li></ul></section>
 ${foot}`;
     files.push({ path: `stats/${P.slug}.html`, html });

@@ -694,7 +694,7 @@ async function fetchResults() {
 // ---------- 지난 낙찰 결과 거슬러 받기 (입찰결과목록 API, 날짜 범위) ----------
 // 매 빌드 몇 번만(BF_PER_BUILD) 하루치씩 과거로 내려가며 '낙찰'된 것만 결과 보관소에 넣어요.
 // 하루 호출 상한(BF_PER_DAY)을 따로 세고, 과거 범위가 비어 있으면(API가 지원 안 함) 멈추고 이유를 남겨요.
-const BF_PER_BUILD = Number(process.env.BF_PER_BUILD || 6), BF_PER_DAY = Number(process.env.BF_PER_DAY || 150), BF_FLOOR_DAYS = 365;
+const BF_PER_BUILD = Number(process.env.BF_PER_BUILD || 12), BF_PER_DAY = Number(process.env.BF_PER_DAY || 300), BF_FLOOR_DAYS = 365;
 const BACKFILL = [];
 const nextYmd = (d) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
 async function fetchBackfill() {
@@ -2209,6 +2209,16 @@ async function main() {
       const b = benchOf({ cat: a.c, sub: a.s, sd: a.sd });
       a.bm = b ? [b.n, b.med, b.local ? 1 : 0] : undefined;
     }
+    // 거슬러 받은 지난 낙찰(bf)은 해설용 비교값이 없어요 → 보관소 안 '같은 달·같은 종류(같은 시·도 먼저)' 낙찰가율 중간값으로 채워요(호출 없음)
+    { const mb = new Map(); const put = (k, v) => { if (!mb.has(k)) mb.set(k, []); mb.get(k).push(v); };
+      const keysOf = (a) => { const m = String(a.r[3] || '').slice(0, 7); const G = a.c === 'goods' || a.c === 'car'; return G ? [[`g:${a.s || a.c}|${m}`, 0]] : [[`re:${a.c}:${a.sd || ''}|${m}`, 1], [`re:${a.c}|${m}`, 0]]; };
+      for (const a of Object.values(arc)) { if (!a.r || a.r[4] || !(a.r[1] > 0 && a.r[1] < 1000) || !a.c) continue; for (const [k] of keysOf(a)) put(k, a.r[1]); }
+      let nBm = 0;
+      for (const a of Object.values(arc)) {
+        if (!a.bf || a.bm || !a.r || a.r[4] || !a.c) continue;
+        for (const [k, local] of keysOf(a)) { const v = mb.get(k); if (v && v.length >= 5) { const x = [...v].sort((p, q) => p - q); a.bm = [x.length, x[x.length >> 1], local && a.sd ? 1 : 0]; nBm++; break; } }
+      }
+      if (nBm) log(`지난 낙찰 결과 해설 비교값 채움: ${nBm}건`); }
     // 같은 물건이 다음 회차로 다시 나와 있으면 그 주소를 이어 줘요
     const liveByMng = new Map(items.map((it) => [String(it.id).replace(/_[^_]*$/, ''), it]));
     const live2 = new Set(items.map((it) => it.id));
@@ -2229,7 +2239,7 @@ async function main() {
     ARC_IDSET = new Set(ARC_SOLD.map((x) => x.id));
     // 공매 낙찰 통계(주간판·월간판) — 결과 보관소 전체(.cache/archive.json) 기준
     try {
-      STATS = buildStats(arc, { SITE, esc, CAT_NAME, ASSET_V, SRC_KO });
+      STATS = buildStats(arc, { SITE, esc, CAT_NAME, ASSET_V, SRC_KO, pageIds: ARC_IDSET });
       for (const f of STATS.files) { await fs.mkdir(path.dirname(path.join(DIST, f.path)), { recursive: true }); await fs.writeFile(path.join(DIST, f.path), f.html); }
       log(`낙찰 통계 페이지 ${STATS.files.length}개 (월간판: ${STATS.months.join(',') || '아직 없음'})`);
     } catch (e) { log('낙찰 통계 페이지 건너뜀', e.message); }
