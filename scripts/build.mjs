@@ -1596,7 +1596,7 @@ function itemPage(it, trades, similar, demo, updatedAt) {
     ['입찰 방식', it.how], ['집행기관', it.org], ['명도 책임', G ? '' : it.evc], ['진행 상태', it.stat]
   ].filter((r) => r[1]);
   const tradeRows = trades.map((t) => `<tr><td>${esc(t.ymd.slice(2).replace(/-/g, '.'))}</td><td>${esc(t.apt || t.use || it.emd || '-')}</td><td>${t.area}㎡ · ${t.floor ?? '-'}층</td><td class="num">${won(t.price)}</td></tr>`).join('');
-  const simCards = similar.map((s) => `<a class="mini" href="/item/${esc(s.id)}" data-af="${esc(JSON.stringify({ cat: s.cat, sub: s.sub || '', sd: s.sd || '', sgg: s.sgg || '', emd: s.emd || '', use: s.use || '', min: s.min || 0, appr: s.appr || 0 }))}">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="" loading="lazy" onerror="this.parentNode.classList.add('mini-noimg');this.remove()"></span>` : `<span class="mini-img mini-noimg cv cv-${esc(['goods', 'car'].includes(s.cat) ? (s.cat === 'car' ? 'car' : s.sub || 'goods_etc') : s.cat)}"></span>`}<span class="mini-rate">${s.rate ? (s.rate === 100 ? '감정가 그대로' : `감정가의 ${s.rate}%`) : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
+  const simCards = similar.map((s) => `<a class="mini" href="/item/${esc(s.id)}" data-af="${esc(JSON.stringify({ cat: s.cat, sub: s.sub || '', sd: s.sd || '', sgg: s.sgg || '', emd: s.emd || '', use: s.use || '', min: s.min || 0, appr: s.appr || 0 }))}">${s.thumb ? `<span class="mini-img"><img src="..${esc(s.thumb.replace(/^\.?\/?/, '/'))}" alt="${esc(s.t)}" loading="lazy" onerror="this.parentNode.classList.add('mini-noimg');this.remove()"></span>` : `<span class="mini-img mini-noimg cv cv-${esc(['goods', 'car'].includes(s.cat) ? (s.cat === 'car' ? 'car' : s.sub || 'goods_etc') : s.cat)}"></span>`}<span class="mini-rate">${s.rate ? (s.rate === 100 ? '감정가 그대로' : `감정가의 ${s.rate}%`) : esc(SUB_NAME[s.sub] || CAT_NAME[s.cat])}</span><span class="mini-title">${esc(s.t)}</span><span class="mini-region">${esc([s.sgg, s.emd].join(' '))}</span><span class="mini-price">${won(s.min)}</span></a>`).join('');
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -1640,7 +1640,7 @@ ${pics.length ? '' : `<p class="nopic-sum">${esc([catName(it), it.bld ? `건물 
 <a class="photo-src" href="${esc(it.url)}" target="_blank" rel="noopener">온비드 원문에서 사진 보기</a>
 ${pics.length ? (() => {
   // 사진을 억지로 늘리지 않게: 흐린 같은 사진을 배경에 깔고, 원본 비율 그대로 가운데에 보여줘요
-  return `<div class="gal" id="gal">${pics.map((p, i) => `<figure class="gal-item"><img class="gal-bg" src="${esc(p)}" alt="" aria-hidden="true" loading="${i ? 'lazy' : 'eager'}"><img class="gal-fg" src="${esc(p)}" alt="${esc(it.t)} 사진 ${i + 1}" loading="${i ? 'lazy' : 'eager'}" onerror="this.closest('figure').remove()"></figure>`).join('')}</div>${pics.length > 1 ? `<span class="gal-count" id="galCount">1 / ${pics.length}</span>` : ''}<span class="gal-src">사진 출처: 온비드</span>`;
+  return `<div class="gal" id="gal">${pics.map((p, i) => `<figure class="gal-item"><img class="gal-bg" src="${esc(p)}" alt="${esc(it.t)} 사진 배경" aria-hidden="true" loading="${i ? 'lazy' : 'eager'}"><img class="gal-fg" src="${esc(p)}" alt="${esc(it.t)} 사진 ${i + 1}" loading="${i ? 'lazy' : 'eager'}" onerror="this.closest('figure').remove()"></figure>`).join('')}</div>${pics.length > 1 ? `<span class="gal-count" id="galCount">1 / ${pics.length}</span>` : ''}<span class="gal-src">사진 출처: 온비드</span>`;
 })() : ''}
 </div>
 ${pics.length ? PHOTO_CREDIT : ''}
@@ -2267,6 +2267,23 @@ async function main() {
       }
       log(`목록 밖 물건 사진: ${nx}건에 붙임 (대상 ${extra.length}건, 최대 ${EXTRA})`);
     } catch (e) { log('목록 밖 물건 사진 건너뜀', e.message); }
+    // 어제 보였던 사진 주소가 오늘 사라지면 검색로봇에는 404로 남아 수집이 제한돼요
+    // (네이버 진단 '접근 불가한 페이지' 7건이 모두 /t/*_s.jpg 404였어요).
+    // 이번 빌드에서 빠졌어도 최근 7일 안에 쓰인 사진은 700장까지 함께 올려, 주소가 갑자기 끊기지 않게 해요.
+    try {
+      const thumbsDir = path.join(CACHE, 'thumbs');
+      const useFile = path.join(CACHE, 'thumb-use.json');
+      let use = {}; try { use = JSON.parse(await fs.readFile(useFile, 'utf8')); } catch { /* 처음 */ }
+      const dayN = Math.floor(Date.now() / 864e5);
+      const nowFiles = new Set(await fs.readdir(path.join(DIST, 't')).catch(() => []));
+      for (const f of nowFiles) use[f] = dayN;
+      const gone = Object.entries(use).filter(([f, d]) => !nowFiles.has(f) && dayN - d <= 7).sort((a, b) => b[1] - a[1]).slice(0, 700);
+      let keep = 0;
+      for (const [f] of gone) { try { await fs.copyFile(path.join(thumbsDir, f), path.join(DIST, 't', f)); keep++; } catch { /* 캐시에서 지워진 사진 */ } }
+      for (const [f, d] of Object.entries(use)) if (dayN - d > 30) delete use[f];
+      await fs.writeFile(useFile, JSON.stringify(use));
+      if (keep) log(`사진 여유분 ${keep}장 함께 올림 (최근 7일 안에 쓰였지만 이번에 빠진 사진 — 검색로봇 404 예방)`);
+    } catch (e) { log('사진 여유분 건너뜀', e.message); }
   }
   // 검색엔진에 내보낼 가치가 낮은 페이지(권리·재고, 함정 물건, 목록 밖이면서 사진 없는 물건)는 검색 제외
   { const listedIds = new Set(listed.map((x) => x.id));
@@ -2483,21 +2500,26 @@ async function main() {
     for (let i = 0; i < itemUrls.length; i += SHARD) shards.push(itemUrls.slice(i, i + SHARD));
     await fs.writeFile(path.join(DIST, 'sitemap-core.xml'), asUrlset(coreUrls));
     await fs.writeFile(path.join(DIST, 'sitemap-collections.xml'), asUrlset(collUrls));
+    // 인덱스에는 핵심·가이드·모아보기만 넣어요. 물건 상세 수천 개를 함께 넣으면
+    // 신생 도메인에서 '대량으로 찍어 낸 문서'로 보여 사이트 전체가 색인에서 빠질 수 있어요(네이버 12-07 기준 색인 0).
+    // 물건 사이트맵 파일은 그대로 만들어 두고(수동 제출·확인용), 새 물건은 RSS·IndexNow로 알려요.
     const indexEntries = [`${SITE}/sitemap-core.xml`];
     if (collUrls.length) indexEntries.push(`${SITE}/sitemap-collections.xml`);
+    const shardNames = [];
     for (let i = 0; i < shards.length; i++) {
       const name = `sitemap-items-${i + 1}.xml`;
       await fs.writeFile(path.join(DIST, name), asUrlset(shards[i]));
-      indexEntries.push(`${SITE}/${name}`);
+      shardNames.push(name);
     }
-    log(`사이트맵 인덱스: 핵심 ${coreUrls.length}개 + 모아보기 ${collUrls.length}개 + 물건 ${itemUrls.length}개(파일 ${shards.length}개)`);
+    log(`사이트맵: 인덱스에 핵심 ${coreUrls.length}개 + 모아보기 ${collUrls.length}개 (물건 ${itemUrls.length}개는 ${shardNames.length}개 파일로 만들되 인덱스에서 뺌)`);
     await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexEntries.map((u) => `<sitemap><loc>${esc(u)}</loc><lastmod>${today0}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
     // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
     const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);
     const rfc = (d) => { const t = new Date(d); return isNaN(t) ? new Date().toUTCString() : t.toUTCString(); };
     await fs.writeFile(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>공매24 · 새로 올라온 공매 물건</title><link>${SITE}/</link><description>온비드 공매 물건을 매시간 모아 보여드려요.</description><language>ko</language><lastBuildDate>${rfc(updatedAt)}</lastBuildDate>\n${STATS.rss.map((x) => `<item><title>${esc(x.title)}</title><link>${SITE}${x.link}</link><guid isPermaLink="false">${SITE}${x.link}#${esc(x.date)}</guid><pubDate>${rfc(x.date + 'T09:00:00+09:00')}</pubDate><description>${esc(x.desc)}</description></item>\n`).join('')}${newest.map((it) => `<item><title>${esc(`${it.t} - 최저 ${won(it.min)}${it.rate ? ` (감정가의 ${it.rate}%)` : ''}`)}</title><link>${SITE}/item/${esc(it.id)}</link><guid>${SITE}/item/${esc(it.id)}</guid><pubDate>${rfc(it.st || updatedAt)}</pubDate><description>${esc(`${CAT_NAME[it.cat] || ''} 공매 · 입찰 마감 ${kdate(it.en)}`)}</description></item>`).join('\n')}
 ${(guides.list || []).slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated)) || a.order - b.order).slice(0, 10).map((g) => `<item><title>${esc(`[공매 가이드] ${g.title}`)}</title><link>${SITE}/guides/${esc(g.slug)}</link><guid>${SITE}/guides/${esc(g.slug)}</guid><pubDate>${rfc(g.updated || updatedAt)}</pubDate><description>${esc(g.description || '')}</description></item>`).join('\n')}\n</channel></rss>\n`);
-    await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
+    // 네이버 검색로봇(Yeti)·네이버 자체 봇도 전체를 읽을 수 있게 이름을 적어 둬요(* 그룹만으로도 허용되지만, 명시해 두면 진단에서 혼동이 없어요)
+    await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nUser-agent: Yeti\nAllow: /\n\nUser-agent: NaverBot\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
   } else {
     await fs.writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nAllow: /\n');
   }

@@ -62,7 +62,7 @@
     sec.className = 'recent';
     sec.innerHTML = '<div class="recent-h"><b>최근 본 물건</b><button type="button" class="link-btn" data-rclear="1">지우기</button></div>' +
       '<div class="scroller recent-row">' + list.map(function (x) {
-        return '<a class="rc" href="/item/' + encodeURIComponent(x.id) + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async">' : '<span class="rc-ph" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#9A9A9A"><path d="M3 20h18M5 20V9l7-5 7 5v11"/></svg></span>') +
+        return '<a class="rc" href="/item/' + encodeURIComponent(x.id) + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="' + esc(x.t || '') + '" loading="lazy" decoding="async">' : '<span class="rc-ph" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#9A9A9A"><path d="M3 20h18M5 20V9l7-5 7 5v11"/></svg></span>') +
           '<span class="rc-t">' + esc(x.t) + '</span>' + (x.min ? '<span class="rc-p">' + esc(won(x.min)) + '</span>' : '') + '</a>';
       }).join('') + '</div>';
     var me = tail.querySelector('.map-entry');
@@ -107,7 +107,7 @@
           '<label class="near-pick"><span class="sr-only">지역 바꾸기</span><select>' + (sd ? '' : '<option value="">지역 고르기</option>') + SDS.map(function (x) { return '<option value="' + x + '"' + (x === sd ? ' selected' : '') + '>' + esc(short(x)) + '</option>'; }).join('') + '</select></label></div>' +
           (sd ? (list.length ? '<div class="scroller recent-row">' + list.map(function (x) {
             var off = x.rate != null && x.rate < 100 ? '<em>' + (100 - x.rate) + '%↓</em>' : '';
-            return '<a class="rc" href="/item/' + encodeURIComponent(x.id) + '">' + (x.thumb ? '<img src="' + esc(x.thumb) + '" alt="" loading="lazy" decoding="async">' : '<span class="rc-ph" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#9A9A9A;fill:none;stroke-width:1.6"><path d="M3 20h18M5 20V9l7-5 7 5v11"/></svg></span>') +
+            return '<a class="rc" href="/item/' + encodeURIComponent(x.id) + '">' + (x.thumb ? '<img src="' + esc(x.thumb) + '" alt="' + esc(x.t || '') + '" loading="lazy" decoding="async">' : '<span class="rc-ph" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#9A9A9A;fill:none;stroke-width:1.6"><path d="M3 20h18M5 20V9l7-5 7 5v11"/></svg></span>') +
               '<span class="rc-t">' + esc(x.t) + '</span><span class="rc-p">' + esc(won(x.min)) + ' ' + off + '</span></a>';
           }).join('') + '</div>' : '<p class="muted small near-empty">지금 이 지역에 나온 물건이 없어요.</p>') : '<p class="muted small near-empty">지역을 고르면 그 지역 물건을 먼저 보여 드려요.</p>');
         sec.querySelector('select').addEventListener('change', function (e) { lsSet('ar_region', e.target.value); paint(e.target.value); });

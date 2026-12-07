@@ -442,13 +442,13 @@
     // 첫 화면 큰 카드(오늘의 픽)는 바로 받아서 첫 화면 표시를 앞당겨요
     var ld = /pick2/.test(cls) ? 'eager" fetchpriority="high' : 'lazy';
     return '<div class="' + cls + ' cv art" style="background:' + TINT[a] + '">' + ART[a] +
-      (it.thumb ? (/pick2|deal|ph/.test(cls) ? '<img class="bgimg" src="' + esc(it.thumb) + '" alt="" aria-hidden="true" loading="' + ld + '">' : '') + '<img class="fgimg" src="' + esc(it.thumb) + '" alt="" loading="' + ld + '" onerror="this.parentNode.querySelectorAll(\'img\').forEach(function(x){x.remove()})">' : '') + '</div>';
+      (it.thumb ? (/pick2|deal|ph/.test(cls) ? '<img class="bgimg" src="' + esc(it.thumb) + '" alt="' + esc(it.t || '') + ' 배경" aria-hidden="true" loading="' + ld + '">' : '') + '<img class="fgimg" src="' + esc(it.thumb) + '" alt="' + esc(it.t || '') + '" loading="' + ld + '" onerror="this.parentNode.querySelectorAll(\'img\').forEach(function(x){x.remove()})">' : '') + '</div>';
   }
   function coverOld(it, cls) {
     var k = iconKey(it);
     return '<div class="' + cls + ' cv cv-' + k + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>' +
       '<span class="cv-label">' + esc(catLabel(it)) + '</span>' +
-      (it.thumb ? '<img src="' + esc(it.thumb) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</div>';
+      (it.thumb ? '<img src="' + esc(it.thumb) + '" alt="' + esc(it.t || '') + '" loading="lazy" onerror="this.remove()">' : '') + '</div>';
   }
   function badgesOf(it) {
     // 카드당 배지는 1개만: 3일 안에 마감이면 빨강, 입찰 전이면 '예정', 아니면 날짜를 회색으로

@@ -42,6 +42,14 @@ let pages = null;
 if (sm && /<sitemapindex/.test(sm)) {
   const subs = await Promise.all(locs(sm).map((u) => get(u, false)));
   pages = subs.every((x) => x) ? subs.reduce((n, x) => n + locs(x).length, 0) : null;
+  // 물건 사이트맵(sitemap-items-N)은 인덱스에서 뺐지만 '노출 페이지 수'에는 포함해야 해요(1,000개씩, 끊길 때까지)
+  if (pages !== null) {
+    for (let i = 1; i <= 60; i++) {
+      const x = await get(`${SITE}/sitemap-items-${i}.xml`, false);
+      if (!x) break;
+      pages += locs(x).length;
+    }
+  }
 } else if (sm) pages = locs(sm).length;
 let results = 0, okShards = 0;
 await Promise.all(Array.from({ length: 64 }, async (_, i) => {
