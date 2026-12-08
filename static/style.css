@@ -1415,6 +1415,21 @@ body[data-mode="re"] .heart{top:14px;right:0;box-shadow:none}
 .bidrange .br-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:8px;border-top:1px solid #E2E2E2}
 .bidrange .br-row span{font-size:13px;color:var(--muted)}.bidrange .br-row b{font-size:17px;font-weight:800}
 .bidrange small{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.pg .pg-head{margin:6px 0 2px;font-size:15px;font-weight:700;color:#111}
+.pg-big small{margin:0;font-size:12px}.pg-big strong{display:block;font-size:22px;font-weight:800;color:#111;letter-spacing:-.3px}
+.pg-bar{position:relative;height:28px;margin:14px 4px 0}
+.pg-track{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:#D9D9D9}
+.pg-bandbar{position:absolute;top:8px;height:12px;border-radius:6px;background:#111;min-width:6px}
+.pg-tick{position:absolute;top:4px;width:2px;height:20px;margin-left:-1px;background:#8A8A8A}
+.pg-tick.pg-mkt{width:10px;height:10px;top:9px;margin-left:-5px;background:#fff;border:2px solid #111;transform:rotate(45deg);border-radius:1px}
+.pg-dot{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#E5484D;border:2px solid #fff;box-shadow:0 0 0 1px #E5484D}
+.pg-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:2px 0 0}
+.pg-leg{list-style:none;margin:10px 0 0;padding:0}
+.pg-leg li{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-top:1px solid #E2E2E2;font-size:14px}
+.pg-leg li span{flex:1;min-width:0}.pg-leg li small{margin:1px 0 0}.pg-leg li b{white-space:nowrap;font-weight:700}
+.pg-k{flex:none;display:inline-block;margin-top:4px;width:12px;height:12px}
+.pg-k.pg-min{border-radius:50%;background:#E5484D}.pg-k.pg-band{height:8px;margin-top:6px;border-radius:4px;background:#111}
+.pg-k.pg-mkt{width:9px;height:9px;margin:5px 1px 0 2px;border:2px solid #111;transform:rotate(45deg)}.pg-k.pg-appr{width:2px;height:14px;margin:3px 5px 0;background:#8A8A8A}
 /* 주간·통계 머리말: 밝은 배경 위 글자가 흐려 읽기 어려웠던 문제(흰 배경용 색으로) */
 .report-hero span{color:var(--muted)!important}.report-hero p{color:var(--ink2)!important}
 /* 첫 화면 진열장: 첫 카드가 화면 왼쪽 끝에 붙어 잘려 보이던 문제(스냅 기준에 16px 여백) */
