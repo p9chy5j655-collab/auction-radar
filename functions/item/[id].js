@@ -23,9 +23,21 @@ const SUB_NAME = { gold: '금·귀금속', luxury: '명품·시계', elec: '전�
 const pct = (a, b) => (a && b ? Math.round((a / b) * 100) : 0);
 
 export async function onRequest(context) {
+  // .html 주소는 정본(확장자 없음) 주소로 308 이동해요.
+  // 정적 페이지가 남아 있는 물건은 Cloudflare Pages가 알아서 308로 넘기지만,
+  // 목록에서 빠진(마감) 물건은 정적 파일이 없어서 이 함수가 .html 주소를 그대로 200으로 열어 줬고,
+  // 그 결과 같은 물건이 .html·정본 두 주소로 색인되거나 NOINDEX로만 잡히는 일이 생겼어요(2026-12-08 서치콘솔 확인).
+  // 어느 경우든 .html 주소는 정본으로만 모으도록 여기서 한 번 더 308을 겁니다.
+  if (/\.html$/i.test(new URL(context.request.url).pathname)) {
+    const url = new URL(context.request.url);
+    return new Response(null, {
+      status: 308,
+      headers: { Location: url.pathname.replace(/\.html$/i, '') + url.search, 'Cache-Control': 'public, max-age=86400' }
+    });
+  }
   const res = await context.next();
   if (res.status !== 404) return res;
-  const raw = decodeURIComponent(String(context.params.id || '')).replace(/\.html$/, '');
+  const raw = decodeURIComponent(String(context.params.id || ''));
   // 1) 결과 보관소(1년) → 2) 예전 방식(최근 40일)
   const shard = await loadJson(context, `/data/arc/${String(arcShard(raw)).padStart(2, '0')}.json`);
   let a = shard && shard[raw];
