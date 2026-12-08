@@ -63,6 +63,7 @@
   // 조건 버튼 (겹쳐서 고를 수 있어요). fl·jb는 빌드에서 공고 원문과 물건명으로 표시해 둬요
   var FLT = [
     ['half', '반값', function (i) { return isHalf(i); }],
+    ['f3', '유찰 3회 이상', function (i) { return (i.fails || 0) >= 3; }, 're'],
     ['soon', '마감 임박', function (i) { return hoursLeft(i) <= 48 && hoursLeft(i) > 0; }],
     ['new', '새로 나옴', function (i) { return !!i.isNew; }],
     ['upcoming', '입찰 예정', function (i) { return !!notStarted(i); }],

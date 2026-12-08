@@ -121,6 +121,7 @@ summary3: "기다리기 전에 왜 안 팔렸는지부터 확인하세요"
 - [공매 최대 입찰가 계산 공식](https://gongmae24.com/guides/max-bid-formula) — 시세에서 거꾸로 계산하는 상한
 - [압류재산·수탁재산·국유재산 차이](https://gongmae24.com/guides/asset-types-onbid) — 재산 유형별 규칙
 - [공매24 부동산 물건 보기](https://gongmae24.com/realestate) — 회차·유찰·감정가 대비 가격 확인
+- [유찰 3회 이상 급매 모아보기](https://gongmae24.com/c/re-fail3) — 지금 세 번 이상 팔리지 않은 물건과 그 이유
 
 ## 참고한 자료
 
