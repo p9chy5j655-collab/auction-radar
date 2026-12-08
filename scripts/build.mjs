@@ -694,7 +694,7 @@ async function fetchResults() {
 // ---------- 지난 낙찰 결과 거슬러 받기 (입찰결과목록 API, 날짜 범위) ----------
 // 매 빌드 몇 번만(BF_PER_BUILD) 하루치씩 과거로 내려가며 '낙찰'된 것만 결과 보관소에 넣어요.
 // 하루 호출 상한(BF_PER_DAY)을 따로 세고, 과거 범위가 비어 있으면(API가 지원 안 함) 멈추고 이유를 남겨요.
-const BF_PER_BUILD = Number(process.env.BF_PER_BUILD || 12), BF_PER_DAY = Number(process.env.BF_PER_DAY || 300), BF_FLOOR_DAYS = 365;
+const BF_PER_BUILD = Number(process.env.BF_PER_BUILD || 20), BF_PER_DAY = Number(process.env.BF_PER_DAY || 400), BF_FLOOR_DAYS = 365, BF_EMPTY_STOP = 10;
 const BACKFILL = [];
 const nextYmd = (d) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
 async function fetchBackfill() {
@@ -704,6 +704,7 @@ async function fetchBackfill() {
   const todayK = ymdKst(0);
   if (!st.d || st.v !== 2) Object.assign(st, { v: 2, d: ymdKst(-15), t: 0, p: 1, empty: 0, got: 0, done: false, note: '' }); // v2: 끝 날짜를 다음 날로(하루 범위 정확히)
   if (st.day !== todayK) Object.assign(st, { day: todayK, calls: 0 });
+  if (st.done && /사흘 연속/.test(st.note || '')) Object.assign(st, { done: false, note: '', empty: 0 }); // 12-09: 연휴로 잘못 멈춘 것 다시 시작
   const floor = ymdKst(-BF_FLOOR_DAYS);
   let calls = 0, got = 0, dayTotal = st.dayTotal || 0;
   while (!st.done && calls < BF_PER_BUILD && st.calls < BF_PER_DAY) {
@@ -745,8 +746,9 @@ async function fetchBackfill() {
     st.p = 1; st.t++;
     if (st.t >= RESULT_TYPES.length) {
       // 하루치를 다 받았어요 → 하루 전으로. 사흘 연속 0건이면 과거 범위를 지원하지 않는 것으로 보고 멈춰요.
+      // 12-09: 추석(9/24~26)처럼 연휴엔 며칠씩 0건이라 사흘 기준으로 잘못 멈췄어요 → 열흘 연속 0건일 때만 멈춰요
       st.empty = dayTotal ? 0 : (st.empty || 0) + 1;
-      if (st.empty >= 3) { st.done = true; st.note = `과거 날짜(${st.d} 전후) 조회 결과가 사흘 연속 0건 — API가 이 범위를 주지 않음`; }
+      if (st.empty >= BF_EMPTY_STOP) { st.done = true; st.note = `과거 날짜(${st.d} 전후) 조회 결과가 ${BF_EMPTY_STOP}일 연속 0건 — API가 이 범위를 주지 않음`; }
       const d = new Date(`${st.d.slice(0, 4)}-${st.d.slice(4, 6)}-${st.d.slice(6, 8)}T00:00:00Z`);
       st.d = new Date(d.getTime() - 864e5).toISOString().slice(0, 10).replace(/-/g, '');
       st.t = 0; dayTotal = 0;
@@ -1167,12 +1169,20 @@ function benchOf(it) {
   for (const k of keys) { const a = RES_BENCH.get(k); if (a && a.length >= 5) { const x = [...a].sort((p, q) => p - q); return { n: x.length, med: x[x.length >> 1], q1: x[Math.floor((x.length - 1) * 0.25)], q3: x[Math.ceil((x.length - 1) * 0.75)], local: k.split(':').length === 3 }; } }
   return null;
 }
+// 보통 낙찰 띠를 그려도 되는지: 근거 5건↑, 가운데 절반 폭 30%p 이하, 부동산은 같은 시·도 자료만(전국 기준에 기대지 않음)
+const BAND_MAX_W = 30;
+function bandOf(it) {
+  const b0 = benchOf(it);
+  if (!b0 || !(b0.n >= 5) || !b0.q1 || !b0.q3) return { b: null, why: 'none' };
+  if (it.cat !== 'goods' && it.cat !== 'car' && (!b0.local || !SD_SHORT(it.sd))) return { b: null, why: 'national' }; // 시·도 모르는 물건끼리 묶인 값도 전국 취급
+  if (b0.q3 - b0.q1 > BAND_MAX_W) return { b: null, why: 'wide' };
+  return { b: b0, why: 'ok' };
+}
 // 입찰가 참고 범위: 같은 종류(부동산은 같은 시도 먼저) 최근 낙찰가율의 가운데 절반(25~75%) 구간
 function bidRange(it) {
   // 12-08: 가격 막대 — '지금 최저가 · 보통 낙찰되는 가격대 · 주변 시세 · 감정가'를 한 줄에 찍어 한눈에 보여 줘요 (참고용, 단정 안 함)
   if (!it.appr || !it.min || isTrap(it)) return '';
-  const b0 = benchOf(it);
-  const b = b0 && b0.n >= 5 && b0.q1 && b0.q3 && b0.q3 - b0.q1 <= 40 ? b0 : null; // 범위가 너무 넓으면 띠를 그리지 않아요
+  const b = bandOf(it).b; // 12-09: 범위가 넓거나(30%p 초과) 같은 시·도 자료가 모자라면 띠를 빼고 시세만 보여 줘요
   const mk = it.mkt && it.mkt.med > 0 ? it.mkt : null;
   if (!b && !mk) return '';
   const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
@@ -2468,7 +2478,7 @@ async function main() {
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
   for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); }
   setResBench(results);
-  try { const n = items.filter((it) => bidRange(it)).length; log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL})`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
+  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) w[bandOf(it).why]++; log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건 · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·근거 없음 ${w.none}`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
 
   for (const it of items) {
     const Gx = it.cat === 'goods' || it.cat === 'car';
