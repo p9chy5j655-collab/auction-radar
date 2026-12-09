@@ -1141,7 +1141,7 @@ function placeOf(it) {
 // 물건마다 달라지는 해설 3줄: 값, 다음 회차·시세, 같은 종류 낙찰 수준·주의점 (사실만, 단정하지 않게)
 let RES_BENCH = new Map(), RES_LIST = new Map();
 // 12-08: 결과 보관소(거슬러 받은 지난 낙찰 포함)로 최근 3개월 낙찰가율을 모아 두면 그걸 먼저 써요(표본이 커져 범위가 덜 흔들려요)
-let ARC_RATES = null, BENCH_LABEL = '최근 2주';
+let ARC_RATES = null, ARC_MIN = null, BENCH_LABEL = '최근 2주';
 function setArcBench(arc, days = 90) {
   const m = new Map(); const from = new Date(Date.now() + 9 * 3600e3 - days * 864e5).toISOString().slice(0, 10);
   const add = (k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
@@ -1151,6 +1151,16 @@ function setArcBench(arc, days = 90) {
     add(`re:${a.c}:${SD_SHORT(a.sd)}`, r[1]); add(`re:${a.c}`, r[1]);
   }
   ARC_RATES = m;
+  // 12-10: 낙찰가를 '그 회차 최저가'로 나눈 비율도 모아요. 유찰 횟수에 따라 감정가 대비 값은 크게 흔들리지만(가운데 절반 폭 16~54%p),
+  // 최저가 대비 값은 좁게 모여요(대부분 5~16%p) → 보통 낙찰 띠를 더 많은 물건에, 더 좁고 정확하게 그릴 수 있어요
+  const mm = new Map(); const addm = (k, v) => { if (!mm.has(k)) mm.set(k, []); mm.get(k).push(v); };
+  for (const a of Object.values(arc)) {
+    const r = a.r; if (!r || r[4] || !(r[0] > 0) || !(a.mn > 0) || !a.c || String(r[3] || '') < from) continue;
+    const v = Math.round(r[0] / a.mn * 100); if (!(v >= 100 && v <= 400)) continue;
+    if (a.c === 'goods' || a.c === 'car') { addm(`g:${a.s || a.c}`, v); continue; }
+    addm(`re:${a.c}:${SD_SHORT(a.sd)}`, v); addm(`re:${a.c}`, v);
+  }
+  ARC_MIN = mm;
   return [...m.values()].reduce((s, v) => s + v.length, 0) / 2;
 }
 function setResBench(results) {
@@ -1169,14 +1179,32 @@ function benchOf(it) {
   for (const k of keys) { const a = RES_BENCH.get(k); if (a && a.length >= 5) { const x = [...a].sort((p, q) => p - q); return { n: x.length, med: x[x.length >> 1], q1: x[Math.floor((x.length - 1) * 0.25)], q3: x[Math.ceil((x.length - 1) * 0.75)], local: k.split(':').length === 3 }; } }
   return null;
 }
+// 최저가 대비 낙찰 비율(%)의 가운데 절반 — 같은 종류(부동산은 같은 시·도 먼저)
+function minBenchOf(it) {
+  if (!ARC_MIN || !ARC_MIN.size) return null;
+  const keys = (it.cat === 'goods' || it.cat === 'car') ? [`g:${it.sub || it.cat}`] : [`re:${it.cat}:${SD_SHORT(it.sd)}`, `re:${it.cat}`];
+  for (const k of keys) { const a = ARC_MIN.get(k); if (a && a.length >= 5) { const x = [...a].sort((p, q) => p - q); return { n: x.length, med: x[x.length >> 1], q1: x[Math.floor((x.length - 1) * 0.25)], q3: x[Math.ceil((x.length - 1) * 0.75)], local: k.split(':').length === 3, base: 'min' }; } }
+  return null;
+}
 // 보통 낙찰 띠를 그려도 되는지: 근거 5건↑, 가운데 절반 폭 30%p 이하, 부동산은 같은 시·도 자료만(전국 기준에 기대지 않음)
+// 12-10: 최저가 대비 기준을 먼저 보고(더 좁고 정확), 그 자료가 없을 때만 감정가 대비 기준을 써요
 const BAND_MAX_W = 30;
 function bandOf(it) {
-  const b0 = benchOf(it);
+  const m = bandCheck(it, minBenchOf(it));
+  if (m.b) return m;
+  const a = bandCheck(it, benchOf(it));
+  return a.b ? a : (m.why !== 'none' ? m : a);
+}
+function bandCheck(it, b0) {
   if (!b0 || !(b0.n >= 5) || !b0.q1 || !b0.q3) return { b: null, why: 'none' };
   if (it.cat !== 'goods' && it.cat !== 'car' && (!b0.local || !SD_SHORT(it.sd))) return { b: null, why: 'national' }; // 시·도 모르는 물건끼리 묶인 값도 전국 취급
   if (b0.q3 - b0.q1 > BAND_MAX_W) return { b: null, why: 'wide' };
   return { b: b0, why: 'ok' };
+}
+// 12-10: 검색 결과 설명문에도 '보통 낙찰 수준' 한 줄(물건마다 다른 사실 → 설명 중복·빈약 완화, 참고용)
+function descBand(it) {
+  try { if (!it.appr || !it.min || isTrap(it)) return ''; const b = bandOf(it).b; if (!b) return '';
+    return ` ${BENCH_LABEL} 같은 ${b.local ? '지역 ' : ''}종류 ${b.n}건은 보통 ${b.base === 'min' ? '최저가' : '감정가'}의 ${b.q1}~${b.q3}%에 낙찰(참고용).`; } catch { return ''; }
 }
 // 입찰가 참고 범위: 같은 종류(부동산은 같은 시도 먼저) 최근 낙찰가율의 가운데 절반(25~75%) 구간
 function bidRange(it) {
@@ -1188,7 +1216,8 @@ function bidRange(it) {
   const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
   const area = b && b.local && it.sd ? `${SD_SHORT(it.sd)} ` : '';
   const r10k = (v) => Math.round(v / 1e4) * 1e4;
-  const lo = b ? r10k((it.appr * b.q1) / 100) : 0, hi = b ? r10k((it.appr * b.q3) / 100) : 0;
+  const baseV = b && b.base === 'min' ? it.min : it.appr, baseN = b && b.base === 'min' ? '최저가' : '감정가';
+  const lo = b ? r10k((baseV * b.q1) / 100) : 0, hi = b ? r10k((baseV * b.q3) / 100) : 0;
   const vals = [it.min, it.appr, lo, hi, mk ? mk.med : 0].filter((v) => v > 0);
   const vmin = Math.min(...vals) * 0.9, vmax = Math.max(...vals) * 1.06;
   const pos = (v) => Math.max(1, Math.min(99, ((v - vmin) / (vmax - vmin)) * 100)).toFixed(1);
@@ -1200,7 +1229,7 @@ function bidRange(it) {
   const bigLabel = b ? '보통 낙찰되는 가격대' : (mk.est ? '주변 시세(추정)' : '같은 단지 실거래 중간값');
   const leg = [];
   leg.push(`<li><i class="pg-k pg-min"></i><span>지금 최저가</span><b>${won(it.min)}</b></li>`);
-  if (b) leg.push(`<li><i class="pg-k pg-band"></i><span>보통 낙찰<small>${esc(BENCH_LABEL)} ${esc(area + what)} ${b.n}건 기준</small></span><b>감정가의 ${b.q1}~${b.q3}%</b></li>`);
+  if (b) leg.push(`<li><i class="pg-k pg-band"></i><span>보통 낙찰<small>${esc(BENCH_LABEL)} ${esc(area + what)} ${b.n}건 기준</small></span><b>${baseN}의 ${b.q1}~${b.q3}%</b></li>`);
   if (mk) leg.push(`<li><i class="pg-k pg-mkt"></i><span>${mk.est ? '주변 시세(추정)' : '같은 단지 실거래'}<small>${mk.est ? `${String(mk.scope || '').startsWith('sigungu') ? '같은 시·군·구' : '같은 동'} 최근 실거래 ${mk.n}건 기준` : `비슷한 면적 ${mk.n}건 중간값`}</small></span><b>${won(mk.med)}</b></li>`);
   leg.push(`<li><i class="pg-k pg-appr"></i><span>감정가</span><b>${won(it.appr)}</b></li>`);
   return `<div class="bidrange pg"><b class="rounds-h">얼마 쓰면 낙찰될까</b>
@@ -1630,7 +1659,7 @@ function itemPage(it, trades, similar, demo, updatedAt) {
   // 차량은 '중고차 공매', 나머지는 '공매'로 검색 수요에 맞춰요.
   const kwT = /공매/.test(it.t) ? it.t : (isCar ? `${it.t} 중고차 공매` : `${it.t} 공매`);
   const title = it.min ? `${kwT} - 최저 ${won(it.min)}${it.rate && it.rate < 100 ? ` (감정가의 ${it.rate}%${it.rate <= 50 ? ', 반값' : ''})` : ''}` : `${kwT} (최저가 비공개)`;
-  const desc = `온비드 ${region} ${isCar ? '중고차' : CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}${it.fails ? `, 유찰 ${it.fails}회` : ''}, 입찰 마감 ${kdate(it.en)}.`;
+  const desc = `온비드 ${region} ${isCar ? '중고차' : CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}${it.fails ? `, 유찰 ${it.fails}회` : ''}, 입찰 마감 ${kdate(it.en)}.${descBand(it)}`;
   // 정본 URL은 확장자 없는 주소예요 (Cloudflare Pages가 .html → 확장자 없음으로 308 이동)
   const canonical = SITE ? `${SITE}/item/${it.id}` : '';
   // 물건 사진(대표 1장 + 갤러리). 사진이 없으면 대체 화면만 보여주고 사진 출처 캡션은 넣지 않아요.
@@ -2478,7 +2507,7 @@ async function main() {
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
   for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); }
   setResBench(results);
-  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) w[bandOf(it).why]++; log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건 · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·근거 없음 ${w.none}`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
+  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·근거 없음 ${w.none}`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
 
   for (const it of items) {
     const Gx = it.cat === 'goods' || it.cat === 'car';
