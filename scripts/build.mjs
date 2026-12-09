@@ -1191,6 +1191,8 @@ function minBenchOf(it) {
 const BAND_MAX_W = 30;
 function bandOf(it) {
   const m = bandCheck(it, minBenchOf(it));
+  // 12-10: 최저가 대비 값은 '팔린 물건' 기준이라, 주변 시세가 띠보다 훨씬 낮은 물건에는 맞지 않아요 → 띠 빼고 시세만(유찰 3회↑는 띠를 두되 '팔린다면'으로 알려요)
+  if (m.b && it.mkt && it.mkt.med > 0 && it.mkt.med < (it.min * m.b.q1 / 100) * 0.7) return { b: null, why: 'mkt' };
   if (m.b) return m;
   const a = bandCheck(it, benchOf(it));
   return a.b ? a : (m.why !== 'none' ? m : a);
@@ -1204,7 +1206,7 @@ function bandCheck(it, b0) {
 // 12-10: 검색 결과 설명문에도 '보통 낙찰 수준' 한 줄(물건마다 다른 사실 → 설명 중복·빈약 완화, 참고용)
 function descBand(it) {
   try { if (!it.appr || !it.min || isTrap(it)) return ''; const b = bandOf(it).b; if (!b) return '';
-    return ` ${BENCH_LABEL} 같은 ${b.local ? '지역 ' : ''}종류 ${b.n}건은 보통 ${b.base === 'min' ? '최저가' : '감정가'}의 ${b.q1}~${b.q3}%에 낙찰(참고용).`; } catch { return ''; }
+    return ` ${BENCH_LABEL} 같은 ${b.local ? '지역 ' : ''}종류 팔린 ${b.n}건은 보통 ${b.base === 'min' ? '최저가' : '감정가'}의 ${b.q1}~${b.q3}%에 낙찰(참고용).`; } catch { return ''; }
 }
 // 입찰가 참고 범위: 같은 종류(부동산은 같은 시도 먼저) 최근 낙찰가율의 가운데 절반(25~75%) 구간
 function bidRange(it) {
@@ -1223,13 +1225,14 @@ function bidRange(it) {
   const pos = (v) => Math.max(1, Math.min(99, ((v - vmin) / (vmax - vmin)) * 100)).toFixed(1);
   // 한 줄 결론(사실만): 최저가가 보통 낙찰 범위·주변 시세와 비교해 어디쯤인지
   let head;
-  if (b) head = it.min > hi ? `지금 최저가가 보통 낙찰되는 값보다 높아요` : it.min >= lo ? `지금 최저가가 보통 낙찰 범위 안이에요` : `보통은 최저가보다 높게 낙찰돼요`;
+  if (b && b.base === 'min' && (it.fails || 0) >= 3) head = `${it.fails}번 안 팔린 물건이에요. 팔린다면 보통 이 가격대예요`;
+  else if (b) head = it.min > hi ? `지금 최저가가 보통 낙찰되는 값보다 높아요` : it.min >= lo ? `지금 최저가가 보통 낙찰 범위 안이에요` : `보통은 최저가보다 높게 낙찰돼요`;
   else head = `주변 시세의 ${mk.ratio}%에서 시작해요`;
   const big = b ? (hi > it.min ? `${won(Math.max(lo, it.min))} ~ ${won(hi)}` : won(hi)) : won(mk.med);
   const bigLabel = b ? '보통 낙찰되는 가격대' : (mk.est ? '주변 시세(추정)' : '같은 단지 실거래 중간값');
   const leg = [];
   leg.push(`<li><i class="pg-k pg-min"></i><span>지금 최저가</span><b>${won(it.min)}</b></li>`);
-  if (b) leg.push(`<li><i class="pg-k pg-band"></i><span>보통 낙찰<small>${esc(BENCH_LABEL)} ${esc(area + what)} ${b.n}건 기준</small></span><b>${baseN}의 ${b.q1}~${b.q3}%</b></li>`);
+  if (b) leg.push(`<li><i class="pg-k pg-band"></i><span>보통 낙찰<small>${esc(BENCH_LABEL)} ${esc(area + what)} 팔린 ${b.n}건 기준</small></span><b>${baseN}의 ${b.q1}~${b.q3}%</b></li>`);
   if (mk) leg.push(`<li><i class="pg-k pg-mkt"></i><span>${mk.est ? '주변 시세(추정)' : '같은 단지 실거래'}<small>${mk.est ? `${String(mk.scope || '').startsWith('sigungu') ? '같은 시·군·구' : '같은 동'} 최근 실거래 ${mk.n}건 기준` : `비슷한 면적 ${mk.n}건 중간값`}</small></span><b>${won(mk.med)}</b></li>`);
   leg.push(`<li><i class="pg-k pg-appr"></i><span>감정가</span><b>${won(it.appr)}</b></li>`);
   return `<div class="bidrange pg"><b class="rounds-h">얼마 쓰면 낙찰될까</b>
@@ -2507,7 +2510,7 @@ async function main() {
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
   for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); }
   setResBench(results);
-  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·근거 없음 ${w.none}`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
+  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0, fails: 0, mkt: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·시세가 훨씬 낮음 ${w.mkt}·근거 없음 ${w.none}`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
 
   for (const it of items) {
     const Gx = it.cat === 'goods' || it.cat === 'car';
