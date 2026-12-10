@@ -67,13 +67,17 @@ export function buildStats(arc, { SITE = '', esc, CAT_NAME = {}, ASSET_V = '', S
   periods.push({ slug: 'weekly', kind: '주간', label: `${wStart.slice(5).replace('-', '/')}~${wEnd.slice(5).replace('-', '/')}`, title: '주간 공매 낙찰 통계', start: wStart, end: wEnd, pStart, pEnd, prevLabel: '직전 7일' });
   // 월간판: 끝난 달만
   const curMonth = today.slice(0, 7);
-  const months = [...new Set(rows.map((x) => x.d.slice(0, 7)))].filter((m) => m >= FIRST_MONTH && m < curMonth).sort();
+  // 12-11: 거슬러 받기로 지난달들이 차고 있어요 → 가장 이른 달(덜 찬 달)만 빼고 다 열어요. 그 다음 달은 전월 비교를 하지 않아요.
+  const allMonths = [...new Set(rows.map((x) => x.d.slice(0, 7)))].sort();
+  const partial = allMonths[0] && allMonths[0] < FIRST_MONTH ? allMonths[0] : '';
+  const months = allMonths.filter((m) => m > partial && m < curMonth && (m >= FIRST_MONTH || rows.filter((x) => x.d.startsWith(m)).length >= 100));
   for (const m of months) {
     const [y, mo] = m.split('-').map(Number);
     const last = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
     const pm = new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7);
     const plast = new Date(Date.UTC(y, mo - 1, 0)).toISOString().slice(0, 10);
-    periods.push({ slug: m, kind: '월간', label: `${y}년 ${mo}월`, title: `${y}년 ${mo}월 공매 낙찰 통계`, start: `${m}-01`, end: last, pStart: `${pm}-01`, pEnd: plast, prevLabel: '전월' });
+    const noPrev = !months.includes(pm) && pm < FIRST_MONTH; // 전월이 덜 찬 달이면 비교하지 않아요
+    periods.push({ slug: m, kind: '월간', label: `${y}년 ${mo}월`, title: `${y}년 ${mo}월 공매 낙찰 통계`, start: `${m}-01`, end: last, pStart: noPrev ? '9999' : `${pm}-01`, pEnd: plast, prevLabel: '전월' });
   }
 
   const files = [];
@@ -132,8 +136,8 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
 
   // 이 기간 낙찰 사례: 낙찰 결과 페이지가 있는 것만 링크(최근 순 30건) — '공매 낙찰가' 검색과 결과 페이지 발견용
   const wonK = (v) => { v = Number(v) || 0; if (v >= 1e8) { const e = Math.floor(v / 1e8), m = Math.round((v % 1e8) / 1e4); return `${e}억${m ? ' ' + m.toLocaleString('ko-KR') + '만' : ''}원`; } return v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString('ko-KR')}만원` : `${v.toLocaleString('ko-KR')}원`; };
-  const casesHtml = (cur) => {
-    const list = cur.filter((x) => !x.failed && x.price && x.t && (!pageIds || pageIds.has(x.id))).sort((a, b) => b.d.localeCompare(a.d) || b.price - a.price).slice(0, 30);
+  const casesHtml = (cur, lim = 30) => {
+    const list = cur.filter((x) => !x.failed && x.price && x.t && (!pageIds || pageIds.has(x.id))).sort((a, b) => b.d.localeCompare(a.d) || b.price - a.price).slice(0, lim);
     if (!list.length) return '';
     return `<section class="card-block"><h2>이 기간 낙찰 사례 (최근 ${list.length}건)</h2><ul class="st-cases">${list.map((x) => `<li><a href="/item/${esc(x.id)}"><span>${esc(x.d.slice(5).replace('-', '/'))} · ${esc(x.t)}</span><b>${wonK(x.price)}${x.rate ? ` · ${x.rate}%` : ''}</b></a></li>`).join('')}</ul><p class="muted small">금액은 낙찰가, %는 감정가 대비 낙찰가율이에요. 누르면 물건별 낙찰 결과를 볼 수 있어요.</p></section>`;
   };
@@ -153,7 +157,7 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const rateTxt = all.rate == null ? '표본이 적어 계산하지 않았어요' : `${all.rate}%${chg(all.rate, pall.rate, '%p')}였어요`;
     const failTxt = all.fail == null ? '표본이 적어 계산하지 않았어요' : `${all.fail}%${chg(all.fail, pall.fail, '%p')}였어요`;
     const lines = !all.n ? [`${P.label}에는 집계된 공매 결과가 아직 없어요.`, '결과가 들어오면 매시간 자동으로 다시 계산해요.', '지난 기간 통계는 통계 모아보기에서 볼 수 있어요.'] : [
-      `${P.label} 공매 결과 ${all.n.toLocaleString('ko-KR')}건 중 ${all.sold.toLocaleString('ko-KR')}건이 낙찰됐고, 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.`,
+      (all.n === all.sold ? `${P.label} 온비드 공매 낙찰 ${all.sold.toLocaleString('ko-KR')}건을 모았고(이 달은 낙찰된 것만 거슬러 받아 유찰은 빠져 있어요), 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.` : `${P.label} 공매 결과 ${all.n.toLocaleString('ko-KR')}건 중 ${all.sold.toLocaleString('ko-KR')}건이 낙찰됐고, 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.`),
       topBid ? `경쟁이 가장 치열한 종류는 ${josa(topBid.name, '으로', '로')}, 낙찰 1건에 평균 ${topBid.bid}명이 입찰했어요. 전체 유찰률은 ${failTxt}.` : `전체 유찰률은 ${failTxt}.`,
       topRate && lowRate && topRate.k !== lowRate.k ? `지역별 낙찰가율은 ${josa(topRate.name, '이', '가')} ${topRate.rate}%로 가장 높고, ${josa(lowRate.name, '이', '가')} ${lowRate.rate}%로 가장 낮았어요.` : '지역별 낙찰가율은 표본이 적은 지역이 많아 표에서 확인해 주세요.'
     ];
@@ -169,7 +173,7 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
 <p class="st-cite">인용하실 때: “출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${esc(P.start)}~${esc(P.end)}”</p></section>
 ${table('종류별', byCat, pCat, P.prevLabel)}
 ${table('지역별 (결과 많은 순 12곳)', bySd, pSd, P.prevLabel)}
-${casesHtml(cur)}
+${casesHtml(cur, P.kind === '월간' ? 60 : 30)}
 <section class="card-block"><h2>더 보기</h2><ul><li><a href="/stats/">다른 주·달 통계</a></li><li><a href="/">지금 입찰할 수 있는 공매 물건</a></li><li><a href="/guide">처음이라면: 공매 가이드</a></li></ul></section>
 ${foot}`;
     files.push({ path: `stats/${P.slug}.html`, html });

@@ -544,6 +544,7 @@ function attachNearMarket(items, byKind, months) {
   const detail = {};
   // 시세 비교가 안 붙는 이유를 종류별로 세어 로그에 남겨요 (다음 개선 대상 고르기용)
   const m6 = recentMonths(6);
+  let nWide = 0;
   const why = {}; const no = (k, r) => { const o = (why[k || '없음'] ||= {}); o[r] = (o[r] || 0) + 1; };
   for (const it of items) {
     if (it.mkt || isTrap(it) || it.cat === 'goods' || it.cat === 'car') continue;
@@ -569,7 +570,15 @@ function attachNearMarket(items, byKind, months) {
         // 3개월 거래가 적으면 같은 시·군·구 6개월로 넓혀요 (상가·토지는 거래가 드물어요)
         pool = m6.flatMap((ym) => trades[`${code}:${ym}`] || []).filter(okTrade);
         scope = 'sigungu6';
-        if (pool.length < 5) { no(kind, '6개월 거래 5건 미만'); continue; }
+        if (pool.length < 5) {
+          // 12-11: 상가·업무용이 이 단계에서 가장 많이 빠져요(481건) → 면적 폭을 0.25~4배로 넓혀 한 번 더 봐요.
+          // 주용도 묶음(근린·숙박 등)은 그대로 지키고, 아래 30~200% 상식 범위 검사도 그대로 받아요.
+          const okWide = (t) => t.area > 0 && t.price && t.area >= area * 0.25 && t.area <= area * 4 && (!grp || !nrgGrp(t.use) || nrgGrp(t.use) === grp);
+          pool = m6.flatMap((ym) => trades[`${code}:${ym}`] || []).filter(okWide);
+          scope = 'sigungu6w';
+          if (pool.length < 5) { no(kind, '6개월 거래 5건 미만'); continue; }
+          nWide++;
+        }
       }
     }
     const ppm = median(pool.map((t) => t.price / t.area));
@@ -580,6 +589,7 @@ function attachNearMarket(items, byKind, months) {
     it.mkt = { med: est, n: pool.length, ratio, est: 1, ppm: Math.round(ppm), kind, area: Math.round(area * 10) / 10, scope };
     detail[it.id] = pool.sort((a, b) => b.ymd.localeCompare(a.ymd)).slice(0, 6);
   }
+  log(`시세 비교: 면적 폭을 넓혀 새로 붙인 물건 ${nWide}건`);
   log('시세 비교 못 붙인 이유:', Object.entries(why).map(([k, o]) => `${(TRADE_KINDS[k] && TRADE_KINDS[k].name) || k} ` + Object.entries(o).map(([r, n]) => `${r} ${n}`).join('·')).join(' / '));
   return detail;
 }
@@ -694,7 +704,7 @@ async function fetchResults() {
 // ---------- 지난 낙찰 결과 거슬러 받기 (입찰결과목록 API, 날짜 범위) ----------
 // 매 빌드 몇 번만(BF_PER_BUILD) 하루치씩 과거로 내려가며 '낙찰'된 것만 결과 보관소에 넣어요.
 // 하루 호출 상한(BF_PER_DAY)을 따로 세고, 과거 범위가 비어 있으면(API가 지원 안 함) 멈추고 이유를 남겨요.
-const BF_PER_BUILD = Number(process.env.BF_PER_BUILD || 20), BF_PER_DAY = Number(process.env.BF_PER_DAY || 400), BF_FLOOR_DAYS = 365, BF_EMPTY_STOP = 10;
+const BF_PER_BUILD = Number(process.env.BF_PER_BUILD || 34), BF_PER_DAY = Number(process.env.BF_PER_DAY || 400), BF_FLOOR_DAYS = 365, BF_EMPTY_STOP = 10;
 const BACKFILL = [];
 const nextYmd = (d) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
 async function fetchBackfill() {
@@ -1788,7 +1798,7 @@ ${!G && !isTrap(it) && it.rr && it.rr.n >= 5 && it.appr && it.min && it.appr * i
 
 ${it.mkt && !isTrap(it) ? `<section class="card-block" id="mktSec">
 <h2>${it.mkt.est ? '주변 시세와 비교' : '같은 단지 시세와 비교'}</h2>
-<p class="muted small">${it.mkt.est ? `${String(it.mkt.scope).startsWith('sigungu') ? `같은 시·군·구(${esc(it.sgg)})` : `같은 동(${esc(it.emd)})`} ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 ${it.mkt.scope === 'sigungu6' ? 6 : 3}개월 실거래 ${it.mkt.n}건의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡ · 평당 ${won(it.mkt.ppm * 3.3058)}) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
+<p class="muted small">${it.mkt.est ? `${String(it.mkt.scope).startsWith('sigungu') ? `같은 시·군·구(${esc(it.sgg)})` : `같은 동(${esc(it.emd)})`} ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 ${String(it.mkt.scope).startsWith('sigungu6') ? 6 : 3}개월 실거래 ${it.mkt.n}건${it.mkt.scope === 'sigungu6w' ? '(면적이 꽤 다른 거래까지 포함)' : ''}의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡ · 평당 ${won(it.mkt.ppm * 3.3058)}) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
 <div class="compare">
 <div><span class="muted small">${it.mkt.est ? '주변 시세(추정)' : '실거래 중간값'}</span><b>${won(it.mkt.med)}</b></div>
 <div><span class="muted small">최저 입찰가는</span><b class="${it.mkt.ratio <= 80 ? 'orange' : ''}">시세의 ${it.mkt.ratio}%</b></div>

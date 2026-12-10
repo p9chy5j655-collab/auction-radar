@@ -49,6 +49,12 @@ if (sm && /<sitemapindex/.test(sm)) {
       if (!x) break;
       pages += locs(x).length;
     }
+    // 12-11: 낙찰 결과는 구글 전용 sitemap-results-N.xml로 옮겨서(12-10) 노출 페이지가 8,457→6,158로 잘못 줄었어요 → 함께 셉니다
+    for (let i = 1; i <= 60; i++) {
+      const x = await get(`${SITE}/sitemap-results-${i}.xml`, false);
+      if (!x) break;
+      pages += locs(x).length;
+    }
   }
 } else if (sm) pages = locs(sm).length;
 let results = 0, okShards = 0;
