@@ -41,20 +41,22 @@ const locs = (x) => [...x.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 let pages = null;
 if (sm && /<sitemapindex/.test(sm)) {
   const subs = await Promise.all(locs(sm).map((u) => get(u, false)));
-  pages = subs.every((x) => x) ? subs.reduce((n, x) => n + locs(x).length, 0) : null;
-  // 물건 사이트맵(sitemap-items-N)은 인덱스에서 뺐지만 '노출 페이지 수'에는 포함해야 해요(1,000개씩, 끊길 때까지)
-  if (pages !== null) {
-    for (let i = 1; i <= 60; i++) {
-      const x = await get(`${SITE}/sitemap-items-${i}.xml`, false);
-      if (!x) break;
-      pages += locs(x).length;
+  // 12-11: 같은 주소가 두 파일에 겹치거나 예전 파일이 남아 있어도 한 번만 세요(주소 중복 제거)
+  const seen = new Set();
+  const add = (x) => { for (const u of locs(x)) seen.add(u); };
+  if (subs.every((x) => x)) {
+    subs.forEach(add);
+    // 물건 사이트맵(sitemap-items-N)·낙찰 결과 사이트맵(sitemap-results-N, 12-10부터 구글 전용)은 인덱스에 없지만 함께 세요
+    const nShard = {};
+    for (const kind of ['items', 'results']) {
+      for (let i = 1; i <= 60; i++) {
+        const x = await get(`${SITE}/sitemap-${kind}-${i}.xml`, false);
+        if (!x || !/<urlset/.test(x) || !locs(x).length) break;
+        add(x); nShard[kind] = i;
+      }
     }
-    // 12-11: 낙찰 결과는 구글 전용 sitemap-results-N.xml로 옮겨서(12-10) 노출 페이지가 8,457→6,158로 잘못 줄었어요 → 함께 셉니다
-    for (let i = 1; i <= 60; i++) {
-      const x = await get(`${SITE}/sitemap-results-${i}.xml`, false);
-      if (!x) break;
-      pages += locs(x).length;
-    }
+    pages = seen.size;
+    console.log(`노출 페이지: 고유 주소 ${pages}개 (물건 파일 ${nShard.items || 0}개 · 낙찰 결과 파일 ${nShard.results || 0}개)`);
   }
 } else if (sm) pages = locs(sm).length;
 let results = 0, okShards = 0;
