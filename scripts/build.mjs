@@ -2567,8 +2567,11 @@ async function main() {
 
   if (SITE) {
     // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
-    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, ...STATS.urls.map((u) => `${SITE}${u}`), `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`), ...ARC_SOLD.map((x) => `${SITE}/item/${x.id}`)];
-    log(`사이트맵 ${urls.length}개 (낙찰 결과 ${ARC_SOLD.length}개 포함, 검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
+    // 낙찰 결과(ARC_SOLD)는 내용이 고유하고 계속 남는 페이지라 구글 서치콘솔에만 따로 제출해요.
+    // 네이버가 읽는 sitemap.xml(인덱스)·robots.txt에는 넣지 않아 '대량 생성 문서' 신호가 섞이지 않게 해요.
+    const resultUrls = ARC_SOLD.map((x) => `${SITE}/item/${x.id}`);
+    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, ...STATS.urls.map((u) => `${SITE}${u}`), `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
+    log(`사이트맵 ${urls.length + resultUrls.length}개 (핵심·진행 중 물건 ${urls.length}개 + 낙찰 결과 ${resultUrls.length}개는 구글 전용 파일로 분리, 검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     // lastmod: 물건 페이지는 공고 수정일, 나머지는 이번 빌드 날짜 (검색로봇이 바뀐 페이지부터 다시 가져가게)
     const today0 = String(updatedAt || new Date().toISOString()).slice(0, 10);
     const modOf = new Map(items.map((it) => [`${SITE}/item/${it.id}`, String(it.mod || it.st || '').slice(0, 10)]));
@@ -2602,6 +2605,23 @@ async function main() {
       shardNames.push(name);
     }
     log(`사이트맵: 인덱스에 핵심 ${coreUrls.length}개 + 모아보기 ${collUrls.length}개 (물건 ${itemUrls.length}개는 ${shardNames.length}개 파일로 만들되 인덱스에서 뺌)`);
+    // 낙찰 결과 사이트맵(구글 서치콘솔 제출용). 1,000개씩 나눠 만들고 그 목록을 sitemap-results.xml 인덱스로 묶어요.
+    // sitemap.xml(네이버가 읽는 인덱스)에는 넣지 않아요 — 네이버는 core·collections만 읽습니다.
+    const resultShards = [];
+    for (let i = 0; i < resultUrls.length; i += SHARD) resultShards.push(resultUrls.slice(i, i + SHARD));
+    const resultNames = [];
+    for (let i = 0; i < resultShards.length; i++) {
+      const name = `sitemap-results-${i + 1}.xml`;
+      await fs.writeFile(path.join(DIST, name), asUrlset(resultShards[i]));
+      resultNames.push(name);
+    }
+    if (resultNames.length) {
+      await fs.writeFile(path.join(DIST, 'sitemap-results.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${resultNames.map((n) => `<sitemap><loc>${esc(`${SITE}/${n}`)}</loc><lastmod>${today0}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
+      log(`낙찰 결과 사이트맵: ${resultUrls.length}개 → sitemap-results.xml + ${resultNames.length}개 파일(구글 서치콘솔 전용, sitemap.xml 인덱스에는 넣지 않음)`);
+    } else {
+      for (const n of await fs.readdir(DIST)) if (/^sitemap-results(-\d+)?\.xml$/.test(n)) await fs.rm(path.join(DIST, n));
+      log('낙찰 결과 사이트맵: 낙찰 결과가 없어 만들지 않음');
+    }
     await fs.writeFile(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexEntries.map((u) => `<sitemap><loc>${esc(u)}</loc><lastmod>${today0}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
     // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
     const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);
