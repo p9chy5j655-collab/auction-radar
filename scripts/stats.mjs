@@ -35,7 +35,8 @@ function summarize(rows) {
     n, sold: sold.length, failed: base.filter((x) => x.failed).length,
     rate: rates.length >= MIN_N ? median(rates) : null,
     bid: bids.length >= MIN_N ? Math.round(bids.reduce((s, v) => s + v, 0) / bids.length * 10) / 10 : null,
-    fail: base.length >= MIN_N ? Math.round(base.filter((x) => x.failed).length / base.length * 1000) / 10 : null
+    // 12-11: 거슬러 받은 낙찰(bf)이 섞인 달은 남은 결과가 거의 유찰뿐이라 유찰률이 100%처럼 잘못 나와요 → 결과의 80% 이상이 실시간 자료일 때만 계산
+    fail: base.length >= MIN_N && base.length >= n * 0.8 ? Math.round(base.filter((x) => x.failed).length / base.length * 1000) / 10 : null
   };
 }
 
@@ -132,7 +133,7 @@ ${SRC_KO}
   const num = (v) => (v == null ? '<span class="st-eq">-</span>' : `${v}`);
   const table = (title, cur, prevMap, prevLabel) => `<section class="card-block"><h2>${esc(title)}</h2><div class="st-wrap"><table class="st-table"><thead><tr><th>구분</th><th>결과 건수</th><th>낙찰가율</th><th>경쟁률</th><th>유찰률</th></tr></thead><tbody>
 ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? p0 : {}; return `<tr><td>${esc(g.name)}</td><td>${g.n.toLocaleString('ko-KR')}건<br>${diff(g.n, p.n, '건')}</td><td>${pct(g.rate)}<br>${diff(g.rate, p.rate, '%p')}</td><td>${g.bid == null ? num(null) : `${g.bid}명`}<br>${diff(g.bid, p.bid, '명')}</td><td>${pct(g.fail)}<br>${diff(g.fail, p.fail, '%p')}</td></tr>`; }).join('\n')}
-</tbody></table></div><p class="muted small">아래 작은 글씨는 ${esc(prevLabel)} 대비 변화예요.</p></section>`;
+</tbody></table></div><p class="muted small">${prevMap.size ? `아래 작은 글씨는 ${esc(prevLabel)} 대비 변화예요.` : `${esc(prevLabel)} 자료가 덜 차서 비교하지 않았어요.`}</p></section>`;
 
   // 이 기간 낙찰 사례: 낙찰 결과 페이지가 있는 것만 링크(최근 순 30건) — '공매 낙찰가' 검색과 결과 페이지 발견용
   const wonK = (v) => { v = Number(v) || 0; if (v >= 1e8) { const e = Math.floor(v / 1e8), m = Math.round((v % 1e8) / 1e4); return `${e}억${m ? ' ' + m.toLocaleString('ko-KR') + '만' : ''}원`; } return v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString('ko-KR')}만원` : `${v.toLocaleString('ko-KR')}원`; };
@@ -155,9 +156,9 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const topRate = bySd.filter((g) => g.rate != null && g.k).sort((a, b) => b.rate - a.rate)[0];
     const lowRate = bySd.filter((g) => g.rate != null && g.k).sort((a, b) => a.rate - b.rate)[0];
     const rateTxt = all.rate == null ? '표본이 적어 계산하지 않았어요' : `${all.rate}%${chg(all.rate, pall.rate, '%p')}였어요`;
-    const failTxt = all.fail == null ? '표본이 적어 계산하지 않았어요' : `${all.fail}%${chg(all.fail, pall.fail, '%p')}였어요`;
+    const failTxt = all.fail == null ? '유찰 자료가 모자라 계산하지 않았어요' : `${all.fail}%${chg(all.fail, pall.fail, '%p')}였어요`;
     const lines = !all.n ? [`${P.label}에는 집계된 공매 결과가 아직 없어요.`, '결과가 들어오면 매시간 자동으로 다시 계산해요.', '지난 기간 통계는 통계 모아보기에서 볼 수 있어요.'] : [
-      (all.n === all.sold ? `${P.label} 온비드 공매 낙찰 ${all.sold.toLocaleString('ko-KR')}건을 모았고(이 달은 낙찰된 것만 거슬러 받아 유찰은 빠져 있어요), 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.` : `${P.label} 공매 결과 ${all.n.toLocaleString('ko-KR')}건 중 ${all.sold.toLocaleString('ko-KR')}건이 낙찰됐고, 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.`),
+      (all.fail == null ? `${P.label} 온비드 공매 낙찰 ${all.sold.toLocaleString('ko-KR')}건을 모았고(지난 결과는 낙찰된 것만 거슬러 받아 유찰은 빠져 있어요), 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.` : `${P.label} 공매 결과 ${all.n.toLocaleString('ko-KR')}건 중 ${all.sold.toLocaleString('ko-KR')}건이 낙찰됐고, 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.`),
       topBid ? `경쟁이 가장 치열한 종류는 ${josa(topBid.name, '으로', '로')}, 낙찰 1건에 평균 ${topBid.bid}명이 입찰했어요. 전체 유찰률은 ${failTxt}.` : `전체 유찰률은 ${failTxt}.`,
       topRate && lowRate && topRate.k !== lowRate.k ? `지역별 낙찰가율은 ${josa(topRate.name, '이', '가')} ${topRate.rate}%로 가장 높고, ${josa(lowRate.name, '이', '가')} ${lowRate.rate}%로 가장 낮았어요.` : '지역별 낙찰가율은 표본이 적은 지역이 많아 표에서 확인해 주세요.'
     ];
