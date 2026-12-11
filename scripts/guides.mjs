@@ -253,6 +253,20 @@ ${BOTTOM_NAV('..')}
 }
 
 // ---------- 목록 페이지 ----------
+// 왕초보 공매 가이드북(PDF) 배너. 마스코트(수달·강아지)를 카드 아래쪽에 세워 둡니다.
+const PDF_CARD = `<a class="pdfcard" href="/guides/gongmae24-beginner-guide.pdf" download="공매24-왕초보-공매가이드북.pdf">
+<span class="pdfcard-txt">
+<span class="pdfcard-k">무료 PDF · 6쪽</span>
+<b>왕초보 공매 가이드북</b>
+<span class="pdfcard-s">공매가 뭔지부터 온비드 입찰 4단계, 유찰·위험 신호까지 그림으로 정리한 책자예요.</span>
+<span class="pdfcard-go">가이드북 내려받기 ↓</span>
+</span>
+<span class="pdfcard-pics">
+<picture><source srcset="/mascot/otter.webp" type="image/webp"><img src="/mascot/otter.png" alt="돋보기를 든 수달, 공매24 마스코트" width="400" height="485" loading="lazy" decoding="async"></picture>
+<picture><source srcset="/mascot/puppy.webp" type="image/webp"><img src="/mascot/puppy.png" alt="법봉을 든 강아지, 공매24 마스코트" width="420" height="416" loading="lazy" decoding="async"></picture>
+</span>
+</a>`;
+
 function listPage(all, { SITE, ASSET_V }) {
   const canonical = `${SITE}/guides/`;
   const itemList = {
@@ -299,6 +313,7 @@ ${topbar('..')}
 </header>
 
 <section class="glist">
+${PDF_CARD}
 ${cards}
 <script>try{var r=JSON.parse(localStorage.getItem('ar_gread')||'{}');document.querySelectorAll('[data-gslug]').forEach(function(a){if(r[a.dataset.gslug])a.classList.add('done');});}catch(e){}</script>
 </section>

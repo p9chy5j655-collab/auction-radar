@@ -1568,3 +1568,29 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
 /* 첫 화면·부동산 화면 히어로 안에 들어갈 때 (검색창 바로 아래) */
 .hero-copy .condbar,.re-top > .condbar{margin:12px auto 0;max-width:760px;box-shadow:none;border-color:rgba(17,24,39,.1)}
 .re-top > .condbar{margin-top:0}
+
+/* ===== 왕초보 공매 가이드북(PDF)·마스코트 ===== */
+.bookband,.pdfcard{position:relative;display:flex;align-items:flex-end;gap:14px;background:var(--paper,#FFFDF8);border:1px solid var(--line,#E2DCCF);border-radius:18px;overflow:hidden;text-decoration:none;color:var(--ink)}
+.bookband{margin:18px 16px 2px;padding:15px 6px 0 16px}
+.pdfcard{margin:16px 16px 0;padding:15px 6px 0 16px}
+.bookband-txt,.pdfcard-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-bottom:16px}
+.bookband-k,.pdfcard-k{font-size:11.5px;font-weight:800;letter-spacing:.01em;color:var(--hammer,#E8590C)}
+.bookband-txt b,.pdfcard-txt b{font-size:17px;font-weight:850;letter-spacing:-.03em;line-height:1.3;word-break:keep-all}
+.bookband-s,.pdfcard-s{font-size:13px;line-height:1.5;color:#5B5346;word-break:keep-all}
+.bookband-go,.pdfcard-go{align-self:flex-start;margin-top:7px;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border-radius:10px;background:var(--ink);color:#fff;font-size:13px;font-weight:800;white-space:nowrap}
+.bookband:active,.pdfcard:active{transform:translateY(1px)}
+.bookband-pic{flex:none;width:118px;margin:0 2px 0 0}
+.bookband-pic img{display:block;width:100%;height:auto}
+.pdfcard-pics{flex:none;display:flex;align-items:flex-end;margin:0 2px 0 0}
+.pdfcard-pics picture{display:block;width:84px}
+.pdfcard-pics picture+picture{margin-left:-8px}
+.pdfcard-pics img{display:block;width:100%;height:auto}
+@media (max-width:420px){
+  .bookband-pic{width:98px}
+  .pdfcard-pics picture{width:66px}
+  .bookband-txt b,.pdfcard-txt b{font-size:16px}
+  .bookband-s,.pdfcard-s{font-size:12.5px}
+}
+@media (min-width:700px){
+  .pdfcard{margin:18px 24px 0}
+}
