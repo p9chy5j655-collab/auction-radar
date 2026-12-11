@@ -1570,7 +1570,7 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
 .re-top > .condbar{margin-top:0}
 
 /* ===== 왕초보 공매 가이드북(PDF)·마스코트 ===== */
-.bookband,.pdfcard{position:relative;display:flex;align-items:flex-end;gap:14px;background:var(--paper,#FFFDF8);border:1px solid var(--line,#E2DCCF);border-radius:18px;overflow:hidden;text-decoration:none;color:var(--ink)}
+.bookband,.pdfcard{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;background:var(--paper,#FFFDF8);border:1px solid var(--line,#E2DCCF);border-radius:18px;overflow:hidden;text-decoration:none;color:var(--ink)}
 .bookband{margin:18px 16px 2px;padding:15px 6px 0 16px}
 .pdfcard{margin:16px 16px 0;padding:15px 6px 0 16px}
 .bookband-txt,.pdfcard-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-bottom:16px}
@@ -1592,5 +1592,16 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
   .bookband-s,.pdfcard-s{font-size:12.5px}
 }
 @media (min-width:700px){
-  .pdfcard{margin:18px 24px 0}
+  .bookband{padding:22px 12px 0 22px;gap:20px}
+  .bookband-txt{padding-bottom:22px;max-width:640px}
+  .bookband-txt b{font-size:21px}
+  .bookband-s{font-size:14.5px}
+  .bookband-go{min-height:40px;padding:0 18px;font-size:14px;margin-top:10px}
+  .bookband-pic{width:184px}
+  .pdfcard{padding:20px 12px 0 22px;gap:18px}
+  .pdfcard-txt{padding-bottom:20px;max-width:600px}
+  .pdfcard-txt b{font-size:20px}
+  .pdfcard-s{font-size:14px}
+  .pdfcard-go{min-height:38px;padding:0 16px;margin-top:9px}
+  .pdfcard-pics picture{width:112px}
 }
