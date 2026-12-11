@@ -1,0 +1,20 @@
+# 예전 주소(*.pages.dev)는 검색엔진이 수집하지 않게 해요. 방문자는 페이지 안 스크립트가 gongmae24.com으로 옮겨요.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+# 사진(파일 이름이 내용마다 달라요)은 1년 동안 다시 받지 않아요
+/t/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 공유 카드는 가격이 바뀌면 다시 그려지니 하루만
+/og/*
+  Cache-Control: public, max-age=86400
+
+# 스크립트·스타일은 주소에 ?v=버전이 붙어 바뀌면 새로 받아요
+/*.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.css
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

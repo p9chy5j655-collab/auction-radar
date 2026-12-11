@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<script>if(/\.pages\.dev$/.test(location.hostname))location.replace("https://gongmae24.com"+location.pathname+location.search+location.hash)</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="canonical" href="https://gongmae24.com/realestate">
+<title>온비드 반값 아파트 공매 · 집·땅·상가 부동산 공매 | 공매24</title>
+<meta name="description" content="온비드 부동산 공매를 매시간 모아 반값 아파트 공매, 시세보다 싼 집·토지·상가, 마감 임박 물건으로 정리해 드려요. 같은 단지 실거래가 비교와 최대 입찰가 계산까지.">
+<meta property="og:title" content="온비드 반값 아파트 공매 · 집·땅·상가 | 공매24">
+<meta property="og:description" content="감정가보다 50% 이상 내려온 반값 아파트 공매와 시세보다 싼 집·땅·상가를 한 화면에. 경매 몰라도 괜찮아요.">
+<meta property="og:image" content="https://gongmae24.com/og.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#F3EFE7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="alternate" type="application/rss+xml" title="공매24 새 공매 물건" href="/rss.xml">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css?v=mxjh0326">
+</head>
+<body data-mode="re">
+<div class="app" id="app">
+<header class="topbar2">
+<a class="logo2" href="/"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 12l5.5-5.5"/></svg></span>공매24</a>
+<nav class="nav-d" aria-label="주요 메뉴"><a href="/">홈</a><a class="on" href="/realestate">부동산</a><a href="/report">이번 주 리포트</a><a href="/c/">모아보기</a><a href="/guides/">공매 학교</a></nav>
+<span class="sp"></span>
+<a class="ibtn" href="#alert" aria-label="맞춤 조건 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></a>
+<button class="ibtn" id="siteShare" type="button" aria-label="공매24 공유하기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+<button class="af-pill" id="afPill" type="button" hidden aria-label="내 예산 바꾸기"></button>
+<button class="ibtn" id="likedBtn" aria-label="관심 물건 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="count-dot" id="likedCount" hidden>0</span></button>
+</header>
+<div class="re-top">
+<section class="re-hero">
+<span class="live"><span class="dot"></span><span id="updated">공매 물건을 모으는 중이에요…</span></span>
+<h1>부동산 공매,<br>실거래가와 비교해서</h1>
+<p class="lede"><b>무료 공매 시세·낙찰가.</b> 감정가·실거래가·최근 낙찰가를 한 화면에서. 가입 없음.</p>
+<div class="search search2" role="search">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+<label class="sr-only" for="q">물건 검색</label>
+<input id="q" type="search" placeholder="지역, 아파트 이름, 동네 검색" autocomplete="off" enterkeyhint="search">
+<button class="clear-btn" id="clearQ" aria-label="검색어 지우기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<button class="find-btn" id="findBtn" type="button">찾기</button>
+</div>
+<button type="button" class="af-entry" id="afEntry"><span class="af-ico" aria-hidden="true">₩</span><span class="af-et"><b id="afEntryT">내 돈으로 살 수 있는 물건 찾기</b><span id="afEntryS">연봉·현금만 넣으면 대출까지 계산해요</span></span><span class="af-arr" aria-hidden="true">→</span></button>
+<div class="hot hot2" id="hot" aria-label="많이 찾는 지역"></div>
+<p class="src"><b>출처: 온비드</b>(한국자산관리공사) · 국토교통부 실거래가</p>
+</section>
+<div id="condBar"></div>
+<section class="pick" id="pick" aria-label="오늘의 픽"></section>
+</div>
+<div class="install light" id="install" hidden>
+<span id="installText">홈 화면에 두면 앱처럼 바로 열려요.</span>
+<button id="installBtn">홈 화면에 추가하기</button>
+</div>
+
+<div id="demo" class="demo-bar" hidden>지금은 예시 물건을 보여주고 있어요. 실제 공매 물건이 아니에요.</div>
+<div id="condNotice" class="notice" hidden></div>
+<div id="stale" class="demo-bar" hidden></div>
+
+
+
+
+<section class="stats" aria-label="오늘의 요약">
+<button class="stat-tile" data-go="new"><span>새 물건</span><b id="sNew">-</b></button>
+<button class="stat-tile" data-go="closing"><span>48시간 내 마감</span><b class="red" id="sClosing">-</b></button>
+<button class="stat-tile" data-go="half"><span>반값 물건</span><b class="orange" id="sHalf">-</b></button>
+</section>
+
+<div id="shelves"></div>
+
+<section id="resultsWrap" class="band" hidden>
+<div class="section-head"><h2>최근 이렇게 낙찰됐어요</h2><span class="muted small">감정가 → 낙찰가</span></div>
+<div class="res-viz" id="resViz"></div>
+<div class="res-hi" id="resHi" hidden></div>
+<div class="list" id="results"></div>
+</section>
+
+<a class="report-cta" href="/report">
+<span class="rc-label">주간 리포트</span>
+<b>이번 주 반값 부동산 TOP 5</b>
+<span>자동으로 골라 정리했어요. 블로그·카톡에 바로 공유할 수 있어요.</span>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+</a>
+
+<section class="block" id="alert">
+<h2>나에게 맞는 물건 찾기</h2>
+<p class="muted small">세 가지만 고르면 맞춤 물건을 먼저 보여드려요. 다시 들어오면 조건에 맞는 새 물건이 몇 건인지 맨 위에 보여드려요. 고른 조건은 이 기기에만 저장돼요. 알림을 켤 때만 조건(예산·지역·목적)이 서버로 가고, 이름·연락처는 받지 않아요.</p>
+<div id="condForm">
+<div class="label" style="margin-bottom:8px">1. 어떤 목적으로 보세요?</div>
+<div class="chips" id="condPurpose"></div>
+<div class="label" style="margin:14px 0 8px">2. 예산(최저 입찰가 기준)</div>
+<div class="chips" id="condPrice"></div>
+<div class="label" style="margin:14px 0 8px">3. 관심 지역 (여러 곳, 안 고르면 전국)</div>
+<div class="chips" id="condSido"></div>
+<div style="display:flex;margin-top:16px"><button class="btn-primary" id="condSave">맞춤 물건 보기</button></div>
+</div>
+<div class="ok-box" id="condDone" hidden>
+<b>맞춤 조건을 저장했어요</b>
+<span id="condSummary"></span>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button class="btn-outline" id="condShow">맞춤 물건 보기</button>
+<button class="btn-outline" id="condEdit">조건 바꾸기</button>
+</div>
+</div>
+<div class="push-box" id="pushBox">
+<div class="push-head"><b>조건에 맞는 새 물건, 알림으로 받을까요?</b><span class="push-free">무료 · 광고 없음</span></div>
+<p class="muted small">매시간 새로 올라온 물건 중 내 조건에 맞는 것만 골라 브라우저 알림으로 알려드려요. 조건은 언제든 바꾸거나 끌 수 있어요.</p>
+<button type="button" class="btn-outline" id="pushToggle" aria-pressed="false">새 물건 알림 받기</button>
+<span class="muted small push-msg" id="pushMsg" hidden></span>
+</div>
+</section>
+
+<div class="section-head" style="padding-top:28px"><h2>전체 물건 둘러보기</h2></div>
+<div class="viewbar" id="viewbar" role="group" aria-label="보기 방식">
+<div class="seg" role="group" aria-label="보기 방식"><button type="button" data-view="list" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>목록</button><button type="button" data-view="map" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>지도</button></div>
+<span class="muted small" id="mapCount"></span>
+</div>
+<div class="map-panel" id="mapPanel" hidden>
+<div class="kmap" id="kmap" role="application" aria-label="부동산 공매 지도"></div>
+<div class="map-legend"><span class="lg hot"></span>내 조건에 맞는 물건<span class="lg cold"></span>그 외 물건</div>
+<p class="muted small map-note" id="mapNote" hidden></p>
+</div>
+<nav class="tabs" id="tabs" role="tablist" aria-label="보기 전환" style="margin-top:0"></nav>
+<div class="filters" id="cats" aria-label="종류"></div>
+<div class="filters fchips" id="fchips" aria-label="조건"></div>
+<div class="filter-row">
+<label class="sr-only" for="sido">지역</label>
+<select class="select" id="sido"><option value="">전국</option></select>
+<label class="sr-only" for="sort">정렬</label>
+<select class="select" id="sort">
+<option value="auto">추천순</option>
+<option value="rate">감정가 대비 싼 순</option>
+<option value="end">마감 빠른 순</option>
+<option value="low">최저가 낮은 순</option>
+<option value="high">최저가 높은 순</option>
+</select>
+</div>
+
+<div class="section-head"><h2 id="heading">주목할 물건</h2><span class="muted small" id="count"></span></div>
+<p class="section-sub" id="sub"></p>
+<div class="af-strip" id="afStrip" hidden></div>
+<div class="list" id="list"><a class="pre-item" href="/item/2024-0300-019763_6302597"><b>전남·광주 여수시 웅천동 대지 4137.5㎡</b><span>198억 1,870만원</span></a><a class="pre-item" href="/item/2026-1100-066133_6303531"><b>제주 제주시 애월읍 기타근린생활시설 141.1㎡</b><span>10억 3,400만원 · 감정가의 75%</span></a><a class="pre-item" href="/item/2026-1100-066154_6303532"><b>제주 제주시 애월읍 기타근린생활시설 46㎡</b><span>10억 8,400만원 · 감정가의 69%</span></a><a class="pre-item" href="/item/2026-1200-068640_6316415"><b>충남 서산시 석림동 논 15379㎡</b><span>1,821만원</span></a><a class="pre-item" href="/item/2025-0800-062724_6272334"><b>경기 화성시 동탄구 영천동 skv 센터 128호 56.4㎡</b><span>18억 4,200만원 · 감정가의 47%</span></a><a class="pre-item" href="/item/2023-1200-076697_6271024"><b>전남·광주 여수시 웅천동 웅천퍼스트시티 근린생활시설 1동 127호 394㎡</b><span>43억 6,390만원 · 감정가의 78%</span></a><a class="pre-item" href="/item/2026-1100-065990_6311133"><b>강원 원주시 우산동 원주퍼스티지더올림 오피스텔 239호 20.2㎡</b><span>1억 2,124만원</span></a><a class="pre-item" href="/item/2026-1100-065991_6311134"><b>강원 원주시 우산동 원주퍼스티지더올림 오피스텔 238호 20.2㎡</b><span>1억 2,124만원</span></a><a class="pre-item" href="/item/2026-1100-065992_6311135"><b>강원 원주시 우산동 원주퍼스티지더올림 오피스텔 236호 20.2㎡</b><span>1억 2,124만원</span></a><a class="pre-item" href="/item/2026-1100-065993_6311136"><b>강원 원주시 우산동 원주퍼스티지더올림 오피스텔 235호 20.2㎡</b><span>1억 2,124만원</span></a><a class="pre-item" href="/item/2026-1100-065994_6311137"><b>강원 원주시 우산동 원주퍼스티지더올림 오피스텔 234호 19.9㎡</b><span>1억 1,985만원</span></a><a class="pre-item" href="/item/2026-1100-063246_6289340"><b>제주 서귀포시 색달동 일괄매각 5023㎡</b><span>15억 1,000만원 · 감정가의 66%</span></a><a class="pre-item" href="/item/2026-1000-057423_6248618"><b>전남·광주 여수시 화양면 지상건축물 1314㎡</b><span>314억 9,977만원 · 감정가의 62%</span></a><a class="pre-item" href="/item/2026-1100-064796_6298291"><b>경기 의정부시 가능동 녹양역세권도시개발구역씨 로트 303호 76.2㎡</b><span>3억 6,890만원 · 감정가의 95%</span></a><a class="pre-item" href="/item/2026-1100-064798_6298292"><b>경기 의정부시 가능동 녹양역세권도시개발구역씨 로트 304호 54.3㎡</b><span>2억 6,860만원 · 감정가의 95%</span></a><a class="pre-item" href="/item/2026-1100-064799_6298293"><b>경기 의정부시 가능동 녹양역세권도시개발구역씨 로트 702호 76.2㎡</b><span>3억 5,840만원 · 감정가의 95%</span></a><a class="pre-item" href="/item/2026-1100-064801_6298294"><b>경기 의정부시 가능동 녹양역세권도시개발구역씨 로트 703호 76.2㎡</b><span>3억 5,840만원 · 감정가의 95%</span></a><a class="pre-item" href="/item/2026-1100-064803_6298295"><b>경기 의정부시 가능동 녹양역세권도시개발구역씨 로트 704호 54.3㎡</b><span>2억 6,020만원 · 감정가의 95%</span></a><a class="pre-item" href="/item/2026-1200-066868_6307767"><b>경기 시흥시 대야동 의료시설 101호 126.3㎡</b><span>260억원</span></a><a class="pre-item" href="/item/2026-1000-059281_6262832"><b>대전 서구 도안동 구분건물 근린생활시설 2523.2㎡</b><span>125억 8,662만원</span></a><a class="pre-item" href="/item/2026-1200-068265_6312846"><b>경남 진주시 봉곡동 진주서부시장 판매시설 154호 42.7㎡</b><span>7억 460만원</span></a><a class="pre-item" href="/item/2026-1200-068266_6312845"><b>경남 진주시 봉곡동 진주서부시장 판매시설 152호 42.9㎡</b><span>7억 980만원</span></a><a class="pre-item" href="/item/2026-1200-068267_6312844"><b>경남 진주시 봉곡동 진주서부시장 판매시설 150호 55㎡</b><span>9억 1,000만원</span></a><a class="pre-item" href="/item/2026-1200-068268_6312843"><b>경남 진주시 봉곡동 진주서부시장 판매시설 137호 30.3㎡</b><span>5억 1,090만원</span></a><a class="pre-item" href="/item/2026-1200-068269_6312842"><b>경남 진주시 봉곡동 진주서부시장 판매시설 136호 30.4㎡</b><span>5억 1,220만원</span></a><a class="pre-item" href="/item/2026-1100-064814_6302342"><b>부산 동래구 온천동 논 10㎡</b><span>35억 4,600만원</span></a><a class="pre-item" href="/item/2026-1200-067873_6309942"><b>경기 용인시 처인구 남동 임야 17545㎡</b><span>260억 8,740만원</span></a><a class="pre-item" href="/item/2025-0900-068391_6302487"><b>경북 상주시 화산동 화산 연립주택 9092.8㎡</b><span>316억 5,310만원</span></a><a class="pre-item" href="/item/2026-0600-029504_6303320"><b>경기 의왕시 고천동 임야 22413㎡</b><span>8억 8,719만원</span></a><a class="pre-item" href="/item/2026-1100-064637_6295248"><b>서울 강동구 암사동 우노펠리스 도시형생활주택 201호 46.4㎡</b><span>7억 1,100만원</span></a></div>
+<button class="more" id="more" hidden>더 보기</button>
+<details class="card-block fold pre-links"><summary>지역·종류별 모아보기 (81곳)</summary><nav class="pre-links-nav"><a href="/c/all-apt">전국 아파트</a><a href="/c/seoul-apt">서울 아파트</a><a href="/c/gyeonggi-apt">경기 아파트</a><a href="/c/incheon-apt">인천 아파트</a><a href="/c/busan-apt">부산 아파트</a><a href="/c/daegu-apt">대구 아파트</a><a href="/c/daejeon-apt">대전 아파트</a><a href="/c/ulsan-apt">울산 아파트</a><a href="/c/gangwon-apt">강원 아파트</a><a href="/c/chungbuk-apt">충북 아파트</a><a href="/c/chungnam-apt">충남 아파트</a><a href="/c/jeonbuk-apt">전북 아파트</a><a href="/c/jeonnam-gwangju-apt">전남·광주 아파트</a><a href="/c/gyeongbuk-apt">경북 아파트</a><a href="/c/gyeongnam-apt">경남 아파트</a><a href="/c/all-house">전국 주택·빌라</a><a href="/c/seoul-house">서울 주택·빌라</a><a href="/c/gyeonggi-house">경기 주택·빌라</a><a href="/c/incheon-house">인천 주택·빌라</a><a href="/c/busan-house">부산 주택·빌라</a><a href="/c/ulsan-house">울산 주택·빌라</a><a href="/c/gangwon-house">강원 주택·빌라</a><a href="/c/chungbuk-house">충북 주택·빌라</a><a href="/c/chungnam-house">충남 주택·빌라</a><a href="/c/jeonbuk-house">전북 주택·빌라</a><a href="/c/jeonnam-gwangju-house">전남·광주 주택·빌라</a><a href="/c/gyeongbuk-house">경북 주택·빌라</a><a href="/c/gyeongnam-house">경남 주택·빌라</a><a href="/c/jeju-house">제주 주택·빌라</a><a href="/c/all-shop">전국 상가·업무시설</a><a href="/c/seoul-shop">서울 상가·업무시설</a><a href="/c/gyeonggi-shop">경기 상가·업무시설</a><a href="/c/incheon-shop">인천 상가·업무시설</a><a href="/c/busan-shop">부산 상가·업무시설</a><a href="/c/daegu-shop">대구 상가·업무시설</a><a href="/c/daejeon-shop">대전 상가·업무시설</a><a href="/c/ulsan-shop">울산 상가·업무시설</a><a href="/c/sejong-shop">세종 상가·업무시설</a><a href="/c/gangwon-shop">강원 상가·업무시설</a><a href="/c/chungbuk-shop">충북 상가·업무시설</a><a href="/c/chungnam-shop">충남 상가·업무시설</a><a href="/c/jeonbuk-shop">전북 상가·업무시설</a><a href="/c/jeonnam-gwangju-shop">전남·광주 상가·업무시설</a><a href="/c/gyeongbuk-shop">경북 상가·업무시설</a><a href="/c/gyeongnam-shop">경남 상가·업무시설</a><a href="/c/jeju-shop">제주 상가·업무시설</a><a href="/c/all-land">전국 토지</a><a href="/c/seoul-land">서울 토지</a><a href="/c/gyeonggi-land">경기 토지</a><a href="/c/incheon-land">인천 토지</a><a href="/c/busan-land">부산 토지</a><a href="/c/daegu-land">대구 토지</a><a href="/c/ulsan-land">울산 토지</a><a href="/c/sejong-land">세종 토지</a><a href="/c/gangwon-land">강원 토지</a><a href="/c/chungbuk-land">충북 토지</a><a href="/c/chungnam-land">충남 토지</a><a href="/c/jeonbuk-land">전북 토지</a><a href="/c/jeonnam-gwangju-land">전남·광주 토지</a><a href="/c/gyeongbuk-land">경북 토지</a><a href="/c/gyeongnam-land">경남 토지</a><a href="/c/jeju-land">제주 토지</a><a href="/c/home-under-100m">1억 이하 집</a><a href="/c/re-half">반값 부동산</a><a href="/c/re-fail3">유찰 3회 이상 급매</a><a href="/c/re-new">새로 나온 부동산</a><a href="/c/seoul-half">서울 반값 부동산</a><a href="/c/gyeonggi-half">경기 반값 부동산</a><a href="/c/incheon-half">인천 반값 부동산</a><a href="/c/busan-half">부산 반값 부동산</a><a href="/c/daegu-half">대구 반값 부동산</a><a href="/c/ulsan-half">울산 반값 부동산</a><a href="/c/sejong-half">세종 반값 부동산</a><a href="/c/gangwon-half">강원 반값 부동산</a><a href="/c/chungbuk-half">충북 반값 부동산</a><a href="/c/chungnam-half">충남 반값 부동산</a><a href="/c/jeonbuk-half">전북 반값 부동산</a><a href="/c/jeonnam-gwangju-half">전남·광주 반값 부동산</a><a href="/c/gyeongbuk-half">경북 반값 부동산</a><a href="/c/gyeongnam-half">경남 반값 부동산</a><a href="/c/jeju-half">제주 반값 부동산</a></nav></details>
+
+
+
+<section class="block" style="background:transparent;border:0;padding:0">
+<h2>지역·종류별로 보기</h2>
+<div class="guide-links">
+<a href="/c/">지역별 아파트·주택·상가·토지 모아보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/c/re-half">감정가 반값 이하 부동산<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+</div>
+</section>
+
+<section class="school" id="school" aria-label="공매 학교">
+<div class="section-head"><h2>부동산 공매, 이것만 먼저</h2><span class="muted small" id="schoolProg"></span></div>
+<p class="section-sub">처음부터 차례로 읽으면 가입부터 낙찰 뒤까지 흐름이 잡혀요. 한 편에 5분이에요.</p>
+<div class="scroller school-row"><a class="school-card" href="/guides/onbid-deposit-refund" data-gslug="onbid-deposit-refund"><span class="sc-num">2</span><b>보증금 10%와 돌려받기</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/asset-types-onbid" data-gslug="asset-types-onbid"><span class="sc-num">3</span><b>압류·수탁·국유재산 차이</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/rights-analysis-basics" data-gslug="rights-analysis-basics"><span class="sc-num">4</span><b>권리분석: 지워지는 권리·남는 권리</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/eviction-and-court-order" data-gslug="eviction-and-court-order"><span class="sc-num">5</span><b>명도 비용과 기간</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/balance-payment-registration" data-gslug="balance-payment-registration"><span class="sc-num">8</span><b>잔금과 등기 셀프 처리</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/max-bid-formula" data-gslug="max-bid-formula"><span class="sc-num">10</span><b>최대 입찰가 계산 공식</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/tenant-opposing-power-dividend" data-gslug="tenant-opposing-power-dividend"><span class="sc-num">13</span><b>대항력 임차인과 배분요구</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/shared-ownership-bid" data-gslug="shared-ownership-bid"><span class="sc-num">14</span><b>공유지분 공매와 우선매수</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/auction-balance-loan" data-gslug="auction-balance-loan"><span class="sc-num">17</span><b>잔금 대출과 기한</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/site-visit-documents" data-gslug="site-visit-documents"><span class="sc-num">18</span><b>현장 답사와 서류 확인</b><span class="sc-done" aria-hidden="true">읽음</span></a></div>
+<a class="link-btn school-all" href="/guides/">공매 가이드 27편 전체 보기 →</a>
+</section>
+<script>(function(){try{var r=JSON.parse(localStorage.getItem('ar_gread')||'{}'),n=0;document.querySelectorAll('#school [data-gslug]').forEach(function(a){if(r[a.dataset.gslug]){a.classList.add('done');n++;}});var t=document.querySelectorAll('#school [data-gslug]').length;var p=document.getElementById('schoolProg');if(p)p.textContent=n?n+' / '+t+' 읽음':'';}catch(e){}})();</script>
+
+
+<section class="editorial" aria-labelledby="reReadTitle">
+<article class="article" id="re-read">
+<h2 id="reReadTitle">부동산 공매, 공매24가 먼저 보는 숫자</h2>
+<p>부동산 공매는 목록을 훑는 것보다 <b>비교</b>가 중요합니다. 같은 아파트라도 감정가, 최저입찰가, 실거래가, 유찰 횟수, 마감일이 모두 다르고, 그 숫자가 서로 다른 이야기를 하기 때문입니다.</p>
+<p>공매24 부동산 화면은 세 가지를 먼저 보여 줍니다.</p>
+
+<h3>1. 감정가 대비 최저가</h3>
+<p>가장 눈에 띄는 숫자입니다. 감정가 3억 원짜리 아파트가 최저 1억 8,000만 원이면 60%입니다. 하지만 감정가는 시세와 다를 수 있습니다. 감정가가 3억이어도 지금 시세가 2억 6,000만 원이면, 최저가는 시세의 69%입니다.</p>
+
+<h3>2. 같은 단지 실거래 중간값 대비</h3>
+<p>아파트는 같은 단지, 비슷한 면적의 실거래와 비교합니다. 84㎡ 거래가 최근 2억 7,000만~2억 9,000만 원이라면 중간값은 2억 8,000만 원 안팎입니다. 이때 최저 1억 8,000만 원은 시세의 64% 수준입니다.</p>
+<p>실거래는 신고가 늦을 수 있고, 층·향·수리 상태에 따라 값이 달라집니다. 화면의 비율은 ‘대략 이 정도’로 읽고, 실제 판단은 현장과 최근 거래로 보완하세요.</p>
+
+<h3>3. 유찰 횟수와 마감일</h3>
+<p>유찰이 많으면 가격이 내려온 것입니다. 압류재산 공매는 유찰마다 최초 공매예정가격의 10%씩 내려가므로, 3회 유찰이면 30% 낮아진 가격입니다. 문제는 그 이유입니다. 권리관계, 점유자, 수리비, 지역 수요를 확인하지 않으면 “싼 이유”를 놓치게 됩니다.</p>
+<p>마감일은 입찰서 제출이 끝나는 날입니다. 마감이 가까우면 경쟁이 몰리거나, 반대로 아무도 없을 수 있습니다. 공매24는 48시간 안에 마감되는 물건을 따로 모아 보여 줍니다.</p>
+</article>
+
+<article class="article" id="re-check">
+<h2>반값 아파트 공매, 이 세 가지는 꼭 확인하세요</h2>
+<h3>① 시세 — 실거래와 전세가를 같이</h3>
+<p>매매 실거래만 보면 임대 수요를 놓칠 수 있습니다. 전세가가 매매가의 70% 안팎이면, 전세를 놓아 자금을 회수하기 쉬운 편입니다. 반대로 전세가가 낮으면 공실·월세 전환 비용을 계산해야 합니다.</p>
+
+<h3>② 권리 — 임차인과 인수 권리</h3>
+<p>공매 물건에 대항력 있는 임차인이 있으면 보증금이 낙찰자의 부담으로 남을 수 있습니다. 공매재산명세서의 배분요구 현황과 ‘매수인이 인수하는 권리’를 확인하세요. 유치권, 법정지상권, 지상권, 위반 건축물도 입찰가에 영향을 줍니다.</p>
+
+<h3>③ 비용 — 수리·명도·취득세</h3>
+<p>아파트는 수리비가 생각보다 큽니다. 오래 비어 있던 집은 누수, 곰팡이, 설비 교체가 필요할 수 있습니다. 점유자가 있으면 명도 비용과 기간이 들고, 취득세·등기비·보유비용도 낙찰가에 붙습니다.</p>
+<p>예를 들어 시세 3억 원, 최저 1억 8,000만 원, 수리 2,000만 원, 명도 500만 원, 취득세 1.1%, 보유 6개월 이자 500만 원이면 실질 원가는 약 2억 1,300만 원입니다. 시세의 71%입니다. 여전히 메리트가 있지만, “반값”과는 거리가 있습니다.</p>
+</article>
+
+<article class="article" id="re-map">
+<h2>지도와 알림은 이렇게 동작합니다</h2>
+<p>부동산 화면의 ‘지도’ 탭은 카카오 지도 위에 공매 물건 위치를 표시합니다. 주소를 좌표로 바꿔 찍는 방식이라 실제 위치와 수십 미터 차이가 날 수 있고, 좌표를 찾지 못한 물건은 지도에 나오지 않습니다.</p>
+<p>맞춤 조건을 저장하면 내 조건에 맞는 물건을 강조 색으로 보여 주고, 조건에 맞는 새 물건이 올라오면 브라우저 알림으로 알려 드립니다. 알림을 켤 때만 예산·지역·목적이 서버로 가고, 이름·연락처는 받지 않습니다. 끄면 저장된 값은 삭제됩니다.</p>
+<p>아이폰 사파리처럼 웹 푸시가 제한된 환경에서는 이메일 알림을 쓸 수 있습니다. 메일은 alert@gongmae24.com에서 발송되며, 확인 메일의 링크를 한 번 누르면 시작됩니다.</p>
+</article>
+
+<article class="article" id="re-faq">
+<h2>부동산 공매 자주 묻는 질문</h2>
+<dl class="faq">
+<dt>반값 아파트 공매는 실제로 있나요?</dt>
+<dd>감정가의 50% 이하로 나오는 물건은 있습니다. 다만 감정가가 시세보다 높았거나, 유찰이 반복됐거나, 권리·점유 문제가 있는 경우가 많습니다. 시세와 비용을 넣어 실제 수익을 확인하세요.</dd>
+
+<dt>실거래 비교는 어떤 기준인가요?</dt>
+<dd>같은 단지, 비슷한 면적의 최근 거래를 중간값으로 비교합니다. 거래가 적으면 인근 단지까지 넓혀 참고하고, 표본이 부족하면 비율을 보여 주지 않습니다.</dd>
+
+<dt>지도에 물건이 안 보입니다.</dt>
+<dd>주소를 좌표로 바꾸지 못한 물건은 지도에 표시되지 않습니다. 목록에서 해당 물건을 열어 주소를 확인하세요.</dd>
+
+<dt>임차인이 있는 아파트는 어떻게 봐야 하나요?</dt>
+<dd>공매재산명세서의 점유·임차 현황과 배분요구 여부를 먼저 보세요. 배분요구가 끝나 보증금이 정리됐는지에 따라 낙찰 후 부담이 달라집니다.</dd>
+
+<dt>낙찰 후 잔금은 언제까지인가요?</dt>
+<dd>압류재산 공매는 매각결정일부터 7일 이내이고, 필요하면 30일 범위에서 연장될 수 있습니다. 경매보다 짧으므로 입찰 전에 대출 사전 상담을 받으세요.</dd>
+
+<dt>알림 조건은 어디에 저장되나요?</dt>
+<dd>맞춤 조건은 내 기기에 저장되고, 알림을 켤 때만 서버로 전송됩니다. 이름·전화번호는 받지 않으며, 알림을 끄면 저장된 조건과 이메일이 삭제됩니다.</dd>
+</dl>
+</article>
+
+<article class="article" id="re-data">
+<h2>부동산 공매 데이터, 어디까지 믿을 수 있나</h2>
+<p>공매 물건과 입찰 결과는 온비드 OpenAPI, 아파트 실거래가는 국토교통부 공개자료를 씁니다. 원 제공기관이 공개한 범위 안에서 사용하고, 공매24가 임의로 값을 바꾸지 않습니다.</p>
+<p>다만 공고는 변경·취소될 수 있고, 실거래는 신고가 늦을 수 있으며, 지도 좌표는 참고값입니다. 화면과 원문이 다르면 온비드 공고가 기준입니다. 오류를 발견하면 <a href="/contact">문의·삭제 요청</a>으로 알려 주세요.</p>
+<div class="more-links">
+<a href="/guides/tenant-opposing-power-dividend">임차인·배분요구 읽기</a>
+<a href="/guides/site-visit-documents">현장·서류 확인</a>
+<a href="/guides/auction-balance-loan">잔금 대출</a>
+<a href="/contact">문의·삭제 요청</a>
+</div>
+</article>
+</section>
+
+<p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 공매24는 공공데이터를 보기 쉽게 정리한 정보 서비스이며 입찰 대행이나 중개를 하지 않아요. 계산 결과와 추천은 참고용이며 투자 결과를 보장하지 않아요. 입찰 전 반드시 온비드 원문 공고를 확인하세요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+
+<p class="src-note">데이터 출처: 공공데이터포털(data.go.kr) · 한국자산관리공사(캠코) 온비드 OpenAPI · 국토교통부 실거래가 공개자료 · 국토교통부 건축물대장(건축HUB) 표제부<br>물건 사진 출처: 한국자산관리공사 온비드(onbid.co.kr) 공고 원문</p>
+<nav class="bottom-nav five" aria-label="하단 메뉴">
+<a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>홈</a>
+<a href="/realestate" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
+<a href="/realestate?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
+<a href="#alert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>맞춤</a>
+<a href="/guides/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+</nav>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="af-back" id="afBack" hidden></div>
+<section class="afford af-sheet" id="afford" role="dialog" aria-modal="true" aria-labelledby="affordTitle" hidden>
+<div class="af-grab" aria-hidden="true"></div>
+<div class="af-head"><div><span class="kicker">내 형편으로 계산</span><h2 id="affordTitle">내 돈으로 살 수 있는 물건</h2></div><button type="button" class="icon-btn af-x" id="afClose" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<form id="afForm" class="af-form" autocomplete="off">
+<label class="af-f"><span>쓸 수 있는 현금</span><span class="input-row sm"><input id="afCash" type="number" inputmode="numeric" min="0" placeholder="예: 8000"><span>만원</span></span></label>
+<label class="af-f"><span>연봉 (세전)</span><span class="input-row sm"><input id="afIncome" type="number" inputmode="numeric" min="0" placeholder="예: 5000"><span>만원</span></span></label>
+<details class="af-more" id="afMore"><summary>더 정확하게 (대출·집·금리)</summary>
+<label class="af-f"><span>지금 갚는 대출 (월)</span><span class="input-row sm"><input id="afDebt" type="number" inputmode="numeric" min="0" placeholder="0"><span>만원</span></span></label>
+<div class="af-f"><span>집이 있나요?</span><div class="chips" id="afHomes"><button type="button" class="chip" data-homes="none">없어요</button><button type="button" class="chip" data-homes="sell">1채, 팔 예정</button><button type="button" class="chip" data-homes="own">있어요</button></div></div>
+<label class="af-check" id="afFirstWrap"><input type="checkbox" id="afFirst"> 생애 처음 집을 사요 (대출 한도가 더 높아요)</label>
+<label class="af-check"><input type="checkbox" id="afCarLoan"> 차는 신용대출도 써서 살래요</label>
+<div class="af-rates"><span class="af-rl">대출 금리 (대출 종류별)</span>
+<label class="af-f sm"><span>집 잔금 대출</span><span class="input-row sm"><input id="afRate" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+<label class="af-f sm"><span>상가·토지 잔금 대출</span><span class="input-row sm"><input id="afRateN" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+<label class="af-f sm"><span>신용대출 (차)</span><span class="input-row sm"><input id="afRateC" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+</div>
+<p class="muted small" id="afRuleNote"></p>
+</details>
+<p class="muted small af-priv">입력값은 서버로 보내지 않고, 이 창을 닫으면 사라져요. 결과는 참고용 계산이에요.</p>
+<button type="button" class="link-btn af-reset" data-afreset="1">입력값 지우기</button>
+<button type="submit" class="btn-primary af-go" id="afGo">살 수 있는 물건 보기</button>
+</form>
+</section>
+<script src="cal.js?v=mxjh0326" defer></script>
+<script src="afford-calc.js?v=mxjh0326" defer></script>
+<script src="push.js?v=mxjh0326" defer></script>
+<script src="condbar.js?v=mxjh0326" defer></script>
+<script src="map.js?v=mxjh0326" defer></script>
+<script src="app.js?v=mxjh0326" defer></script>
+<script src="/lang.js?v=mxjh0326" defer></script>
+<script src="/feedback.js?v=mxjh0326" defer></script>
+<script src="/engage.js?v=mxjh0326" defer></script>
+</body>
+</html>
