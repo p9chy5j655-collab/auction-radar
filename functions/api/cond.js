@@ -1,6 +1,7 @@
 // 알림 조건 (웹 알림·이메일 공통). 저장할 때 걸러내고, 보낼 때 같은 규칙으로 맞춰 봐요.
 // { price, purpose, sidos, sggs:['서울|송파구'], types:['apt','land',...], kw:'롤렉스', max:300000000 }
 export const TYPES = {
+  re: (it) => it.cat === 'home' || it.cat === 'shop' || it.cat === 'land' || it.cat === 'etc',
   apt: (it) => it.cat === 'home' && /아파트/.test(`${it.use || ''} ${it.t || ''}`),
   house: (it) => it.cat === 'home' && !/아파트/.test(`${it.use || ''} ${it.t || ''}`),
   shop: (it) => it.cat === 'shop', land: (it) => it.cat === 'land',
@@ -16,9 +17,11 @@ export function cleanCond(c) {
   const types = Array.isArray(c.types) ? c.types.filter((s) => Object.prototype.hasOwnProperty.call(TYPES, s)).slice(0, 9) : [];
   const kw = typeof c.kw === 'string' ? c.kw.replace(/[<>]/g, '').trim().slice(0, 20) : '';
   const max = Number(c.max) > 0 && Number(c.max) < 1e13 ? Math.round(Number(c.max)) : 0;
-  if (!purpose && !sidos.length && price === 'any' && !sggs.length && !types.length && !kw && !max) return null;
+  // 유찰 횟수 조건: 0(상관없음) / 1(1회 이상) / 2(2회 이상) / 3(3회 이상)
+  const fails = [1, 2, 3].includes(Number(c.fails)) ? Number(c.fails) : 0;
+  if (!purpose && !sidos.length && price === 'any' && !sggs.length && !types.length && !kw && !max && !fails) return null;
   const out = { price, purpose, sidos };
-  if (sggs.length) out.sggs = sggs; if (types.length) out.types = types; if (kw) out.kw = kw; if (max) out.max = max;
+  if (sggs.length) out.sggs = sggs; if (types.length) out.types = types; if (kw) out.kw = kw; if (max) out.max = max; if (fails) out.fails = fails;
   return out;
 }
 // '서울특별시' → '서울' (화면과 같은 짧은 이름)
@@ -32,5 +35,6 @@ export function extraMatch(it, c) {
   if (c.types && c.types.length && !c.types.some((k) => TYPES[k](it))) return false;
   if (c.kw && String(it.t || '').toLowerCase().indexOf(c.kw.toLowerCase()) === -1) return false;
   if (c.max && (it.min == null || it.min > c.max)) return false;
+  if (c.fails && !((it.fails || 0) >= c.fails)) return false;
   return true;
 }

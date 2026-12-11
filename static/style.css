@@ -1545,3 +1545,23 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
 .move-sheet .input-row{display:flex;gap:8px}
 .move-sheet input{flex:1;min-width:0;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:8px;letter-spacing:2px}
 .move-code{font-size:24px;letter-spacing:3px;color:#111}
+
+/* ---------- 조건 알림 바 (2026-12-11): 첫 화면·부동산 화면 위에서 한 번에 신청 ---------- */
+.condbar{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px auto;max-width:760px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.condbar .cb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.condbar .cb-head b{font-size:16px;font-weight:800;color:var(--ink);line-height:1.4}
+.condbar .cb-head span{font-size:11px;font-weight:700;color:#1D4ED8;background:#EEF3FF;border-radius:999px;padding:3px 8px}
+.condbar .cb-sub{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.condbar .cb-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.condbar .cb-row label{display:block;min-width:0}
+.condbar select{width:100%;height:44px;border:1px solid var(--line);border-radius:11px;background:#F7F5F1;color:var(--ink);font:inherit;font-size:14px;padding:0 10px}
+.condbar .cb-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.condbar .cb-acts .btn-primary{width:auto;flex:1 1 180px;height:46px;margin:0}
+.condbar .cb-acts .link-btn{font-size:13px}
+.condbar .cb-msg{font-size:13px;line-height:1.55;color:#2E323A;background:#F5F3EF;border-radius:11px;padding:10px 12px}
+.condbar .cb-msg b{display:block;margin-bottom:2px}
+.condbar .cb-mail{display:flex;flex-direction:column;gap:8px}
+.condbar .cb-mail small{font-size:12px;color:var(--ink2);line-height:1.5}
+@media(min-width:640px){.condbar .cb-row{grid-template-columns:repeat(4,1fr)}}
+/* 모아보기 위 주의 문단 */
+.coll-caution{margin:0!important;font-size:14px!important;line-height:1.6;color:#4B4F57!important;background:rgba(255,255,255,.6);border-radius:10px;padding:10px 12px}

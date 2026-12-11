@@ -33,6 +33,10 @@ const RESULT_URL = (process.env.ONBID_RESULT_URL || `${B}/OnbidCltrBidRsltListSr
 const NAVER_ID = (process.env.NAVER_CLIENT_ID || '').trim();     // (선택) 네이버 검색 API - 새 제품 최저가
 const NAVER_SECRET = (process.env.NAVER_CLIENT_SECRET || '').trim();
 const RESULT_TYPES = (process.env.ONBID_RESULT_CLTR_TYPES || '0001,0002,0003').split(',').map((s) => s.trim()).filter(Boolean);
+// 입찰결과 API의 물건 유형 코드 → 사이트 분류. 실제 응답으로 확인한 값(2026-11-26): 0001 부동산, 0002 자동차·운송장비, 0003 동산.
+// 예전 코드는 0003을 모두 차량으로 묶어 비차량 물건이 자동차로 보였어요 → 유형표를 한 곳에 고정하고, 빌드마다 어긋난 건수를 로그로 남겨요.
+const TYPE_CAT = { '0001': 're', '0002': 'car', '0003': 'goods' };
+const typeCat = (type) => TYPE_CAT[type] || 'goods';
 
 const RLST_URL = 'https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2';
 // 물건상세 조회서비스(사진목록 포함). 공공데이터포털에서 각각 활용신청이 필요해요. 주소가 다르면 변수로 바꿔요.
@@ -65,6 +69,8 @@ function tradeKind(it) {
 }
 // 건축물대장(건축HUB) 표제부 — 활용신청이 안 돼 있으면 이 단계만 건너뛰고 나머지는 그대로 만들어져요
 const BLD_HUB_ON = (process.env.BLD_HUB || '1') !== '0';
+// 점검용: 낙찰 결과 API를 부르지 않고(보관소만으로) 빌드할 때 SKIP_RESULTS=1
+const SKIP_RESULTS = process.env.SKIP_RESULTS === '1';
 const PROP_CODES = '0007,0010,0005,0002,0008,0003,0006,0011,0013';
 
 // ---------- 공통 ----------
@@ -188,6 +194,21 @@ const stripCaseNo = (t) => String(t || '').replace(CASE_NO, ' ').replace(/\s+/g,
 const SD_SHORT = (sd) => String(sd || '').replace(/특별자치시|특별자치도|특별시|광역시/g, '')
   .replace(/^충청북도$/, '충북').replace(/^충청남도$/, '충남').replace(/^전라북도$|^전북$/, '전북').replace(/^전라남도$/, '전남')
   .replace(/^경상북도$/, '경북').replace(/^경상남도$/, '경남').replace(/도$/, '');
+// 2026-12-11: 온비드가 주는 시·도 이름에는 '전남광주통합특별시'처럼 실제로 없는 이름이 섞여 있어요.
+// 저장·비교에는 SD_SHORT 값을 그대로 쓰고(모아보기 주소와 짝이 맞음), 화면에 보일 때만 아래 이름으로 바꿔 읽어요.
+const SD_DISPLAY = { 전남광주통합: '전남·광주' };
+const sdName = (sd) => SD_DISPLAY[SD_SHORT(sd)] || SD_SHORT(sd);
+// 지역 이름이 겹쳐 적힌 제목 정리: '전남광주통합특별시 …' → '전남·광주 …', '서울 서울특별시 …' → '서울 …'
+const PROV = '서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주';
+const FULLSD = '(?:특별시|광역시|특별자치시|특별자치도|북도|남도|도)'; //
+function normTitle(t) {
+  let s = String(t || '')
+    .replace(/전남광주통합\s*특별시|전남광주통합/g, '전남·광주')
+    .replace(new RegExp(`(${PROV})\\s*${FULLSD}?\\s+\\1${FULLSD}?(?=\\s|,|$)`, 'g'), '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s;
+}
 // 주소만 있는 물건명을 '부산 서구 아미동2가 대지 281㎡'처럼 읽기 쉬운 이름으로
 // 차 이름 다듬기: 제조사 표기 통일, '기타 국내제조사' 같은 말·영문 중복·형식번호 빼기
 const MAKER = { 현대자동차: '현대', '현대자동차(주)': '현대', 기아자동차: '기아', 기아: '기아', 한국지엠: '쉐보레', 'GM대우': '쉐보레', 쉐보레GM: '쉐보레', 르노삼성: '르노', 르노코리아: '르노', 쌍용자동차: 'KG모빌리티', 쌍용: 'KG모빌리티', 'Mercedes-Benz': '벤츠', 메르세데스벤츠: '벤츠', 'BMW': 'BMW' };
@@ -213,7 +234,7 @@ function friendlyTitle(r, cat, land, bld) {
   // 동산 제목 앞의 '대전지방국세청 보관' 같은 보관 기관은 빼요 (보관 장소는 상세에 따로 나와요)
   if (cat === 'goods') { const t2 = String(t).replace(/^\S*(국세청|세무서|경찰서|검찰청|세관|구청|시청|군청|도청)\s*보관\s*/, '').trim(); if (t2.length >= 2) t = t2; }
   const w = String(t).split(' ');
-  return w.filter((x, i) => !(i > 0 && x.length >= 2 && (w[i - 1] === x || (w[i - 1].endsWith(x) && w[i - 1].length > x.length && /[가-힣]$/.test(x))))).join(' ');
+  return normTitle(w.filter((x, i) => !(i > 0 && x.length >= 2 && (w[i - 1] === x || (w[i - 1].endsWith(x) && w[i - 1].length > x.length && /[가-힣]$/.test(x))))).join(' '));
 }
 function friendlyTitle0(r, cat, land, bld) {
   const orig = (r.onbidCltrNm || '').replace(/\s+/g, ' ').trim();
@@ -249,7 +270,7 @@ function friendlyTitle0(r, cat, land, bld) {
     if (y) t = `${t.replace(y, ' ').replace(/\s+/g, ' ').trim()} ${y.replace(/\s*(년식|년)$/, '')}년식`;
     return t.length >= 2 ? t : orig;
   }
-  const region = [SD_SHORT(r.lctnSdnm), r.lctnSggnm, r.lctnEmdNm].filter(Boolean).join(' ');
+  const region = [sdName(r.lctnSdnm), r.lctnSggnm, r.lctnEmdNm].filter(Boolean).join(' ');
   const KIND = { 전: '밭', 답: '논', 대: '대지', 과: '과수원', 목: '목장용지', 잡: '잡종지' };
   const kind0 = r.cltrUsgSclsCtgrNm || r.cltrUsgMclsCtgrNm || '';
   const kind = KIND[kind0] || kind0;
@@ -318,7 +339,7 @@ function normalize(r, kind) {
   return {
     id, key: String(r.cltrMngNo || ''), sub: sub0 || undefined,
     t: friendlyTitle(r, cat0, land0, bld0) || '이름 없는 물건',
-    addr: (r.onbidCltrNm || '').replace(/\(\s*\(/g, '(').replace(/\)\s*\)/g, ')').replace(/\s+\)/g, ')').replace(/\s{2,}/g, ' ').trim(),
+    addr: normTitle((r.onbidCltrNm || '').replace(/\(\s*\(/g, '(').replace(/\)\s*\)/g, ')').replace(/\s+\)/g, ')').replace(/\s{2,}/g, ' ').trim()),
     plate: kind === 'car' ? findPlate(r.onbidCltrNm, r.cltrNm, ...Object.values(r).filter((v) => typeof v === 'string' && v.length < 400)) : undefined,
     sd: r.lctnSdnm || '', sgg: r.lctnSggnm || '', emd: r.lctnEmdNm || '',
     cat: categoryOf(r, kind),
@@ -372,8 +393,10 @@ const FALLBACK_KINDS = [];
 
 async function fetchList(base, kind) {
   const out = [];
+  // 한 번에 읽는 쪽 수 상한(기본 12). 점검용으로만 줄여 쓸 수 있게 환경변수로 열어 두었어요.
+  const PAGES = Math.max(1, Number(process.env.LIST_PAGE_MAX || 12));
   for (const pv of ['N', 'Y']) {
-    for (let page = 1; page <= 12; page++) {
+    for (let page = 1; page <= PAGES; page++) {
       const { items, total } = await callApi(base, {
         pageNo: page, numOfRows: 5000, resultType: 'json', prptDivCd: PROP_CODES, pvctTrgtYn: pv, dspsMthodCd: '0001'
       });
@@ -675,7 +698,7 @@ async function fetchResults() {
           if (pb && seenPb.has(pb)) continue;
           if (pb) seenPb.add(pb);
           // 실제 응답 확인(2026-11-26): 0002 = 자동차·운송장비, 0003 = 동산
-          const kind0 = type === '0001' ? 're' : type === '0002' ? 'car' : 'goods';
+          const kind0 = typeCat(type);
           const cat0 = categoryOf({ ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm }, kind0);
           const reg = regionFromName(r.onbidCltrNm || r.cltrNm);
           out.push({
@@ -738,7 +761,7 @@ async function fetchBackfill() {
       if (!price || !appr || /유찰|취소|0011|0012/.test(stat) || !r.cltrMngNo || r.pbctCdtnNo == null) continue;
       const rate = Math.round(price / appr * 100);
       if (rate < 20 || rate > 300) continue;
-      const kind0 = type === '0001' ? 're' : type === '0002' ? 'car' : 'goods';
+      const kind0 = typeCat(type);
       const rr = { ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm || '' };
       const cat = categoryOf(rr, kind0), reg = regionFromName(rr.onbidCltrNm);
       const dt = parseKst(r.cltrOpbdDt || r.opbdDt || '') || `${st.d.slice(0, 4)}-${st.d.slice(4, 6)}-${st.d.slice(6, 8)}`;
@@ -1863,17 +1886,19 @@ ${G ? (isCar ? `<label>이전등록비(취득세 등)<span class="input-row sm">
 <div class="maxbid-result" id="mbResult"></div>
 <p class="note">${G ? (isCar ? '차량 취득세는 차종·용도에 따라 달라요. 기본값 7%는 대략적인 출발점이에요.' : '동산은 보통 취득세·등기비가 없지만 공고문의 부가세·수수료 조건을 꼭 확인하세요.') : '세율은 물건 종류·보유 주택 수·지역에 따라 달라져요. 기본값은 대략적인 출발점일 뿐이니 본인 상황에 맞게 바꾸세요. 세금은 세무사, 권리관계는 법무사 확인을 권해요.'}</p>
 `}
-<h3 class="sub-h">내 입찰가로 계산해 보기</h3>
-
+<h3 class="sub-h">희망 입찰가로 계산해 보기</h3>
+<p class="muted small">희망 입찰가를 넣으면 입찰 보증금(10%)·예상 취득세·시세 대비 차익을 바로 계산해요.</p>
 <label class="input-row" for="bid"><input id="bid" type="number" inputmode="numeric" min="0" step="100"><span>만원</span></label>
 <div class="chips" id="quick"></div>
 <div class="verdict" id="verdict"></div>
 <div class="grid2 stat-grid">
 <div class="stat"><span class="muted small">감정가 대비</span><b id="vsAppr">-</b></div>
-<div class="stat"><span class="muted small">${it.mkt ? '시세 대비' : '입찰보증금(10%)'}</span><b id="${it.mkt ? 'vsMkt' : 'deposit'}">-</b></div>
-${it.mkt ? '<div class="stat"><span class="muted small">입찰보증금(10%)</span><b id="deposit">-</b></div>' : ''}
+${it.mkt ? '<div class="stat"><span class="muted small">시세 대비</span><b id="vsMkt">-</b></div>' : ''}
+<div class="stat"><span class="muted small">입찰보증금(10%)</span><b id="deposit">-</b></div>
+<div class="stat"><span class="muted small">예상 취득세</span><b id="bidTax">-</b></div>
+${it.mkt && !isTrap(it) ? '<div class="stat"><span class="muted small">시세 대비 예상 차익</span><b id="bidGain">-</b></div>' : ''}
 </div>
-<p class="note">보증금은 압류재산 공매 기준(입찰가의 10%)으로 계산했어요. 공고마다 다를 수 있으니 원문을 꼭 확인하세요.</p>
+<p class="note">보증금은 압류재산 공매 기준(입찰가의 10%)으로 계산했어요. 취득세는 ${G ? (isCar ? '비영업용 승용차 7%' : '동산은 보통 없어 0%(부가세는 공고 확인)') : (it.cat === 'home' ? '주택 1주택 기준 1.1~3.3%(가격 구간별)' : '상가·토지 등 4.6%')}로 잡은 간이 계산이에요. 보유 주택 수·지역·용도에 따라 달라지니 세금은 세무사, 권리관계는 법무사 확인을 권해요.</p>
 </details>
 
 ${!['goods', 'car'].includes(it.cat) && (it.lat || it.addr) ? `<section class="card-block" id="locBox">
@@ -2009,7 +2034,7 @@ async function writeChanges(items, listed) {
   try { prev = JSON.parse(await fs.readFile(file, 'utf8')); } catch { prev = null; }
   const now = { generatedAt: new Date().toISOString(), news: [], drops: [] };
   const cur = {}, curKey = {};
-  const pick = (it) => ({ id: it.id, t: it.t, min: it.min, prev: undefined, rate: it.rate, cat: it.cat, sub: it.sub || '', sd: it.sd, sgg: it.sgg, emd: it.emd, en: it.en });
+  const pick = (it) => ({ id: it.id, t: it.t, min: it.min, prev: undefined, rate: it.rate, cat: it.cat, sub: it.sub || '', sd: it.sd, sgg: it.sgg, emd: it.emd, en: it.en, use: it.use || '', fails: it.fails || 0 });
   for (const it of items) if (it.min != null) { cur[it.id] = it.min; if (it.key) curKey[it.id] = it.key; }
   if (prev && prev.min && (prev.v === 1 || prev.v === 2)) {
     // 지난 빌드의 같은 물건(관리번호) 목록: 유찰되면 '다음 회차'가 새 id로 올라와서, 관리번호로 이어 줘요
@@ -2118,6 +2143,16 @@ async function main() {
     log(`동산·차량 ${goodsAll.length}건, 부동산 ${reAll.length}건`);
   }
   log(`정리된 물건 ${items.length}건`);
+  // 분류 점검(2026-12-11): 유형 코드를 분류로 바꿀 때 생기는 오분류를 빌드마다 세어 기록해요.
+  { const VEH = /년식|승용|승합|화물|버스|이륜|오토바이|자동차|세단|경차|SUV|트럭/i;
+    let misCar = 0, misGoods = 0;
+    for (const it of items) {
+      const veh = VEH.test(`${it.t || ''} ${it.use || ''}`);
+      if (it.cat === 'car' && !veh) misCar++;
+      if (it.cat === 'goods' && veh && !['machine', 'heavy'].includes(it.sub)) misGoods++;
+    }
+    log(`분류 점검: 차량인데 품목명에 차량 표시 없음 ${misCar}건 · 동산인데 차량 같은 이름 ${misGoods}건`);
+  }
 
   // 건축물대장(건축HUB 표제부)으로 주용도·구조·사용승인일·면적·층수를 보강해요.
   // 같은 지번은 .cache/bldrgst.json 에 남겨 매시간 다시 부르지 않고, 하루 호출 상한도 스스로 지켜요.
@@ -2179,8 +2214,8 @@ async function main() {
         if (hit && (!hit.rank || rk.rank < hit.rank)) hit.rank = rk.rank;
       }
     }
-    if (RESULT_URL) { try { results = await fetchResults(); } catch (e) { log('낙찰 결과 받기 실패(이번 빌드는 결과 없이 진행)', e.message); } }
-    if (RESULT_URL) { try { await fetchBackfill(); } catch (e) { log('지난 낙찰 결과 거슬러 받기 건너뜀', e.message); } }
+    if (RESULT_URL && !SKIP_RESULTS) { try { results = await fetchResults(); } catch (e) { log('낙찰 결과 받기 실패(이번 빌드는 결과 없이 진행)', e.message); } }
+    if (RESULT_URL && !SKIP_RESULTS) { try { await fetchBackfill(); } catch (e) { log('지난 낙찰 결과 거슬러 받기 건너뜀', e.message); } }
   }
   const rates = regionRates(results);
   const gRates = goodsRates(results);
@@ -2200,7 +2235,7 @@ async function main() {
   await copyDir(path.join(ROOT, 'static'), DIST);
   // 고친 화면이 바로 보이도록: 스타일·스크립트 주소에 빌드 번호를 붙여 브라우저가 옛 파일을 쓰지 않게 해요
   const V = Date.now().toString(36);
-  const bust = (h) => h.replace(/(href|src)="(\.\.\/)?(style\.css|app\.js|item\.js|push\.js|map\.js|cal\.js|afford-calc\.js)"/g, `$1="$2$3?v=${V}"`);
+  const bust = (h) => h.replace(/(href|src)="(\.\.\/)?(style\.css|app\.js|item\.js|push\.js|map\.js|cal\.js|afford-calc\.js|condbar\.js)"/g, `$1="$2$3?v=${V}"`);
   for (const f of await fs.readdir(DIST)) if (f.endsWith('.html')) { const fp = path.join(DIST, f); await fs.writeFile(fp, bust(await fs.readFile(fp, 'utf8'))); }
   ASSET_V = V;
   // 카톡 미리보기 이미지는 절대 주소여야 잘 떠요
@@ -2278,7 +2313,7 @@ async function main() {
       if (!a.fs) a.fs = v[1];
       arc[id] = a;
     }
-    for (const it of items) { const a = arc[it.id]; if (a) { a.fl = it.fails || undefined; a.ar = it.area || undefined; a.u = it.use || it.sub && SUB_NAME[it.sub] || undefined; a.ad = it.addr ? String(it.addr).slice(0, 60) : undefined; } }
+    for (const it of items) { const a = arc[it.id]; if (a) { a.fl = it.fails || undefined; a.ar = it.area || undefined; a.u = it.use || it.sub && SUB_NAME[it.sub] || undefined; a.ad = it.addr ? String(it.addr).slice(0, 60) : undefined; if (it.mkt) a.mk = [it.mkt.med, it.mkt.n, it.mkt.est ? 1 : 0, it.mkt.ratio || 0]; } }
     // 거슬러 받은 지난 낙찰 결과: 보관소에 없는 것만 넣어요 (ls·fs = 결과 날짜, 1년 보관 규칙 그대로)
     let nBf = 0;
     for (const { id, a } of BACKFILL) {
@@ -2317,8 +2352,27 @@ async function main() {
       if (today - (a.ls || 0) > (a.r && !a.r[4] ? 365 : 60)) delete arc[id];
     }
     await fs.writeFile(arcFile, JSON.stringify(arc));
+    // 낙찰 결과 페이지에 '지금 진행 중인 같은 지역·같은 종류' 링크 3~4개를 서버가 그려 넣을 수 있게 물건마다 미리 골라 둬요.
+    // (예전엔 스크립트로 불러와서 검색로봇이 링크를 보지 못했어요 → 정적 HTML에 바로 넣어요)
+    const liveForRec = items.filter((it) => it.min && !isTrap(it) && !['right', 'stock'].includes(it.sub) && (!it.en || new Date(it.en).getTime() > Date.now()));
+    const byGroup = new Map();
+    for (const it of liveForRec) { const k = `${it.cat}|${it.sub || ''}|${SD_SHORT(it.sd)}`; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(it); }
+    const SM = {};
+    for (const [id, a] of Object.entries(arc)) {
+      if (!a.c) continue;
+      const G = a.c === 'goods' || a.c === 'car';
+      const keys = G ? [`${a.c}|${a.s || ''}|${a.sd || ''}`, `${a.c}|${a.s || ''}|`, `${a.c}||`] : [`${a.c}||${a.sd || ''}`, `${a.c}||`];
+      let g = null;
+      for (const k of keys) { const v = byGroup.get(k); if (v && v.length >= 2) { g = v; break; } }
+      if (!g) for (const k of keys) { const v = byGroup.get(k); if (v && v.length) { g = v; break; } }
+      if (!g) continue;
+      const same = a.sg ? g.filter((x) => x.sgg === a.sg) : [];
+      const pool = same.length >= 2 ? same : g;
+      SM[id] = [...pool].sort((x, y) => ((y.thumb ? 1 : 0) - (x.thumb ? 1 : 0)) || (String(x.en || '9').localeCompare(String(y.en || '9')))).slice(0, 4)
+        .map((x) => [x.id, String(x.t).slice(0, 34), x.min || 0, x.rate || 0]);
+    }
     const shards = Array.from({ length: 64 }, () => ({}));
-    for (const [id, a] of Object.entries(arc)) if (!live2.has(id)) shards[arcShard(id)][id] = a;
+    for (const [id, a] of Object.entries(arc)) if (!live2.has(id)) shards[arcShard(id)][id] = SM[id] ? { ...a, sm: SM[id] } : a;
     await fs.mkdir(path.join(DIST, 'data', 'arc'), { recursive: true });
     for (let i = 0; i < 64; i++) await fs.writeFile(path.join(DIST, 'data', 'arc', String(i).padStart(2, '0') + '.json'), JSON.stringify(shards[i]));
     ARC_GOODS = Object.values(arc).filter((a) => a.c === 'goods' && a.r).map((a) => ({ t: a.t, sub: a.s, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0 }));

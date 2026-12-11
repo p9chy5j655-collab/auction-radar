@@ -66,14 +66,14 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   }
   // 특별 모음
   const cheapGoods = items.filter((it) => (it.cat === 'goods' || it.cat === 'car') && !['right', 'stock'].includes(it.sub) && it.min && it.min <= 1e6);
-  if (cheapGoods.filter(ok).length >= 5) pages.push({ slug: 'goods-under-1m', name: '100만원 이하 물건', h1: '100만원 이하 소액 공매 물건', titleKw: '금·전자기기·생활용품 소액 공매', list: cheapGoods, res: [], tip: '소액 물건은 공매를 처음 연습하기 좋아요. 다만 운반비·택배비가 물건값보다 클 수 있으니 보관 장소부터 확인하고, 입찰보증금(보통 10%)도 미리 준비하세요.', kind: 'goods', typeKey: 'cheap', appHref: '/' });
+  if (cheapGoods.filter(ok).length >= 5) pages.push({ slug: 'goods-under-1m', name: '100만원 이하 물건', h1: '100만원 이하 소액 공매 물건', titleKw: '금·전자기기·생활용품 소액 공매', list: cheapGoods, res: [], cond: { max: 1000000 }, condLabel: '100만원 이하', tip: '소액 물건은 공매를 처음 연습하기 좋아요. 다만 운반비·택배비가 물건값보다 클 수 있으니 보관 장소부터 확인하고, 입찰보증금(보통 10%)도 미리 준비하세요.', kind: 'goods', typeKey: 'cheap', appHref: '/' });
   const cheapHome = items.filter((it) => it.cat === 'home' && it.min && it.min <= 1e8);
-  if (cheapHome.filter(ok).length >= 5) pages.push({ slug: 'home-under-100m', name: '1억 이하 집', h1: '1억 이하 아파트·주택 공매', titleKw: '소액 내 집 마련 온비드 물건', list: cheapHome, res: [], tip: RE_TYPES[1].tip, kind: 're', typeKey: 'cheap', appHref: '/realestate?f=u1e' });
+  if (cheapHome.filter(ok).length >= 5) pages.push({ slug: 'home-under-100m', name: '1억 이하 집', h1: '1억 이하 아파트·주택 공매', titleKw: '소액 내 집 마련 온비드 물건', list: cheapHome, res: [], cond: { max: 100000000, types: ['apt', 'house'] }, condLabel: '1억 이하 집', tip: RE_TYPES[1].tip, kind: 're', typeKey: 'cheap', appHref: '/realestate?f=u1e' });
   const half = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && it.rate != null && it.rate <= 50 && it.rate >= 30);
   if (half.filter(ok).length >= 5) pages.push({ slug: 're-half', name: '반값 부동산', h1: '온비드 반값 아파트·부동산 공매', titleKw: '감정가 50% 이하 아파트·토지·상가', list: half, res: [], extra: ' 감정가의 30% 아래로 내려간 물건은 유찰 사유가 뚜렷한 경우가 많아 목록에서 뺐어요.', tip: '여러 번 유찰돼 값이 내려간 물건이에요. 온비드는 유찰될 때마다 보통 감정가의 10%씩 내려가고, 최저 입찰가가 감정가의 20% 밑으로는 내려가지 않아요. 싸진 데는 이유가 있으니 유찰 횟수와 공고문 유의사항(임차인, 지분, 건물만·토지만 매각, 농지 취득자격)을 먼저 보세요.', kind: 're', typeKey: 'half', appHref: '/realestate?f=half' });
   // 유찰 3회 이상: '유찰 3회 공매', '여러 번 유찰된 급매'로 찾는 사람을 위한 입구 (값이 내려간 만큼 사유가 있는 물건이에요)
   const fail3 = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && (it.fails || 0) >= 3);
-  if (fail3.filter(ok).length >= 5) pages.push({ slug: 're-fail3', name: '유찰 3회 이상 급매', h1: '유찰 3회 이상 부동산 공매', titleKw: '여러 번 유찰돼 최저가가 내려간 급매 아파트·토지·상가', list: fail3, res: [], tip: '세 번 이상 팔리지 않아 값을 낮춰 다시 내놓은 물건이에요. 온비드는 유찰될 때마다 보통 감정가의 10%씩(최저 20%까지) 내려가요. 값이 내려간 데는 이유가 있으니 임차인(대항력·배당요구), 지분 매각, 건물만·토지만 매각, 농지 취득자격 같은 조건을 공고문에서 먼저 확인하고, 현장 상태가 사진과 다를 수 있다는 점도 감안하세요.', kind: 're', typeKey: 'fail3', appHref: '/realestate?f=f3' });
+  if (fail3.filter(ok).length >= 5) pages.push({ slug: 're-fail3', name: '유찰 3회 이상 급매', h1: '유찰 3회 이상 부동산 공매', titleKw: '여러 번 유찰돼 최저가가 내려간 급매 아파트·토지·상가', list: fail3, res: [], cond: { fails: 3 }, condLabel: '유찰 3회 이상', tip: '세 번 이상 팔리지 않아 값을 낮춰 다시 내놓은 물건이에요. 온비드는 유찰될 때마다 보통 감정가의 10%씩(최저 20%까지) 내려가요. 값이 내려간 데는 이유가 있으니 임차인(대항력·배당요구), 지분 매각, 건물만·토지만 매각, 농지 취득자격 같은 조건을 공고문에서 먼저 확인하고, 현장 상태가 사진과 다를 수 있다는 점도 감안하세요.', kind: 're', typeKey: 'fail3', appHref: '/realestate?f=f3' });
   // 새로 나온 물건: '새로 나온 공매', '신규 공매 물건'으로 찾는 사람을 위한 입구
   const fresh = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && it.isNew);
   if (fresh.filter(ok).length >= 5) pages.push({ slug: 're-new', name: '새로 나온 부동산', h1: '새로 나온 부동산 공매', titleKw: '최근 공고된 신규 아파트·토지·상가', list: fresh, res: [], tip: '새로 공고돼 처음 입찰에 나온 물건이에요. 첫 회차는 감정가 그대로(100%) 시작하는 경우가 많아 반값 물건보다 비싸지만, 유찰을 거치지 않아 권리관계가 단순한 편이에요. 입찰 시작일과 마감일, 입찰보증금(최저가의 10%) 납부 기한을 먼저 확인하세요.', kind: 're', typeKey: 'new', appHref: '/realestate?f=new' });
@@ -188,6 +188,11 @@ ${SRC_KO}
     const med = median(rates);
     const halfN = good.filter((it) => it.rate != null && it.rate <= 50).length;
     const soonN = good.filter((it) => hoursLeft(it) <= 48).length;
+    // 2026-12-11: 페이지 위 요약을 더 두껍게 — 새로 올라온 건수·최저가 중간값·유찰 누적 건수를 실제 데이터로만 세어요
+    const newN = live.filter((it) => it.isNew).length;
+    const failN = good.filter((it) => (it.fails || 0) >= 3).length;
+    const cutN = live.filter((it) => it.trap || (it.rate != null && it.rate < 30)).length;
+    const medMin = median(good.map((it) => it.min).filter((v) => v > 0));
     const minIt = good.reduce((a, b) => (!a || b.min < a.min ? b : a), null);
     const n = live.length;
     const sorted = [...good].sort((a, b) => (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || (a.rate ?? 100) - (b.rate ?? 100) || hoursLeft(a) - hoursLeft(b));
@@ -205,8 +210,14 @@ ${SRC_KO}
     p.bar = p.name;
     const lede = `지금 온비드에서 입찰 중이거나 곧 시작하는 ${p.name} 공매 물건이 ${n.toLocaleString('ko-KR')}건 있어요.`
       + (med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준이에요(물건들의 중간값).` : '')
+      + (medMin ? ` 최저 입찰가 중간값은 ${won(medMin)}이에요.` : '')
+      + (newN ? ` 최근 이틀 안에 새로 올라온 물건이 ${newN}건 있어요.` : '')
       + (halfN ? ` 감정가 반값 이하로 내려온 물건은 ${halfN}건이에요.` : '')
       + (soonN ? ` 48시간 안에 마감하는 물건은 ${soonN}건이에요.` : '') + (p.extra || '');
+    // 해당 유형에만 해당하는 주의점(사실만 세어 켜요) — 얇은 페이지로 보이지 않게 2~3줄을 더해요
+    const caution = (failN ? `이 중 ${failN}건은 세 번 이상 유찰된 물건이에요. 값이 내려간 데는 이유가 있으니 임차인(대항력)·지분 매각·건물만 매각 같은 조건을 공고문에서 먼저 확인하세요. ` : '')
+      + (cutN ? `지분 매각·권리만 파는 물건이나 감정가의 30% 아래로 내려간 물건 ${cutN}건은 목록에서 뺐어요. ` : '')
+      + `입찰 전 온비드 원문 공고와 등기부등본으로 ${p.kind === 'goods' ? '물건 상태와 인도 조건' : '권리관계와 점유 상태'}를 확인하세요.`;
     const desc = `${p.h1} 물건 ${n}건을 감정가 대비 싼 순서로 모았어요.${med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준.` : ''}${minIt ? ` 가장 낮은 최저가 ${won(minIt.min)}.` : ''} 매시간 업데이트되는 온비드 공매 정보.`;
     // 같은 지역 다른 종류, 같은 종류 다른 지역
     const rel1 = p.sd ? [...RE_TYPES.filter((T) => T.key !== p.typeKey).map((T) => bySlug.get(`${SD_SLUG[p.sd]}-${T.key}`)), p.typeKey !== 'half' ? bySlug.get(`${SD_SLUG[p.sd]}-half`) : null].filter(Boolean) : [];
@@ -228,6 +239,7 @@ ${SRC_KO}
 <span class="coll-kicker">${esc(kdate(updatedAt))} 기준 · 매시간 업데이트</span>
 <h1>${esc(p.h1)}</h1>
 <p>${esc(lede)}</p>
+<p class="coll-caution">${esc(caution)}</p>
 <div class="coll-stats">
 <div><b>${n.toLocaleString('ko-KR')}<small>건</small></b><span>진행 중</span></div>
 ${med != null && med < 100 ? `<div><b>${med}<small>%</small></b><span>감정가 대비</span></div>` : ''}

@@ -55,9 +55,12 @@ export async function onRequest(context) {
   const won_ = r && !r[4] && r[0] ? r[0] : 0; // 낙찰가
   const rate = won_ ? (r[1] || pct(won_, appr)) : 0;
   const nx = a.nx; // 다음 회차 [아이디, 최저가, 마감일]
+  // 주변 실거래(국토교통부)와 비교: 빌드가 물건이 진행 중일 때 저장해 둔 값 [중간값, 건수, 추정여부, 최저가/시세%]
+  const mk = Array.isArray(a.mk) && a.mk[0] > 0 ? a.mk : null;
+  const mkVsWon = mk && won_ ? Math.round((won_ / mk[0]) * 100) : 0;
   let result;
   if (won_) {
-    result = `<div class="cl-res ok"><span>낙찰됐어요${r[3] ? ` · ${md(r[3])} 개찰` : ''}</span><b>${esc(won(won_))}</b><em>${rate ? `감정가의 ${rate}%` : ''}${r[2] ? ` · ${r[2]}명 경쟁` : ''}</em></div>`;
+    result = `<div class="cl-res ok"><span>낙찰됐어요${r[3] ? ` · ${md(r[3])} 개찰` : ''}</span><b>${esc(won(won_))}</b><em>${rate ? `감정가의 ${rate}%` : ''}${r[2] ? ` · 유효 입찰자 ${r[2]}명` : ''}</em></div>`;
   } else if (r && r[4]) {
     result = `<div class="cl-res"><span>유찰됐어요${r[3] ? ` · ${md(r[3])} 개찰` : ''}</span><b>아무도 사지 않았어요</b><em>${nx ? `다음 회차가 진행 중이에요${nx[1] ? ` · 최저 ${esc(won(nx[1]))}` : ''}${nx[2] ? ` · ${md(nx[2])} 마감` : ''}` : '보통 다음 회차에 최저가를 낮춰 다시 나와요.'}</em></div>`;
   } else {
@@ -74,18 +77,28 @@ export async function onRequest(context) {
       const [n, med, local] = a.bm;
       L.push(`같은 시기 ${local && sd ? sd + ' ' : ''}${what} ${n}건은 감정가의 중간 ${med}%에 낙찰됐어요. 이 물건(${rate}%)은 ${rate > med + 3 ? '그보다 높게' : rate < med - 3 ? '그보다 낮게' : '비슷한 수준에'} 팔렸어요.`);
     }
-    if (r[2] >= 5) L.push(`${r[2]}명이 입찰해 경쟁이 많았던 물건이에요.`);
+    // 주변 실거래(같은 단지·같은 동)와 비교 — 데이터가 붙은 물건만
+    if (mk && mkVsWon) {
+      L.push(`${mk[2] ? '같은 동 실거래로 낸 주변 시세(추정)' : '같은 단지 비슷한 면적 실거래 중간값'} ${won(mk[0])}(${mk[1]}건)과 비교하면, 낙찰가는 시세의 ${mkVsWon}%${mkVsWon < 100 ? `로 시세보다 ${won(mk[0] - won_)} 낮아요` : `로 시세보다 ${won(won_ - mk[0])} 높아요`}.`);
+    }
+    if (r[2] >= 5) L.push(`유효 입찰자가 ${r[2]}명으로 경쟁이 많았던 물건이에요.`);
     else if (r[2] === 1) L.push(`혼자 입찰해 낙찰된 물건이에요.`);
   }
   const rows = [
     ['감정가', appr ? won(appr) : ''], ['마지막 최저가', min ? `${won(min)}${appr && min < appr ? ` (${pct(min, appr)}%)` : ''}` : ''],
-    ['낙찰가', won_ ? `${won(won_)}${rate ? ` (${rate}%)` : ''}` : ''], ['입찰한 사람', r && r[2] ? `${r[2]}명` : ''],
+    ['낙찰가', won_ ? `${won(won_)}${rate ? ` (감정가의 ${rate}%)` : ''}` : ''],
+    ['낙찰가율', won_ && rate ? `감정가의 ${rate}%` : ''],
+    ['유효 입찰자', r && r[2] != null && won_ ? `${r[2]}명${r[2] ? ` (경쟁률 ${r[2]}:1)` : ' (혼자 입찰)'}` : ''],
+    ['주변 시세 대비', won_ && mk && mkVsWon ? `${mk[2] ? '주변 시세(추정)' : '실거래 중간값'} ${won(mk[0])}의 ${mkVsWon}%` : ''],
     ['유찰 횟수', a.fl ? `${a.fl}번` : (won_ ? '없음' : '')], ['입찰 마감', en ? `${en.slice(0, 4)}년 ${md(en)}` : ''],
     ['개찰일', r && r[3] ? `${r[3].slice(0, 4)}년 ${md(r[3])}` : ''], ['종류', a.u || what], ['면적', a.ar ? `${a.ar}㎡` : ''], ['위치', [sd, sgg].filter(Boolean).join(' ')]
   ].filter((x) => x[1]);
   const index = !!won_;
   const back = G ? '/' : '/realestate';
   const kw = String(t).replace(/\d{4}년식|\d+(\.\d+)?㎡|공매/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(' ');
+  // 추천 물건은 빌드가 미리 골라 둔 목록(a.sm)으로 서버에서 바로 그려요 — 검색로봇이 스크립트 없이도 링크를 읽어요
+  const recs = Array.isArray(a.sm) ? a.sm : [];
+  const recHtml = recs.length ? recs.map((x) => `<a class="cl-card" href="/item/${encodeURIComponent(x[0])}"><span class="cl-noimg"></span><b>${esc(x[1])}</b><span>최저 ${esc(won(x[2]))}${x[3] && x[3] < 100 ? ` · 감정가의 ${x[3]}%` : ''}</span></a>`).join('') : '';
   const title = won_ ? `${t} 낙찰가 ${won(won_)}${rate ? `(감정가의 ${rate}%)` : ''} | 공매24 낙찰 결과` : `${t} - 마감된 공매 물건 | 공매24`;
   const desc = won_ ? `${t} 공매 결과: 감정가 ${won(appr)}, 최저가 ${won(min)}에서 ${won(won_)}에 낙찰${r[2] ? `(${r[2]}명 경쟁)` : ''}. 같은 시기 비슷한 물건 낙찰 수준과 비교해 보세요.` : `${t} 공매는 마감됐어요. 지금 진행 중인 비슷한 공매 물건을 확인하세요.`;
   const html = `<!doctype html>
@@ -111,7 +124,7 @@ ${L.length ? `<section class="card-block insight"><h2>공매24 해설</h2><ul>${
 <section class="card-block"><h2>${won_ ? '결과 한눈에' : '물건 정보'}</h2><dl class="rs-tbl">${rows.map((x) => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${a.ad ? `<p class="muted small">공고 이름: ${esc(a.ad)}</p>` : ''}</section>
 <section class="card-block">
 <h2>지금 진행 중인 비슷한 물건</h2>${won_ ? '<p class="muted small">이 결과를 참고해서 입찰가를 생각해 보세요.</p>' : ''}
-<div class="cl-sim" id="clSim"><p class="muted small">불러오는 중…</p></div>
+<div class="cl-sim" id="clSim">${recHtml || '<p class="muted small">불러오는 중…</p>'}</div>
 <div class="cl-acts">
 <a class="btn-primary" href="${G ? `/?q=${encodeURIComponent(kw)}` : '/realestate'}">${G ? '비슷한 물건 더 보기' : '진행 중인 부동산 보기'}</a>
 <a class="btn-outline" href="/report">최근 낙찰 결과 모아보기</a>
@@ -125,6 +138,7 @@ ${L.length ? `<section class="card-block insight"><h2>공매24 해설</h2><ul>${
   var cat=${JSON.stringify(cat || '')}, sub=${JSON.stringify(sub || '')}, sd=${JSON.stringify(sd || '')}, min=${Number(min) || 0};
   function w(n){if(!n)return'';var e=Math.floor(n/1e8),m=Math.round(n%1e8/1e4);return(e?e.toLocaleString('ko-KR')+'억'+(m?' ':''):'')+(m?m.toLocaleString('ko-KR')+'만':'')+'원';}
   var box=document.getElementById('clSim');
+  if(!box||box.querySelector('.cl-card'))return; // 빌드가 미리 그린 목록이 있으면 그대로 두어요
   fetch('/data/home.json').then(function(r){return r.json()}).then(function(d){
     var now=Date.now();
     var a=(d.items||[]).filter(function(i){return i.cat===cat&&(!sub||i.sub===sub||!(cat==='goods'||cat==='car'))&&(!i.en||new Date(i.en).getTime()>now)});

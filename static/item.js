@@ -178,6 +178,22 @@
     $('vsAppr').textContent = it.appr && bid ? Math.round(bid / it.appr * 100) + '%' : '-';
     if ($('vsMkt')) $('vsMkt').textContent = it.mkt && bid ? Math.round(bid / it.mkt.med * 100) + '%' : '-';
     $('deposit').textContent = bid ? won(bid * 0.1) : '-';
+    // 취득세 간이 계산: 차량 7%(비영업용), 주택 1.1~3.3%(가격 구간), 상가·토지 4.6%, 동산은 보통 없음
+    var taxRate = (it.cat === 'car') ? (it.sub === 'heavy' ? 0 : 0.07)
+      : (it.cat === 'home') ? (bid <= 6e8 ? 0.011 : bid <= 9e8 ? 0.022 : 0.033)
+      : (it.cat === 'goods') ? 0 : 0.046;
+    var tax = bid ? Math.round(bid * taxRate) : 0;
+    if ($('bidTax')) {
+      $('bidTax').textContent = bid ? (taxRate ? won(tax) + ' (' + (taxRate * 100).toFixed(1) + '%)' : '없음(부가세 확인)') : '-';
+      $('bidTax').className = '';
+    }
+    if ($('bidGain')) {
+      if (it.mkt && bid) {
+        var gain = it.mkt.med - bid - tax;
+        $('bidGain').textContent = (gain >= 0 ? '+' : '−') + won(Math.abs(gain)) + ' (' + Math.round(gain / it.mkt.med * 100) + '%)';
+        $('bidGain').className = gain >= 0 ? 'orange' : 'red';
+      } else $('bidGain').textContent = '-';
+    }
   }
 
   // 입찰 준비 도우미: 단계마다 바로 가는 버튼 + 돈 계획 + 마감 일정 저장
