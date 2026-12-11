@@ -48,7 +48,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   for (const T of RE_TYPES) {
     const all = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && T.test(it));
     const allRes = results.filter((r) => !(r.cat === 'goods' || r.cat === 'car') && (T.key === 'apt' ? r.cat === 'home' && /아파트/.test(r.use || '') : T.key === 'house' ? r.cat === 'home' && !/아파트/.test(r.use || '') : r.cat === T.appCat));
-    if (all.filter(ok).length >= 5) pages.push({ slug: `all-${T.key}`, name: `전국 ${T.name}`, h1: `전국 ${T.name} 공매`, list: all, res: allRes, tip: T.tip, kind: 're', typeKey: T.key, appHref: `/realestate?cat=${T.appCat}` });
+    if (all.filter(ok).length >= 5) pages.push({ slug: `all-${T.key}`, name: `전국 ${T.name}`, h1: `전국 ${T.name} 공매`, list: all, res: allRes, cond: { types: [T.key] }, condLabel: `전국 ${T.name}`, tip: T.tip, kind: 're', typeKey: T.key, appHref: `/realestate?cat=${T.appCat}` });
     for (const sd of SD_ORDER) {
       const list = all.filter((it) => sdOf(it) === sd);
       if (list.filter(ok).length < 3) continue;
@@ -191,6 +191,7 @@ ${SRC_KO}
     // 2026-12-11: 페이지 위 요약을 더 두껍게 — 새로 올라온 건수·최저가 중간값·유찰 누적 건수를 실제 데이터로만 세어요
     const newN = live.filter((it) => it.isNew).length;
     const failN = good.filter((it) => (it.fails || 0) >= 3).length;
+    const maxFail = good.reduce((m, it) => Math.max(m, it.fails || 0), 0);
     const cutN = live.filter((it) => it.trap || (it.rate != null && it.rate < 30)).length;
     const medMin = median(good.map((it) => it.min).filter((v) => v > 0));
     const minIt = good.reduce((a, b) => (!a || b.min < a.min ? b : a), null);
@@ -215,7 +216,9 @@ ${SRC_KO}
       + (halfN ? ` 감정가 반값 이하로 내려온 물건은 ${halfN}건이에요.` : '')
       + (soonN ? ` 48시간 안에 마감하는 물건은 ${soonN}건이에요.` : '') + (p.extra || '');
     // 해당 유형에만 해당하는 주의점(사실만 세어 켜요) — 얇은 페이지로 보이지 않게 2~3줄을 더해요
-    const caution = (failN ? `이 중 ${failN}건은 세 번 이상 유찰된 물건이에요. 값이 내려간 데는 이유가 있으니 임차인(대항력)·지분 매각·건물만 매각 같은 조건을 공고문에서 먼저 확인하세요. ` : '')
+    const caution = (p.typeKey === 'fail3'
+        ? (maxFail ? `이 중 가장 많이 유찰된 물건은 ${maxFail}회예요. ` : '') + '온비드는 유찰될 때마다 최저가가 보통 10%씩 내려가고, 감정가의 20% 아래로는 내려가지 않아요. '
+        : (failN ? `이 중 ${failN}건은 세 번 이상 유찰된 물건이에요. 값이 내려간 데는 이유가 있으니 임차인(대항력)·지분 매각·건물만 매각 같은 조건을 공고문에서 먼저 확인하세요. ` : ''))
       + (cutN ? `지분 매각·권리만 파는 물건이나 감정가의 30% 아래로 내려간 물건 ${cutN}건은 목록에서 뺐어요. ` : '')
       + `입찰 전 온비드 원문 공고와 등기부등본으로 ${p.kind === 'goods' ? '물건 상태와 인도 조건' : '권리관계와 점유 상태'}를 확인하세요.`;
     const desc = `${p.h1} 물건 ${n}건을 감정가 대비 싼 순서로 모았어요.${med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준.` : ''}${minIt ? ` 가장 낮은 최저가 ${won(minIt.min)}.` : ''} 매시간 업데이트되는 온비드 공매 정보.`;

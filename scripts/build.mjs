@@ -617,6 +617,42 @@ function attachNearMarket(items, byKind, months) {
   return detail;
 }
 
+// 2026-12-11: 낙찰 결과 보관소(이미 판 물건)에도 '주변 실거래 대비'를 붙이기 위해 이번 빌드의 실거래 자료를 밖에 둡니다.
+// 진행 중일 때 시세를 저장해 둔 물건은 그 값을 쓰고, 예전에 끝난 물건은 같은 시·군·구 ㎡당 중간값 × 면적으로 추정해요(화면에 '추정'으로 표기).
+let TRADE_CACHE = null, TRADE_MONTHS = [];
+const SGG_CODE = new Map(); // '시도|시군구' → 5자리 코드 (진행 중 물건의 지번 코드에서 배워요)
+const ARC_POOL = new Map(); // '종류|코드|기간' → 실거래 배열 (보관소 물건 수천 건이 같은 배열을 다시 쓰게)
+function poolOf(kind, code, trades, long) {
+  const k = `${kind}|${code}|${long ? 6 : 3}`;
+  const hit = ARC_POOL.get(k); if (hit) return hit;
+  const months = long ? recentMonths(6) : TRADE_MONTHS;
+  const arr = months.flatMap((ym) => trades[`${code}:${ym}`] || []);
+  ARC_POOL.set(k, arr);
+  return arr;
+}
+function estArcMarket(a) {
+  if (!a || !a.r || a.r[4] || !(a.mn > 0)) return null;
+  if (!['home', 'shop', 'land', 'etc'].includes(a.c)) return null;
+  const area = Number(a.ar) || 0;
+  if (area < 5) return null;
+  const kind = tradeKind({ cat: a.c, use: a.u || '', t: a.t || '', sub: a.s || '' });
+  const trades = TRADE_CACHE && TRADE_CACHE[kind];
+  if (!trades) return null;
+  const code = SGG_CODE.get(`${SD_SHORT(a.sd)}|${a.sg || ''}`);
+  if (!code) return null;
+  const grp = kind === 'nrg' ? nrgGrp(a.u) : '';
+  const okT = (t, lo, hi) => t.area > 0 && t.price && t.area >= area * lo && t.area <= area * hi && (!grp || !nrgGrp(t.use) || nrgGrp(t.use) === grp);
+  let pool = poolOf(kind, code, trades, false).filter((t) => okT(t, 0.4, 2.5));
+  if (pool.length < 5) pool = poolOf(kind, code, trades, true).filter((t) => okT(t, 0.25, 4));
+  if (pool.length < 5) return null;
+  const ppm = median(pool.map((t) => t.price / t.area));
+  const est = Math.round((ppm * area) / 1e4) * 1e4;
+  if (!est) return null;
+  const ratio = Math.round((a.mn / est) * 100);
+  if (ratio < 30 || ratio > 200) return null; // 너무 동떨어진 추정값은 붙이지 않아요 (면적 기준·권리관계 차이)
+  return [est, pool.length, 1, ratio];
+}
+
 // ---------- 관심물건 순위 (온비드에서 일주일간 관심 저장이 많은 물건) ----------
 async function fetchRanks() {
   const out = [];
@@ -2196,6 +2232,9 @@ async function main() {
     }
     const nearDetail = attachNearMarket(items, byKind, months);
     Object.assign(tradeDetail, nearDetail);
+    // 낙찰 결과 보관소의 지난 낙찰에도 시세 비교를 붙일 수 있게 자료·기간을 밖에 둬요
+    TRADE_CACHE = byKind; TRADE_MONTHS = months;
+    for (const it of items) if (it.sgg && it.sgc) { const k = `${SD_SHORT(it.sd)}|${it.sgg}`; if (!SGG_CODE.has(k)) SGG_CODE.set(k, it.sgc); }
     { const re = items.filter((it) => ['home', 'shop', 'land'].includes(it.cat)); log(`주변 시세 비교: 부동산 ${re.length}건 중 ${re.filter((it) => it.mkt).length}건 (같은 단지 ${re.filter((it) => it.mkt && !it.mkt.est).length} · 같은 동 추정 ${re.filter((it) => it.mkt && it.mkt.est).length})`); }
   } else if (demo) {
     for (const it of items) if (it.demoTrades) { tradeDetail[it.id] = it.demoTrades; delete it.demoTrades; }
@@ -2313,7 +2352,7 @@ async function main() {
       if (!a.fs) a.fs = v[1];
       arc[id] = a;
     }
-    for (const it of items) { const a = arc[it.id]; if (a) { a.fl = it.fails || undefined; a.ar = it.area || undefined; a.u = it.use || it.sub && SUB_NAME[it.sub] || undefined; a.ad = it.addr ? String(it.addr).slice(0, 60) : undefined; if (it.mkt) a.mk = [it.mkt.med, it.mkt.n, it.mkt.est ? 1 : 0, it.mkt.ratio || 0]; } }
+    for (const it of items) { const a = arc[it.id]; if (a) { a.fl = it.fails || undefined; a.ar = it.area || it.bld || it.land || undefined; a.u = it.use || it.sub && SUB_NAME[it.sub] || undefined; a.ad = it.addr ? String(it.addr).slice(0, 60) : undefined; if (it.mkt) a.mk = [it.mkt.med, it.mkt.n, it.mkt.est ? 1 : 0, it.mkt.ratio || 0]; } }
     // 거슬러 받은 지난 낙찰 결과: 보관소에 없는 것만 넣어요 (ls·fs = 결과 날짜, 1년 보관 규칙 그대로)
     let nBf = 0;
     for (const { id, a } of BACKFILL) {
@@ -2342,6 +2381,10 @@ async function main() {
         for (const [k, local] of keysOf(a)) { const v = mb.get(k); if (v && v.length >= 5) { const x = [...v].sort((p, q) => p - q); a.bm = [x.length, x[x.length >> 1], local && a.sd ? 1 : 0]; nBm++; break; } }
       }
       if (nBm) log(`지난 낙찰 결과 해설 비교값 채움: ${nBm}건`); }
+    // 이미 끝난 낙찰(과거분)에도 시세 비교: 이번 빌드의 실거래 자료로 같은 시·군·구 추정값을 붙여요
+    try { let nMk = 0;
+      for (const a of Object.values(arc)) { if (a.mk || !a.r || a.r[4] || !a.c) continue; const m = estArcMarket(a); if (m) { a.mk = m; nMk++; } }
+      if (nMk) log(`낙찰 결과 시세 비교: 지난 낙찰 ${nMk}건에 주변 시세(추정)를 붙임`); } catch (e) { log('낙찰 결과 시세 비교 건너뜀', e.message); }
     // 같은 물건이 다음 회차로 다시 나와 있으면 그 주소를 이어 줘요
     const liveByMng = new Map(items.map((it) => [String(it.id).replace(/_[^_]*$/, ''), it]));
     const live2 = new Set(items.map((it) => it.id));
@@ -2356,7 +2399,8 @@ async function main() {
     // (예전엔 스크립트로 불러와서 검색로봇이 링크를 보지 못했어요 → 정적 HTML에 바로 넣어요)
     const liveForRec = items.filter((it) => it.min && !isTrap(it) && !['right', 'stock'].includes(it.sub) && (!it.en || new Date(it.en).getTime() > Date.now()));
     const byGroup = new Map();
-    for (const it of liveForRec) { const k = `${it.cat}|${it.sub || ''}|${SD_SHORT(it.sd)}`; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(it); }
+    const byCat = new Map();
+    for (const it of liveForRec) { const k = `${it.cat}|${it.sub || ''}|${SD_SHORT(it.sd)}`; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(it); if (!byCat.has(it.cat)) byCat.set(it.cat, []); byCat.get(it.cat).push(it); }
     const SM = {};
     for (const [id, a] of Object.entries(arc)) {
       if (!a.c) continue;
@@ -2365,6 +2409,8 @@ async function main() {
       let g = null;
       for (const k of keys) { const v = byGroup.get(k); if (v && v.length >= 2) { g = v; break; } }
       if (!g) for (const k of keys) { const v = byGroup.get(k); if (v && v.length) { g = v; break; } }
+      // 그래도 없으면 같은 분류(동산·차량·부동산)에서 (상세종류·지역이 달라도) 진행 중 물건을 보여 줘요
+      if (!g) { const v = byCat.get(a.c); if (v && v.length) g = v; }
       if (!g) continue;
       const same = a.sg ? g.filter((x) => x.sgg === a.sg) : [];
       const pool = same.length >= 2 ? same : g;
