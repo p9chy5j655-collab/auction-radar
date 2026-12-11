@@ -129,6 +129,20 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   }
   for (const p of pages) { const k = AUCTION_KW[p.slug]; if (k) Object.assign(p, k, { auctionNote: true }); }
   const bySlug = new Map(pages.map((p) => [p.slug, p]));
+  // 12-12: 시·도별 압류차 공매('서울 압류차 공매' 같은 검색어 입구). 진행 3건↑만 만들고, 5건 미만이면 noindex(빈약 콘텐츠 방지)
+  {
+    const carT = G_TYPES.find((T) => T.key === 'car');
+    const cars = items.filter((it) => it.cat === 'car' && it.sub === 'car');
+    for (const sd of SD_ORDER) {
+      const list = cars.filter((it) => sdOf(it) === sd);
+      if (list.filter(ok).length < 3) continue;
+      const label = SD_LABEL[sd] || sd;
+      pages.push({ slug: `${SD_SLUG[sd]}-car`, name: `${label} 압류차`, h1: `${label} 압류차·중고차 공매`, titleKw: '온비드 압류 차량 감정가·실제 낙찰가 비교', list,
+        res: results.filter((r) => r.sub === 'car' && SD_SHORT(r.sd) === sd), cond: { sidos: [sd], types: ['car'] }, condLabel: `${label} 압류차 새 공매`,
+        tip: `${label}에 보관 중인 차량이에요. ${carT.tip} 보관 장소가 ${label} 안이라 직접 가서 차 상태를 보기 쉬워요.`, kind: 'goods', sd, typeKey: 'car', auctionNote: true, guide: 'car-auction-cost',
+        appHref: `/?cat=car&q=${encodeURIComponent(label.replace('·', ' '))}` });
+    }
+  }
   const hoursLeft = (it) => (it.en ? (new Date(it.en).getTime() - now) / 3600e3 : 1e9);
   const dday = (it) => { const h = hoursLeft(it); if (h <= 0) return '마감'; if (h < 24) return '오늘·내일 마감'; return `D-${Math.ceil(h / 24)}`; };
 
@@ -207,7 +221,10 @@ ${SRC_KO}
     const rMed = median(rr.map((r) => r.rate));
     // 제목은 실제 검색어 순서로: '서울 아파트 공매 18건 - 온비드 반값·마감 임박 정리'
     const kw = p.titleKw || (p.kind === 'goods' ? '온비드 감정가·실제 낙찰가 비교' : '온비드 반값·마감 임박 물건 정리');
-    p.title = `${p.h1} ${n.toLocaleString('ko-KR')}건 - ${kw}`;
+    // 12-12: 검색 결과에서 숫자가 먼저 보이게 — 건수 + 가장 낮은 최저가(반값·유찰 페이지는 감정가 대비 %)
+    const lowRate = good.reduce((m, it) => (it.rate != null && it.rate > 0 && it.rate < m ? it.rate : m), 101);
+    const num = ['half', 'fail3'].includes(p.typeKey) && lowRate <= 100 ? `감정가 ${lowRate}%부터` : minIt ? `최저 ${won(minIt.min)}부터` : '';
+    p.title = `${p.h1} ${n.toLocaleString('ko-KR')}건${num ? `·${num}` : ''} - ${kw}`;
     p.bar = p.name;
     const lede = `지금 온비드에서 입찰 중이거나 곧 시작하는 ${p.name} 공매 물건이 ${n.toLocaleString('ko-KR')}건 있어요.`
       + (med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준이에요(물건들의 중간값).` : '')
@@ -218,13 +235,14 @@ ${SRC_KO}
     // 해당 유형에만 해당하는 주의점(사실만 세어 켜요) — 얇은 페이지로 보이지 않게 2~3줄을 더해요
     const caution = (p.typeKey === 'fail3'
         ? (maxFail ? `이 중 가장 많이 유찰된 물건은 ${maxFail}회예요. ` : '') + '온비드는 유찰될 때마다 최저가가 보통 10%씩 내려가고, 감정가의 20% 아래로는 내려가지 않아요. '
-        : (failN ? `이 중 ${failN}건은 세 번 이상 유찰된 물건이에요. 값이 내려간 데는 이유가 있으니 임차인(대항력)·지분 매각·건물만 매각 같은 조건을 공고문에서 먼저 확인하세요. ` : ''))
+        : (failN ? `이 중 ${failN}건은 세 번 이상 유찰된 물건이에요. 값이 내려간 데는 이유가 있으니 ${p.kind === 'goods' ? '사진에 안 보이는 고장·부품 누락, 보관 장소와 인도 조건' : '임차인(대항력)·지분 매각·건물만 매각 같은 조건'}을 공고문에서 먼저 확인하세요. ` : ''))
       + (cutN ? `지분 매각·권리만 파는 물건이나 감정가의 30% 아래로 내려간 물건 ${cutN}건은 목록에서 뺐어요. ` : '')
       + `입찰 전 온비드 원문 공고와 등기부등본으로 ${p.kind === 'goods' ? '물건 상태와 인도 조건' : '권리관계와 점유 상태'}를 확인하세요.`;
     const desc = `${p.h1} 물건 ${n}건을 감정가 대비 싼 순서로 모았어요.${med != null ? ` 최저 입찰가는 보통 감정가의 ${med}% 수준.` : ''}${minIt ? ` 가장 낮은 최저가 ${won(minIt.min)}.` : ''} 매시간 업데이트되는 온비드 공매 정보.`;
     // 같은 지역 다른 종류, 같은 종류 다른 지역
     const rel1 = p.sd ? [...RE_TYPES.filter((T) => T.key !== p.typeKey).map((T) => bySlug.get(`${SD_SLUG[p.sd]}-${T.key}`)), p.typeKey !== 'half' ? bySlug.get(`${SD_SLUG[p.sd]}-half`) : null].filter(Boolean) : [];
-    const rel2 = p.kind === 'area' ? pages.filter((q) => q.kind === 'area' && q.sd === p.sd && q.slug !== p.slug).slice(0, 24) : p.typeKey === 'half' ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-half`)).filter(Boolean)
+    const carSd = p.typeKey === 'car' ? pages.filter((q) => q.typeKey === 'car' && q.sd && q.slug !== p.slug && q.list.filter(ok).length >= 3) : [];
+    const rel2 = p.typeKey === 'car' && carSd.length ? carSd : p.kind === 'area' ? pages.filter((q) => q.kind === 'area' && q.sd === p.sd && q.slug !== p.slug).slice(0, 24) : p.typeKey === 'half' ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-half`)).filter(Boolean)
       : p.kind === 're' && RE_TYPES.some((T) => T.key === p.typeKey)
       ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-${p.typeKey}`)).filter(Boolean).slice(0, 18)
       : pages.filter((q) => q.kind === p.kind && q.slug !== p.slug && !q.sd && (!p.sd || q.typeKey === p.typeKey || ['re-half', 're-fail3', 're-new', 'home-under-100m'].includes(q.slug))).slice(0, 12);
@@ -250,6 +268,7 @@ ${halfN ? `<div><b>${halfN}<small>건</small></b><span>반값 이하</span></div
 ${soonN ? `<div><b>${soonN}<small>건</small></b><span>곧 마감</span></div>` : ''}
 </div>
 <a class="coll-app2" href="${esc(p.appHref)}">조건 바꿔 검색하기 <span aria-hidden="true">→</span></a>
+<button type="button" class="btn-outline share-btn" data-share="${esc(p.h1)} ${n.toLocaleString('ko-KR')}건${num ? ` · ${esc(num)}` : ''}">이 목록 공유하기</button>
 ${p.cond ? `<button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify(p.cond))}' data-label="${esc(p.condLabel || p.h1)}">이 조건 새 물건 알림 받기</button><p class="cond-msg" role="status" hidden></p>` : ''}
 </header>
 ${shown.length ? `<section class="card-block"><h2>감정가 대비 싼 순서 ${shown.length < good.length ? `(상위 ${shownFam.length}곳)` : ''}</h2><p class="muted small">사진 있는 물건을 먼저, 그다음 감정가 대비 최저가가 낮은 순서예요. 너무 싸서 숨은 조건이 의심되는 물건(감정가 30% 미만 등)은 뺐어요.</p><ol class="cl-list">${shownFam.map(famCard).join('')}</ol></section>` : ''}
@@ -258,7 +277,7 @@ ${sggTop.length > 1 ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p
 ${p.auctionNote ? `<section class="card-block auction-note"><p><b>이 페이지는 법원 경매가 아니라 캠코 온비드 공매 물건이에요.</b> 사람들이 흔히 '경매'라고 부르지만 공매는 인터넷으로 입찰하고, 유찰되면 값이 10%씩 내려가며, 명도·잔금 규칙이 경매와 달라요. <a href="/guides/auction-vs-gongmae">경매와 공매 차이 보기</a>. 법원 경매 물건은 <a href="https://www.courtauction.go.kr" rel="noopener">법원경매정보</a>에서 볼 수 있어요.</p></section>` : ''}
 <section class="card-block"><h2>${esc(p.name)} 공매, 이것부터 확인하세요</h2><p>${esc(p.tip)}</p>${(() => { const sl = p.guide || ({ car: 'car-auction-cost', bike: 'car-auction-cost', gold: 'luxury-goods-receipt', luxury: 'luxury-goods-receipt', cheap: p.kind === 'goods' ? 'small-budget-practice' : 'max-bid-formula', apt: 'rights-analysis-basics', house: 'rights-analysis-basics', shop: 'eviction-and-court-order', land: 'max-bid-formula', half: 'rights-analysis-basics', fail3: 'onbid-fail-discount-timing', new: 'first-auction-steps' }[p.typeKey]) || 'onbid-deposit-refund'; return `<a class="btn-outline coll-guide" href="/guides/${sl}">공매 학교에서 자세히 읽기 →</a>`; })()}<p class="muted small">처음이라면 <a href="/guide">공매 초보 가이드</a>에서 가입부터 낙찰 후까지 5단계를 먼저 보세요.</p></section>
 ${rel1.length ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)}의 다른 공매</h2><div class="chips">${relHtml(rel1)}</div></section>` : ''}
-${rel2.length ? `<section class="card-block"><h2>${p.kind === 'area' ? esc(SD_LABEL[p.sd] || p.sd) + '의 다른 시·군·구' : p.typeKey === 'half' ? '다른 지역 반값 부동산' : p.sd ? '다른 지역 ' + esc(RE_TYPES.find((T) => T.key === p.typeKey).name) : p.kind === 're' ? '함께 보면 좋은 모아보기' : '다른 종류도 보기'}</h2><div class="chips">${relHtml(rel2)}</div></section>` : ''}
+${rel2.length ? `<section class="card-block"><h2>${p.typeKey === 'car' && carSd.length ? '지역별 압류차 공매' : p.kind === 'area' ? esc(SD_LABEL[p.sd] || p.sd) + '의 다른 시·군·구' : p.typeKey === 'half' ? '다른 지역 반값 부동산' : p.sd ? '다른 지역 ' + esc(RE_TYPES.find((T) => T.key === p.typeKey).name) : p.kind === 're' ? '함께 보면 좋은 모아보기' : '다른 종류도 보기'}</h2><div class="chips">${relHtml(rel2)}</div></section>` : ''}
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
 ${foot}`;
     await fs.writeFile(path.join(dir, `${p.slug}.html`), html);
@@ -434,6 +453,7 @@ ${foot}`);
 
   // 물건 상세에서 모아보기로 가는 링크용
   const collOf = (it) => {
+    if (it.cat === 'car' && it.sub === 'car') { const q = bySlug.get(`${SD_SLUG[SD_SHORT(it.sd)]}-car`); if (q && q.list.filter(ok).length >= 5) return { href: `/c/${q.slug}`, name: `${q.name} 공매 모아보기` }; }
     if (it.cat === 'goods' || it.cat === 'car') { const q = bySlug.get(`goods-${it.sub}`); return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 모아보기` } : null; }
     const T = RE_TYPES.find((x) => x.test(it));
     if (!T) return null;

@@ -225,6 +225,7 @@
   function share(it) {
     var url = new URL(itemUrl(it), location.href).href;
     var title = it.t + ' · 최저 ' + won(it.min) + (it.rate ? ' (감정가의 ' + it.rate + '%)' : '');
+    if (window.arShareCount) window.arShareCount();
     if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
     copyText(title + '\n' + url);
   }
@@ -239,6 +240,7 @@
   function shareSite() {
     var url = location.origin + (MODE === 'goods' ? '/' : '/realestate');
     var t = MODE === 'goods' ? '공매24 - 롤렉스·명품·차까지, 나라가 파는 반값 물건 구경하기' : '공매24 - 감정가 반값 아파트·땅 공매 물건 모아보기';
+    if (window.arShareCount) window.arShareCount();
     if (navigator.share) { navigator.share({ title: t, text: t, url: url }).catch(function () {}); return; }
     copyText(t + '\n' + url);
   }

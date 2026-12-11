@@ -71,6 +71,7 @@
   }
   function shareIt(text, url) {
     url = url || location.href;
+    if (window.arShareCount) window.arShareCount();
     if (navigator.share) { navigator.share({ title: text, text: text, url: url }).catch(function () {}); return; }
     copyText(text + '\n' + url, function () { toast('링크를 복사했어요. 카톡에 붙여넣어 보세요.'); });
   }

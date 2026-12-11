@@ -168,10 +168,10 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const ld = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${P.title} (${P.label})`, description: desc, creator: { '@type': 'Organization', name: '공매24', url: SITE || undefined }, temporalCoverage: `${P.start}/${P.end}`, isAccessibleForFree: true, url: SITE ? SITE + canon : undefined };
     const html = `${head(title, desc, canon)}
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
-<header class="report-hero"><span>${esc(P.kind)}판 · ${esc(P.start)} ~ ${esc(P.end)}</span><h1>${esc(P.title)}<br>${esc(P.label)}</h1><p>온비드 공개 입찰결과(공매24에 올라왔던 물건과 온비드에서 거슬러 받은 지난 낙찰)를 모아 계산했어요.</p></header>
+<header class="report-hero"><span>${esc(P.kind)}판 · ${esc(P.start)} ~ ${esc(P.end)}</span><h1>${esc(P.title)}<br>${esc(P.label)}</h1><p>온비드 공개 입찰결과(공매24에 올라왔던 물건과 온비드에서 거슬러 받은 지난 낙찰)를 모아 계산했어요.</p><button type="button" class="btn-outline share-btn" data-share="${esc(P.title)} ${esc(P.label)} — 공매24 집계">이 통계 공유하기</button></header>
 <section class="card-block"><h2>한눈에 보기 (인용용 요약)</h2><ol class="st-sum">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
 <div class="st-kpi"><div>결과 건수<b>${all.n.toLocaleString('ko-KR')}건</b>${diff(all.n, pall.n, '건')}</div><div>낙찰가율<b>${all.rate == null ? '-' : all.rate + '%'}</b>${diff(all.rate, pall.rate, '%p')}</div><div>경쟁률<b>${all.bid == null ? '-' : all.bid + '명'}</b>${diff(all.bid, pall.bid, '명')}</div><div>유찰률<b>${all.fail == null ? '-' : all.fail + '%'}</b>${diff(all.fail, pall.fail, '%p')}</div></div>
-<p class="st-cite">인용하실 때: “출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${esc(P.start)}~${esc(P.end)}”</p></section>
+<p class="st-cite">인용하실 때: “출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${esc(P.start)}~${esc(P.end)}”</p><button type="button" class="btn-outline share-btn" data-copy="${esc(lines.map((l, i) => `${i + 1}. ${l}`).join('\n') + `\n출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${P.start}~${P.end}`)}">요약 3줄 + 출처 복사하기</button></section>
 ${table('종류별', byCat, pCat, P.prevLabel)}
 ${table('지역별 (결과 많은 순 12곳)', bySd, pSd, P.prevLabel)}
 ${casesHtml(cur, P.kind === '월간' ? 60 : 30)}

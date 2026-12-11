@@ -17,6 +17,36 @@
     if (v >= 1e4) return Math.round(v / 1e4).toLocaleString('ko-KR') + '만원';
     return v.toLocaleString('ko-KR') + '원';
   }
+  // 12-12: 공유 클릭 수만 세요(누적 숫자 하나, 개인정보·쿠키 없음). 상세·목록·모아보기·리포트 공유 버튼이 함께 써요.
+  window.arShareCount = function () {
+    try {
+      var body = JSON.stringify({ kind: 'open', ev: 'share:click' });
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/feedback', new Blob([body], { type: 'application/json' }));
+      else fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
+    } catch (e) { /* 무시 */ }
+  };
+  // [data-copy] 버튼: 적힌 글(통계 요약+출처)을 그대로 복사
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-copy]') : null; if (!b) return;
+    var txt = b.getAttribute('data-copy') + '\n' + location.href.split('#')[0], label = b.textContent;
+    var ok = function () { b.textContent = '복사했어요'; setTimeout(function () { b.textContent = label; }, 2000); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(ok, function () { window.prompt('아래 글을 길게 눌러 복사하세요', txt); });
+    else window.prompt('아래 글을 길게 눌러 복사하세요', txt);
+  });
+  // [data-share] 버튼: 공유 창(카톡·문자), 안 되면 링크 복사
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-share]') : null; if (!b) return;
+    e.preventDefault();
+    var c = document.querySelector('link[rel=canonical]');
+    var url = (c && c.href) || location.href;
+    var t = b.getAttribute('data-share') || document.title.replace(/\s*\|\s*공매24\s*$/, '');
+    window.arShareCount();
+    if (navigator.share) { navigator.share({ title: t, text: t, url: url }).catch(function () {}); return; }
+    var txt = t + '\n' + url, label = b.textContent;
+    var ok = function () { b.textContent = '링크를 복사했어요'; setTimeout(function () { b.textContent = label; }, 2000); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(ok, function () { window.prompt('아래 주소를 길게 눌러 복사하세요', txt); });
+    else window.prompt('아래 주소를 길게 눌러 복사하세요', txt);
+  });
   var idOf = function (href) { var m = /\/item\/([^/?#]+?)(?:\.html)?(?:[?#]|$)/.exec(href || ''); return m ? decodeURIComponent(m[1]) : ''; };
 
   // 목록에서 물건을 누르면, 화면에 보이던 물건 순서를 기억해요 (다음 물건 카드용)

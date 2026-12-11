@@ -1605,3 +1605,6 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
   .pdfcard-go{min-height:38px;padding:0 16px;margin-top:9px}
   .pdfcard-pics picture{width:112px}
 }
+
+/* 12-12 목록·리포트 공유 버튼 */
+.share-btn{display:block;width:100%;height:44px;margin-top:10px;font-size:14px;color:#111;border-color:#111}

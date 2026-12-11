@@ -25,12 +25,16 @@ async function cf(dims, limit) {
 const SEARCH = /(^|\.)(google\.[a-z.]+|naver\.com|daum\.net|bing\.com|yahoo\.[a-z.]+|zum\.com|duckduckgo\.com)$/;
 const refs = await cf('refererHost', 100);
 const paths = await cf('requestPath', 10);
+// 12-12: 유입 경로별 방문(검색·공유·직접·기타). 카페·블로그·밴드·카톡·SNS는 '공유'로, 우리 주소·빈 값은 '직접'으로 세요.
+const SHARE = /(^|\.)((cafe|blog|m\.cafe|m\.blog)\.(naver\.com|daum\.net)|kakao\.com|kakaocdn\.net|daum\.net\.kakao|band\.us|facebook\.com|fb\.com|instagram\.com|threads\.net|t\.co|twitter\.com|x\.com|line\.me|telegram\.org|t\.me|reddit\.com|clien\.net|dcinside\.com|ppomppu\.co\.kr|fmkorea\.com|theqoo\.net|ruliweb\.com)$/;
+const src = { search: 0, share: 0, direct: 0, other: 0 };
 let visits = null, views = null, search = null, naver = 0, google = 0;
 if (refs) {
   visits = 0; views = 0; search = 0;
   for (const r of refs) {
     visits += r.sum.visits; views += r.count;
     const h = r.dimensions.refererHost || '';
+    if (SHARE.test(h)) src.share += r.sum.visits; else if (SEARCH.test(h)) src.search += r.sum.visits; else if (!h || /(^|\.)gongmae24\.com$/.test(h)) src.direct += r.sum.visits; else src.other += r.sum.visits;
     if (SEARCH.test(h)) { search += r.sum.visits; if (/naver/.test(h)) naver += r.sum.visits; if (/google/.test(h)) google += r.sum.visits; }
   }
 }
@@ -79,13 +83,16 @@ try {
 const fb = await get(`${SITE}/api/feedback`);
 let like = null;
 if (fb?.react) { const up = Object.values(fb.react).reduce((a, x) => a + x.up, 0), dn = Object.values(fb.react).reduce((a, x) => a + x.down, 0); like = up + dn ? Math.round((up / (up + dn)) * 100) : null; }
+const sharesTotal = typeof fb?.shares === 'number' ? fb.shares : null;
 
 await fs.mkdir(OUT, { recursive: true });
 const actFile = path.join(OUT, 'actuals.json');
 let act = {};
 try { act = JSON.parse(await fs.readFile(actFile, 'utf8')); } catch { /* 처음 */ }
 const prev = act[day] || {};
-act[day] = { ...prev, visits, views, search, naver, google, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, at: new Date().toISOString() };
+const prevDay = kst(s.getTime() - 864e5 + 12 * 3600e3);
+const shareClicks = sharesTotal != null && act[prevDay]?.sharesTotal != null ? Math.max(0, sharesTotal - act[prevDay].sharesTotal) : null;
+act[day] = { ...prev, visits, views, search, naver, google, src: refs ? src : undefined, sharesTotal, shareClicks, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, at: new Date().toISOString() };
 await fs.writeFile(actFile, JSON.stringify(act, null, 1));
 
 // 점수표: 어제 실적 vs 어제 목표, 7일 평균 vs 7일 평균 목표, 빨간불 연속 일수
@@ -123,11 +130,12 @@ for (const [k, name] of KEYS) {
 lines.push(`| 빌드 성공률 | 100% | ${build ?? '-'}% | ${light(build)} | | |`, `| 👍 비율(누적) | 80% | ${like ?? '-'}% | ${like == null ? '⚪' : light(Math.round(like / 0.8))} | | |`, '');
 lines.push(`분야 순위 계산: 월 방문 환산 ${month.toLocaleString('ko-KR')} · 경쟁 ${comp.sites.length}곳 중 추정치 없는 곳 ${unknown}곳은 우리보다 크다고 봄${above ? ` · 바로 위: ${above.name} 월 ${above.monthly.toLocaleString('ko-KR')}` : ''}`);
 lines.push(`검색 유입 내역: 네이버 ${naver}, 구글 ${google} · 페이지뷰 ${views ?? '-'}`);
+lines.push(`유입 경로별 방문: ${refs ? `검색 ${src.search} · 공유(카톡·카페·SNS) ${src.share} · 직접 ${src.direct} · 기타 ${src.other}` : '⚪ 측정 못함'} · 공유 버튼 클릭: ${shareClicks != null ? `${shareClicks}회` : sharesTotal != null ? `누적 ${sharesTotal}회(전날 값이 없어 하루 수는 내일부터)` : '⚪ 측정 못함'}`);
 const ms = rowOf(day)?.milestone, msNext = plan.rows.find((r) => r.date > day && r.milestone);
 if (ms) lines.push(`오늘 마일스톤: ${ms}`);
 if (msNext) lines.push(`다음 마일스톤: ${msNext.date} ${msNext.milestone}`);
 const worst = Object.entries(summary).filter(([, x]) => x.p != null && x.p < 100).sort((a, b) => a[1].p - b[1].p).map(([k]) => KEYS.find((x) => x[0] === k)[1]);
 lines.push('', `가장 뒤처진 지표: ${worst.slice(0, 2).join(', ') || '없음'}`);
 await fs.writeFile(path.join(OUT, 'scorecard.md'), lines.join('\n') + '\n');
-await fs.writeFile(path.join(OUT, 'summary.json'), JSON.stringify({ day, ...summary, build, like }, null, 1));
+await fs.writeFile(path.join(OUT, 'summary.json'), JSON.stringify({ day, ...summary, build, like, src: refs ? src : null, shareClicks, sharesTotal }, null, 1));
 console.log(lines.join('\n'));

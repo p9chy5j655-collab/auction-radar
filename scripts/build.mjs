@@ -567,7 +567,7 @@ function attachNearMarket(items, byKind, months) {
   const detail = {};
   // 시세 비교가 안 붙는 이유를 종류별로 세어 로그에 남겨요 (다음 개선 대상 고르기용)
   const m6 = recentMonths(6);
-  let nWide = 0;
+  let nWide = 0, nAny = 0;
   const why = {}; const no = (k, r) => { const o = (why[k || '없음'] ||= {}); o[r] = (o[r] || 0) + 1; };
   for (const it of items) {
     if (it.mkt || isTrap(it) || it.cat === 'goods' || it.cat === 'car') continue;
@@ -599,6 +599,11 @@ function attachNearMarket(items, byKind, months) {
           const okWide = (t) => t.area > 0 && t.price && t.area >= area * 0.25 && t.area <= area * 4 && (!grp || !nrgGrp(t.use) || nrgGrp(t.use) === grp);
           pool = m6.flatMap((ym) => trades[`${code}:${ym}`] || []).filter(okWide);
           scope = 'sigungu6w';
+          if (pool.length < 5 && grp) {
+            // 12-12: 그래도 모자란 상가·업무용(437건)은 같은 시·군·구 상업·업무용 전체(주용도 무관)가 8건 이상일 때만 써요. 30~200% 검사는 그대로.
+            const any = m6.flatMap((ym) => trades[`${code}:${ym}`] || []).filter((t) => t.area > 0 && t.price && t.area >= area * 0.25 && t.area <= area * 4);
+            if (any.length >= 8) { pool = any; scope = 'sigungu6a'; nAny++; }
+          }
           if (pool.length < 5) { no(kind, '6개월 거래 5건 미만'); continue; }
           nWide++;
         }
@@ -612,7 +617,7 @@ function attachNearMarket(items, byKind, months) {
     it.mkt = { med: est, n: pool.length, ratio, est: 1, ppm: Math.round(ppm), kind, area: Math.round(area * 10) / 10, scope };
     detail[it.id] = pool.sort((a, b) => b.ymd.localeCompare(a.ymd)).slice(0, 6);
   }
-  log(`시세 비교: 면적 폭을 넓혀 새로 붙인 물건 ${nWide}건`);
+  log(`시세 비교: 면적 폭을 넓혀 새로 붙인 물건 ${nWide}건 (그중 주용도 무관 상업·업무용 ${nAny}건 후보)`);
   log('시세 비교 못 붙인 이유:', Object.entries(why).map(([k, o]) => `${(TRADE_KINDS[k] && TRADE_KINDS[k].name) || k} ` + Object.entries(o).map(([r, n]) => `${r} ${n}`).join('·')).join(' / '));
   return detail;
 }
@@ -1222,10 +1227,14 @@ function setArcBench(arc, days = 90) {
   ARC_RATES = m;
   // 12-10: 낙찰가를 '그 회차 최저가'로 나눈 비율도 모아요. 유찰 횟수에 따라 감정가 대비 값은 크게 흔들리지만(가운데 절반 폭 16~54%p),
   // 최저가 대비 값은 좁게 모여요(대부분 5~16%p) → 보통 낙찰 띠를 더 많은 물건에, 더 좁고 정확하게 그릴 수 있어요
+  const from6 = new Date(Date.now() + 9 * 3600e3 - 180 * 864e5).toISOString().slice(0, 10);
   const mm = new Map(); const addm = (k, v) => { if (!mm.has(k)) mm.set(k, []); mm.get(k).push(v); };
   for (const a of Object.values(arc)) {
-    const r = a.r; if (!r || r[4] || !(r[0] > 0) || !(a.mn > 0) || !a.c || String(r[3] || '') < from) continue;
+    const r = a.r; if (!r || r[4] || !(r[0] > 0) || !(a.mn > 0) || !a.c || String(r[3] || '') < from6) continue;
     const v = Math.round(r[0] / a.mn * 100); if (!(v >= 100 && v <= 400)) continue;
+    // 12-12: 같은 시·도 3개월 자료가 5건 미만이면(띠 뺌 704건의 원인) 같은 시·도 6개월 자료로 한 번 더 봐요(전국 기준에는 기대지 않음)
+    if (!(a.c === 'goods' || a.c === 'car')) addm(`re6:${a.c}:${SD_SHORT(a.sd)}`, v);
+    if (String(r[3] || '') < from) continue;
     if (a.c === 'goods' || a.c === 'car') { addm(`g:${a.s || a.c}`, v); continue; }
     addm(`re:${a.c}:${SD_SHORT(a.sd)}`, v); addm(`re:${a.c}`, v);
   }
@@ -1251,8 +1260,8 @@ function benchOf(it) {
 // 최저가 대비 낙찰 비율(%)의 가운데 절반 — 같은 종류(부동산은 같은 시·도 먼저)
 function minBenchOf(it) {
   if (!ARC_MIN || !ARC_MIN.size) return null;
-  const keys = (it.cat === 'goods' || it.cat === 'car') ? [`g:${it.sub || it.cat}`] : [`re:${it.cat}:${SD_SHORT(it.sd)}`, `re:${it.cat}`];
-  for (const k of keys) { const a = ARC_MIN.get(k); if (a && a.length >= 5) { const x = [...a].sort((p, q) => p - q); return { n: x.length, med: x[x.length >> 1], q1: x[Math.floor((x.length - 1) * 0.25)], q3: x[Math.ceil((x.length - 1) * 0.75)], local: k.split(':').length === 3, base: 'min' }; } }
+  const keys = (it.cat === 'goods' || it.cat === 'car') ? [`g:${it.sub || it.cat}`] : [`re:${it.cat}:${SD_SHORT(it.sd)}`, `re6:${it.cat}:${SD_SHORT(it.sd)}`, `re:${it.cat}`];
+  for (const k of keys) { const a = ARC_MIN.get(k); if (a && a.length >= 5) { const x = [...a].sort((p, q) => p - q); return { n: x.length, med: x[x.length >> 1], q1: x[Math.floor((x.length - 1) * 0.25)], q3: x[Math.ceil((x.length - 1) * 0.75)], local: k.split(':').length === 3, base: 'min', ...(k.startsWith('re6:') ? { lbl: '최근 6개월' } : {}) }; } }
   return null;
 }
 // 보통 낙찰 띠를 그려도 되는지: 근거 5건↑, 가운데 절반 폭 30%p 이하, 부동산은 같은 시·도 자료만(전국 기준에 기대지 않음)
@@ -1275,7 +1284,7 @@ function bandCheck(it, b0) {
 // 12-10: 검색 결과 설명문에도 '보통 낙찰 수준' 한 줄(물건마다 다른 사실 → 설명 중복·빈약 완화, 참고용)
 function descBand(it) {
   try { if (!it.appr || !it.min || isTrap(it)) return ''; const b = bandOf(it).b; if (!b) return '';
-    return ` ${BENCH_LABEL} 같은 ${b.local ? '지역 ' : ''}종류 팔린 ${b.n}건은 보통 ${b.base === 'min' ? '최저가' : '감정가'}의 ${b.q1}~${b.q3}%에 낙찰(참고용).`; } catch { return ''; }
+    return ` ${b.lbl || BENCH_LABEL} 같은 ${b.local ? '지역 ' : ''}종류 팔린 ${b.n}건은 보통 ${b.base === 'min' ? '최저가' : '감정가'}의 ${b.q1}~${b.q3}%에 낙찰(참고용).`; } catch { return ''; }
 }
 // 입찰가 참고 범위: 같은 종류(부동산은 같은 시도 먼저) 최근 낙찰가율의 가운데 절반(25~75%) 구간
 function bidRange(it) {
@@ -1301,7 +1310,7 @@ function bidRange(it) {
   const bigLabel = b ? '보통 낙찰되는 가격대' : (mk.est ? '주변 시세(추정)' : '같은 단지 실거래 중간값');
   const leg = [];
   leg.push(`<li><i class="pg-k pg-min"></i><span>지금 최저가</span><b>${won(it.min)}</b></li>`);
-  if (b) leg.push(`<li><i class="pg-k pg-band"></i><span>보통 낙찰<small>${esc(BENCH_LABEL)} ${esc(area + what)} 팔린 ${b.n}건 기준</small></span><b>${baseN}의 ${b.q1}~${b.q3}%</b></li>`);
+  if (b) leg.push(`<li><i class="pg-k pg-band"></i><span>보통 낙찰<small>${esc(b.lbl || BENCH_LABEL)} ${esc(area + what)} 팔린 ${b.n}건 기준</small></span><b>${baseN}의 ${b.q1}~${b.q3}%</b></li>`);
   if (mk) leg.push(`<li><i class="pg-k pg-mkt"></i><span>${mk.est ? '주변 시세(추정)' : '같은 단지 실거래'}<small>${mk.est ? `${String(mk.scope || '').startsWith('sigungu') ? '같은 시·군·구' : '같은 동'} 최근 실거래 ${mk.n}건 기준` : `비슷한 면적 ${mk.n}건 중간값`}</small></span><b>${won(mk.med)}</b></li>`);
   leg.push(`<li><i class="pg-k pg-appr"></i><span>감정가</span><b>${won(it.appr)}</b></li>`);
   return `<div class="bidrange pg"><b class="rounds-h">얼마 쓰면 낙찰될까</b>
@@ -1427,7 +1436,7 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE)}/report">` : ''}
 <span style="width:44px"></span>
 </div>
 ${demo ? '<div class="demo-bar">예시 데이터로 만든 리포트예요.</div>' : ''}
-<header class="report-hero"><span>${esc(week)} · ${esc(kdate(updatedAt))} 기준</span><h1>이번 주<br>주목할 공매</h1><p>온비드에 올라온 공매 물건 ${items.length.toLocaleString('ko-KR')}건 중 앞으로 7일 안에 마감하는 물건을 먼저, 감정가 대비 싼 순서로 자동으로 골랐어요. 매주 바뀌어요. 공유지분·최저가 비공개·감정가 30% 미만 물건은 뺐어요.</p></header>
+<header class="report-hero"><span>${esc(week)} · ${esc(kdate(updatedAt))} 기준</span><h1>이번 주<br>주목할 공매</h1><p>온비드에 올라온 공매 물건 ${items.length.toLocaleString('ko-KR')}건 중 앞으로 7일 안에 마감하는 물건을 먼저, 감정가 대비 싼 순서로 자동으로 골랐어요. 매주 바뀌어요. 공유지분·최저가 비공개·감정가 30% 미만 물건은 뺐어요.</p><button type="button" class="btn-outline share-btn" data-share="이번 주 주목할 공매 — 7일 안 마감·감정가 대비 싼 물건">이번 주 목록 공유하기</button></header>
 ${block('이번 주 가장 신기한 공매 물건', odd, (it) => `감정가의 ${it.rate}%`)}
 ${block('감정가 대비 가장 싼 부동산 TOP 5', half, (it) => `감정가의 ${it.rate}%`)}
 ${block('주변 시세보다 싼 아파트·주택', cheap, (it) => `시세의 ${it.mkt.ratio}%`)}
@@ -1857,7 +1866,7 @@ ${!G && !isTrap(it) && it.rr && it.rr.n >= 5 && it.appr && it.min && it.appr * i
 
 ${it.mkt && !isTrap(it) ? `<section class="card-block" id="mktSec">
 <h2>${it.mkt.est ? '주변 시세와 비교' : '같은 단지 시세와 비교'}</h2>
-<p class="muted small">${it.mkt.est ? `${String(it.mkt.scope).startsWith('sigungu') ? `같은 시·군·구(${esc(it.sgg)})` : `같은 동(${esc(it.emd)})`} ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 ${String(it.mkt.scope).startsWith('sigungu6') ? 6 : 3}개월 실거래 ${it.mkt.n}건${it.mkt.scope === 'sigungu6w' ? '(면적이 꽤 다른 거래까지 포함)' : ''}의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡ · 평당 ${won(it.mkt.ppm * 3.3058)}) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
+<p class="muted small">${it.mkt.est ? `${String(it.mkt.scope).startsWith('sigungu') ? `같은 시·군·구(${esc(it.sgg)})` : `같은 동(${esc(it.emd)})`} ${esc(KIND_NAME[it.mkt.kind] || '')} 최근 ${String(it.mkt.scope).startsWith('sigungu6') ? 6 : 3}개월 실거래 ${it.mkt.n}건${it.mkt.scope === 'sigungu6w' ? '(면적이 꽤 다른 거래까지 포함)' : it.mkt.scope === 'sigungu6a' ? '(면적·주용도가 다른 상업·업무용 거래까지 포함, 오차가 클 수 있어요)' : ''}의 ㎡당 중간값(${won(it.mkt.ppm)}/㎡ · 평당 ${won(it.mkt.ppm * 3.3058)}) × 이 물건 ${it.mkt.area}㎡로 낸 추정값이에요.` : `같은 단지(${esc(it.mkt.apt || it.emd)}) 비슷한 면적(${Math.round(it.bld * 10) / 10}㎡ 안팎)의 최근 3개월 실거래 ${it.mkt.n}건 기준이에요.`}</p>
 <div class="compare">
 <div><span class="muted small">${it.mkt.est ? '주변 시세(추정)' : '실거래 중간값'}</span><b>${won(it.mkt.med)}</b></div>
 <div><span class="muted small">최저 입찰가는</span><b class="${it.mkt.ratio <= 80 ? 'orange' : ''}">시세의 ${it.mkt.ratio}%</b></div>
@@ -2620,7 +2629,7 @@ async function main() {
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
   for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); }
   setResBench(results);
-  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0, fails: 0, mkt: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·시세가 훨씬 낮음 ${w.mkt}·근거 없음 ${w.none}`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
+  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0, fails: 0, mkt: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; if (r.b && r.b.lbl) w.m6 = (w.m6 || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}, 같은 시·도 6개월로 넓힘 ${w.m6 || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·시세가 훨씬 낮음 ${w.mkt}·근거 없음 ${w.none}`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
 
   for (const it of items) {
     const Gx = it.cat === 'goods' || it.cat === 'car';
