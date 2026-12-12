@@ -55,7 +55,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       const label = SD_LABEL[sd] || sd;
       pages.push({ slug: `${SD_SLUG[sd]}-${T.key}`, cond: { sidos: [sd], types: [T.key] }, condLabel: `${label} ${T.name} 새 공매`, name: `${label} ${T.name}`, h1: `${label} ${T.name} 공매`, list, res: allRes.filter((r) => SD_SHORT(r.sd) === sd), tip: T.tip, kind: 're', sd, typeKey: T.key,
         // 12-13: '국유지 공매 서울'처럼 찾는 사람용 — 시·도 토지 페이지 제목에 국유지를 함께 써요(공매만 다룸)
-        ...(T.key === 'land' ? { h1: `${label} 토지·국유지 공매`, titleKw: `${label} 국유지·토지 공매 주변 시세·낙찰가`, guide: 'state-land-auction' } : {}),
+        ...(T.key === 'land' ? { h1: `${label} 토지·국유지 공매`, titleKw: "주변 시세·낙찰가 비교", guide: 'state-land-auction' } : {}),
         appHref: `/realestate?cat=${T.appCat}&q=${encodeURIComponent(label.replace('·', ' '))}` });
     }
   }
