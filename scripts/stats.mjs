@@ -19,7 +19,7 @@ function rowsOf(arc) {
   for (const [id, a] of Object.entries(arc)) {
     const r = a.r; if (!r || !r[3]) continue;
     const failed = Boolean(r[4]);
-    out.push({ id, t: a.t || '', price: r[0] || 0, d: String(r[3]).slice(0, 10), c: a.c || '', sd: a.sd || '', failed, bf: !!a.bf, rate: !failed && r[1] > 0 && r[1] < 1000 ? r[1] : null, bid: !failed && r[2] > 0 ? r[2] : null });
+    out.push({ id, t: String(a.t || '').replace(/전남광주통합\s*특별시|전남광주통합/g, '전남·광주'), price: r[0] || 0, d: String(r[3]).slice(0, 10), c: a.c || '', sd: a.sd || '', failed, bf: !!a.bf, rate: !failed && r[1] > 0 && r[1] < 1000 ? r[1] : null, bid: !failed && r[2] > 0 ? r[2] : null });
   }
   return out;
 }
@@ -60,7 +60,8 @@ export function buildStats(arc, { SITE = '', esc, CAT_NAME = {}, ASSET_V = '', S
   const dayMs = 864e5;
   const t0 = Date.parse(today + 'T00:00:00Z');
   const catName = (k) => CAT_NAME[k] || '분류 정보 없음';
-  const sdName = (k) => k || '지역 정보 없음';
+  // 12-13: 온비드 원자료의 '전남광주통합'은 실제 없는 이름이라 화면·인용 요약에는 '전남·광주'로 써요
+  const sdName = (k) => (k === '전남광주통합' ? '전남·광주' : k) || '지역 정보 없음';
 
   const periods = [];
   // 주간판: 어제까지 7일 vs 그 전 7일
@@ -80,6 +81,10 @@ export function buildStats(arc, { SITE = '', esc, CAT_NAME = {}, ASSET_V = '', S
     const noPrev = !months.includes(pm) && pm < FIRST_MONTH; // 전월이 덜 찬 달이면 비교하지 않아요
     periods.push({ slug: m, kind: '월간', label: `${y}년 ${mo}월`, title: `${y}년 ${mo}월 공매 낙찰 통계`, start: `${m}-01`, end: last, pStart: noPrev ? '9999' : `${pm}-01`, pEnd: plast, prevLabel: '전월' });
   }
+  // 12-13: 1년치 거슬러 받기가 끝나서 '최근 1년' 연간판을 열어요(언론·블로그 인용용). 월별 추이 표를 함께 넣어요.
+  const yStart = ymd(t0 - 365 * dayMs);
+  if (rows.filter((x) => x.d >= yStart && x.d <= wEnd).length >= 1000) periods.push({ slug: 'year', kind: '연간', label: `${yStart.slice(2).replace(/-/g, '.')}~${wEnd.slice(2).replace(/-/g, '.')}`, title: '최근 1년 공매 낙찰 통계', start: yStart, end: wEnd, pStart: '9999', pEnd: '0000', prevLabel: '직전 1년' });
+  const monthP = periods.filter((P) => P.kind === '월간');
 
   const files = [];
   const rss = [];
@@ -123,7 +128,7 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE + canon)}">` : ''}
 <span class="topbar-title">공매 낙찰 통계</span>
 <span style="width:44px"></span>
 </div>`;
-  const foot = `<p class="disclaimer">출처: 공매24 집계(한국자산관리공사 온비드 공개 입찰결과를 공매24가 모아 계산). 공매24가 받은 결과만 모은 것이라 전체 공매와 다를 수 있는 참고 자료예요. 거슬러 받은 지난 결과는 낙찰만 있어 유찰률 계산에서 뺐어요. 낙찰가율은 감정가 대비 낙찰가의 중앙값, 경쟁률은 낙찰된 물건의 평균 입찰자 수, 유찰률은 결과가 나온 회차 중 유찰 비율이에요.</p>
+  const foot = `<p class="disclaimer">출처: 공매24 집계(한국자산관리공사 온비드 공개 입찰결과를 공매24가 모아 계산). 공매24가 받은 결과만 모은 것이라 전체 공매와 다를 수 있는 참고 자료예요. 온비드에서 나중에 받아 온 지난 결과는 낙찰만 있어 유찰률 계산에서 뺐어요. 낙찰가율은 감정가 대비 낙찰가의 중앙값, 경쟁률은 낙찰된 물건의 평균 입찰자 수, 유찰률은 결과가 나온 회차 중 유찰 비율이에요.</p>
 ${SRC_KO}
 </div>
 </body>
@@ -131,9 +136,10 @@ ${SRC_KO}
 
   const pct = (v) => (v == null ? '<span class="st-eq">표본 적음</span>' : `${v}%`);
   const num = (v) => (v == null ? '<span class="st-eq">-</span>' : `${v}`);
-  const table = (title, cur, prevMap, prevLabel) => `<section class="card-block"><h2>${esc(title)}</h2><div class="st-wrap"><table class="st-table"><thead><tr><th>구분</th><th>결과 건수</th><th>낙찰가율</th><th>경쟁률</th><th>유찰률</th></tr></thead><tbody>
-${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? p0 : {}; return `<tr><td>${esc(g.name)}</td><td>${g.n.toLocaleString('ko-KR')}건<br>${diff(g.n, p.n, '건')}</td><td>${pct(g.rate)}<br>${diff(g.rate, p.rate, '%p')}</td><td>${g.bid == null ? num(null) : `${g.bid}명`}<br>${diff(g.bid, p.bid, '명')}</td><td>${pct(g.fail)}<br>${diff(g.fail, p.fail, '%p')}</td></tr>`; }).join('\n')}
-</tbody></table></div><p class="muted small">${prevMap.size ? `아래 작은 글씨는 ${esc(prevLabel)} 대비 변화예요.` : `${esc(prevLabel)} 자료가 덜 차서 비교하지 않았어요.`}</p></section>`;
+  // 12-13: 유찰 자료가 없는 기간(거슬러 받은 낙찰만 있는 달)은 '표본 적음'만 줄줄이 보이지 않게 유찰률 칸을 빼요
+  const table = (title, cur, prevMap, prevLabel) => { const hasFail = cur.filter((g) => g.fail != null).length * 2 >= cur.length; return `<section class="card-block"><h2>${esc(title)}</h2><div class="st-wrap"><table class="st-table"><thead><tr><th>구분</th><th>결과 건수</th><th>낙찰가율</th><th>경쟁률</th>${hasFail ? '<th>유찰률</th>' : ''}</tr></thead><tbody>
+${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? p0 : {}; return `<tr><td>${esc(g.name)}</td><td>${g.n.toLocaleString('ko-KR')}건<br>${diff(g.n, p.n, '건')}</td><td>${pct(g.rate)}<br>${diff(g.rate, p.rate, '%p')}</td><td>${g.bid == null ? num(null) : `${g.bid}명`}<br>${diff(g.bid, p.bid, '명')}</td>${hasFail ? `<td>${pct(g.fail)}<br>${diff(g.fail, p.fail, '%p')}</td>` : ''}</tr>`; }).join('\n')}
+</tbody></table></div>${hasFail ? '' : '<p class="muted small">이 기간은 유찰 자료가 모자라 유찰률 칸을 뺐어요.</p>'}<p class="muted small">${prevMap.size ? `아래 작은 글씨는 ${esc(prevLabel)} 대비 변화예요.` : `${esc(prevLabel)} 자료가 덜 차서 비교하지 않았어요.`}</p></section>`; };
 
   // 이 기간 낙찰 사례: 낙찰 결과 페이지가 있는 것만 링크(최근 순 30건) — '공매 낙찰가' 검색과 결과 페이지 발견용
   const wonK = (v) => { v = Number(v) || 0; if (v >= 1e8) { const e = Math.floor(v / 1e8), m = Math.round((v % 1e8) / 1e4); return `${e}억${m ? ' ' + m.toLocaleString('ko-KR') + '만' : ''}원`; } return v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString('ko-KR')}만원` : `${v.toLocaleString('ko-KR')}원`; };
@@ -141,6 +147,19 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const list = cur.filter((x) => !x.failed && x.price && x.t && (!pageIds || pageIds.has(x.id))).sort((a, b) => b.d.localeCompare(a.d) || b.price - a.price).slice(0, lim);
     if (!list.length) return '';
     return `<section class="card-block"><h2>이 기간 낙찰 사례 (최근 ${list.length}건)</h2><ul class="st-cases">${list.map((x) => `<li><a href="/item/${esc(x.id)}"><span>${esc(x.d.slice(5).replace('-', '/'))} · ${esc(x.t)}</span><b>${wonK(x.price)}${x.rate ? ` · ${x.rate}%` : ''}</b></a></li>`).join('')}</ul><p class="muted small">금액은 낙찰가, %는 감정가 대비 낙찰가율이에요. 누르면 물건별 낙찰 결과를 볼 수 있어요.</p></section>`;
+  };
+  // 연간판: 월별 추이(건수·낙찰가율·경쟁률)
+  const trendHtml = (cur) => {
+    const ms = [...new Set(cur.map((x) => x.d.slice(0, 7)))].sort();
+    const tr = ms.map((m) => { const g = summarize(cur.filter((x) => x.d.startsWith(m))); const [y, mo] = m.split('-'); return `<tr><td>${monthP.some((P) => P.slug === m) ? `<a href="/stats/${m}">${y.slice(2)}년 ${+mo}월</a>` : `${y.slice(2)}년 ${+mo}월`}</td><td>${g.sold.toLocaleString('ko-KR')}건</td><td>${pct(g.rate)}</td><td>${g.bid == null ? num(null) : `${g.bid}명`}</td></tr>`; }).join('');
+    return `<section class="card-block"><h2>월별 추이</h2><div class="st-wrap"><table class="st-table"><thead><tr><th>달</th><th>낙찰 건수</th><th>낙찰가율</th><th>경쟁률</th></tr></thead><tbody>${tr}</tbody></table></div><p class="muted small">처음과 마지막 달은 일부 날짜만 들어 있어요. 공매24가 모은 낙찰만 세었고, 최근 달일수록 더 많이 모였어요. 달 이름을 누르면 그달 통계를 볼 수 있어요.</p></section>`;
+  };
+  // 월간판: 이전 달·다음 달·연간판으로 가는 길
+  const monthNav = (slug) => {
+    const i = monthP.findIndex((P) => P.slug === slug); const a = monthP[i - 1], b = monthP[i + 1];
+    const yr = periods.find((P) => P.kind === '연간');
+    const li = [a ? `<li><a href="/stats/${a.slug}">이전 달: ${esc(a.label)}</a></li>` : '', b ? `<li><a href="/stats/${b.slug}">다음 달: ${esc(b.label)}</a></li>` : '', yr ? '<li><a href="/stats/year">최근 1년 통계 한눈에 보기</a></li>' : ''].join('');
+    return li ? `<section class="card-block"><h2>다른 달 통계</h2><ul>${li}</ul></section>` : '';
   };
   for (const P of periods) {
     const cur = rows.filter((x) => x.d >= P.start && x.d <= P.end);
@@ -158,35 +177,38 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const rateTxt = all.rate == null ? '표본이 적어 계산하지 않았어요' : `${all.rate}%${chg(all.rate, pall.rate, '%p')}였어요`;
     const failTxt = all.fail == null ? '유찰 자료가 모자라 계산하지 않았어요' : `${all.fail}%${chg(all.fail, pall.fail, '%p')}였어요`;
     const lines = !all.n ? [`${P.label}에는 집계된 공매 결과가 아직 없어요.`, '결과가 들어오면 매시간 자동으로 다시 계산해요.', '지난 기간 통계는 통계 모아보기에서 볼 수 있어요.'] : [
-      (all.fail == null ? `${P.label} 온비드 공매 낙찰 ${all.sold.toLocaleString('ko-KR')}건을 모았고(지난 결과는 낙찰된 것만 거슬러 받아 유찰은 빠져 있어요), 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.` : `${P.label} 공매 결과 ${all.n.toLocaleString('ko-KR')}건 중 ${all.sold.toLocaleString('ko-KR')}건이 낙찰됐고, 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.`),
+      (all.fail == null ? `${P.label} 온비드 공매 낙찰 ${all.sold.toLocaleString('ko-KR')}건을 모았고(지난 결과는 낙찰된 것만 받아 와서 유찰은 빠져 있어요), 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.` : `${P.label} 공매 결과 ${all.n.toLocaleString('ko-KR')}건 중 ${all.sold.toLocaleString('ko-KR')}건이 낙찰됐고, 낙찰가율(감정가 대비 중앙값)은 ${rateTxt}.`),
       topBid ? `경쟁이 가장 치열한 종류는 ${josa(topBid.name, '으로', '로')}, 낙찰 1건에 평균 ${topBid.bid}명이 입찰했어요. 전체 유찰률은 ${failTxt}.` : `전체 유찰률은 ${failTxt}.`,
       topRate && lowRate && topRate.k !== lowRate.k ? `지역별 낙찰가율은 ${josa(topRate.name, '이', '가')} ${topRate.rate}%로 가장 높고, ${josa(lowRate.name, '이', '가')} ${lowRate.rate}%로 가장 낮았어요.` : '지역별 낙찰가율은 표본이 적은 지역이 많아 표에서 확인해 주세요.'
     ];
     const canon = `/stats/${P.slug}`;
-    const title = `${P.title} (${P.label}) - 낙찰가율·경쟁률·유찰률`;
-    const desc = `${P.label} 온비드 공매 낙찰 결과 ${all.n.toLocaleString('ko-KR')}건을 공매24가 집계했어요. 지역·종류별 낙찰가율, 낙찰 건수, 경쟁률, 유찰률과 ${P.prevLabel} 대비 변화.`;
+    const title = `${P.title} (${P.label}) - 낙찰가율·경쟁률·${P.kind === '연간' ? '월별 추이' : '유찰률'}`;
+    const desc = `${P.label} 온비드 공매 낙찰 결과 ${all.n.toLocaleString('ko-KR')}건을 공매24가 집계했어요. 지역·종류별 낙찰가율, 낙찰 건수, 경쟁률, 유찰률${P.kind === '연간' ? '과 월별 추이' : `과 ${P.prevLabel} 대비 변화`}.`;
     const ld = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${P.title} (${P.label})`, description: desc, creator: { '@type': 'Organization', name: '공매24', url: SITE || undefined }, temporalCoverage: `${P.start}/${P.end}`, isAccessibleForFree: true, url: SITE ? SITE + canon : undefined };
     const html = `${head(title, desc, canon)}
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
-<header class="report-hero"><span>${esc(P.kind)}판 · ${esc(P.start)} ~ ${esc(P.end)}</span><h1>${esc(P.title)}<br>${esc(P.label)}</h1><p>온비드 공개 입찰결과(공매24에 올라왔던 물건과 온비드에서 거슬러 받은 지난 낙찰)를 모아 계산했어요.</p><button type="button" class="btn-outline share-btn" data-share="${esc(P.title)} ${esc(P.label)} — 공매24 집계">이 통계 공유하기</button></header>
+<header class="report-hero"><span>${esc(P.kind)}판 · ${esc(P.start)} ~ ${esc(P.end)}</span><h1>${esc(P.title)}<br>${esc(P.label)}</h1><p>온비드 공개 입찰결과(공매24에 올라왔던 물건과 온비드에서 받아 온 지난 낙찰 결과)를 모아 계산했어요.</p><button type="button" class="btn-outline share-btn" data-share="${esc(P.title)} ${esc(P.label)} — 공매24 집계">이 통계 공유하기</button></header>
 <section class="card-block"><h2>한눈에 보기 (인용용 요약)</h2><ol class="st-sum">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
 <div class="st-kpi"><div>결과 건수<b>${all.n.toLocaleString('ko-KR')}건</b>${diff(all.n, pall.n, '건')}</div><div>낙찰가율<b>${all.rate == null ? '-' : all.rate + '%'}</b>${diff(all.rate, pall.rate, '%p')}</div><div>경쟁률<b>${all.bid == null ? '-' : all.bid + '명'}</b>${diff(all.bid, pall.bid, '명')}</div><div>유찰률<b>${all.fail == null ? '-' : all.fail + '%'}</b>${diff(all.fail, pall.fail, '%p')}</div></div>
 <p class="st-cite">인용하실 때: “출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${esc(P.start)}~${esc(P.end)}”</p><button type="button" class="btn-outline share-btn" data-copy="${esc(lines.map((l, i) => `${i + 1}. ${l}`).join('\n') + `\n출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${P.start}~${P.end}`)}">요약 3줄 + 출처 복사하기</button></section>
 ${table('종류별', byCat, pCat, P.prevLabel)}
 ${table('지역별 (결과 많은 순 12곳)', bySd, pSd, P.prevLabel)}
-${casesHtml(cur, P.kind === '월간' ? 60 : 30)}
+${P.kind === '연간' ? trendHtml(cur) : ''}
+${casesHtml(cur, P.kind === '주간' ? 30 : 60)}
+${P.kind === '월간' ? monthNav(P.slug) : ''}
 <section class="card-block"><h2>더 보기</h2><ul><li><a href="/stats/">다른 주·달 통계</a></li><li><a href="/">지금 입찰할 수 있는 공매 물건</a></li><li><a href="/guide">처음이라면: 공매 가이드</a></li></ul></section>
 ${foot}`;
     files.push({ path: `stats/${P.slug}.html`, html });
-    rss.push({ title: `[공매24 집계] ${P.title} (${P.label})`, link: canon, date: P.slug === 'weekly' ? today : ymd(Date.parse(P.end) + dayMs), desc: lines.join(' ') });
+    rss.push({ title: `[공매24 집계] ${P.title} (${P.label})`, link: canon, date: P.slug === 'weekly' || P.slug === 'year' ? today : ymd(Date.parse(P.end) + dayMs), desc: lines.join(' ') });
     P.n = all.n;
   }
   const idx = `${head('공매 낙찰 통계 리포트 - 주간·월간 낙찰가율 집계', '온비드 공매 낙찰 결과를 공매24가 매주·매월 집계한 통계예요. 지역·종류별 낙찰가율, 경쟁률, 유찰률.', '/stats/')}
 <header class="report-hero"><span>공매24 집계</span><h1>공매 낙찰 통계</h1><p>매주 주간판, 매월 1일 지난달 월간판이 자동으로 올라와요.</p></header>
 <section class="card-block"><h2>주간판</h2><ul><li><a href="/stats/weekly">최근 7일 (${esc(periods[0].label)}) · 결과 ${periods[0].n.toLocaleString('ko-KR')}건</a></li></ul></section>
-<section class="card-block"><h2>월간판</h2>${periods.length > 1 ? `<ul>${periods.slice(1).reverse().map((P) => `<li><a href="/stats/${esc(P.slug)}">${esc(P.label)} · 결과 ${P.n.toLocaleString('ko-KR')}건</a></li>`).join('')}</ul>` : '<p class="muted small">첫 월간판(2026년 12월)은 2027년 1월 1일에 올라와요.</p>'}</section>
+${periods.some((P) => P.kind === '연간') ? `<section class="card-block"><h2>연간판</h2><ul><li><a href="/stats/year">${esc(periods.find((P) => P.kind === '연간').label)} · 결과 ${periods.find((P) => P.kind === '연간').n.toLocaleString('ko-KR')}건 · 월별 추이</a></li></ul></section>` : ''}
+<section class="card-block"><h2>월간판</h2>${monthP.length ? `<ul>${monthP.slice().reverse().map((P) => `<li><a href="/stats/${esc(P.slug)}">${esc(P.label)} · 결과 ${P.n.toLocaleString('ko-KR')}건</a></li>`).join('')}</ul>` : '<p class="muted small">첫 월간판(2026년 12월)은 2027년 1월 1일에 올라와요.</p>'}</section>
 ${foot}`;
   files.push({ path: 'stats/index.html', html: idx });
   const urls = ['/stats/', ...periods.map((P) => `/stats/${P.slug}`)];
-  return { files, urls, rss, months: periods.slice(1).map((P) => P.slug) };
+  return { files, urls, rss, months: monthP.map((P) => P.slug) };
 }

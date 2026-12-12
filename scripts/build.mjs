@@ -1294,7 +1294,7 @@ function bidRange(it) {
   const mk = it.mkt && it.mkt.med > 0 ? it.mkt : null;
   if (!b && !mk) return '';
   const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
-  const area = b && b.local && it.sd ? `${SD_SHORT(it.sd)} ` : '';
+  const area = b && b.local && it.sd ? `${sdName(it.sd)} ` : '';
   const r10k = (v) => Math.round(v / 1e4) * 1e4;
   const baseV = b && b.base === 'min' ? it.min : it.appr, baseN = b && b.base === 'min' ? '최저가' : '감정가';
   const lo = b ? r10k((baseV * b.q1) / 100) : 0, hi = b ? r10k((baseV * b.q3) / 100) : 0;
@@ -1327,7 +1327,7 @@ function recentDeals(it) {
   const list = [...RES_LIST.get(k)].filter((r) => r.price > 0).sort((a, b) => String(b.dt || '').localeCompare(String(a.dt || ''))).slice(0, 5);
   if (list.length < 3) return '';
   const what = SUB_NAME[it.sub] || CAT_NAME[it.cat] || '물건';
-  const area = k.split(':').length === 3 && it.sd ? `${SD_SHORT(it.sd)} ` : '';
+  const area = k.split(':').length === 3 && it.sd ? `${sdName(it.sd)} ` : '';
   const d = (t) => { if (!t) return '-'; const x = new Date(new Date(t).getTime() + 9 * 3600e3); return `${String(x.getUTCFullYear()).slice(2)}.${String(x.getUTCMonth() + 1).padStart(2, '0')}.${String(x.getUTCDate()).padStart(2, '0')}`; };
   const short = (t) => { const v = String(t || '').replace(/\s*\(.*$/, ''); return v.length > 18 ? v.slice(0, 17) + '…' : v; };
   return `<div class="deals"><b class="rounds-h">최근 낙찰 · ${esc(area + what)}</b><table class="trades deals-t"><thead><tr><th>날짜</th><th>물건</th><th class="r">낙찰가</th></tr></thead><tbody>${list.map((r) => `<tr><td>${d(r.dt)}</td><td>${r.id && ARC_IDSET.has(r.id) ? `<a href="/item/${esc(r.id)}">${esc(short(r.t))}</a>` : esc(short(r.t))}${r.bidders ? `<small>${r.bidders}명 입찰</small>` : ''}</td><td class="r"><b>${won(r.price)}</b>${r.rate ? `<small class="${r.rate > 100 ? 'up' : ''}">감정가의 ${r.rate}%</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
@@ -1370,7 +1370,7 @@ function insightLines(it) {
   }
   const b = benchOf(it);
   if (b && it.rate) {
-    const area = b.local && it.sd ? `${SD_SHORT(it.sd)} ` : '';
+    const area = b.local && it.sd ? `${sdName(it.sd)} ` : '';
     L.push(`${BENCH_LABEL} ${area}${what} ${b.n}건은 감정가의 중간 ${b.med}%에 낙찰됐어요${b.med > it.rate + 5 ? `. 지금 최저가(${it.rate}%)보다 높아서, 최저가로 쓰면 낙찰이 어려울 수 있어요` : b.med < it.rate - 15 ? `. 지금 최저가(${it.rate}%)보다 한참 낮아서, 유찰로 값이 더 내려간 뒤 팔리는 경우가 많았어요` : `. 지금 최저가(${it.rate}%)와 비슷한 수준이에요`}.`);
   } else {
     const rk = risksOf(it).filter(([h]) => !/시세 비교 없음|명도/.test(h))[0]; // 모든 물건에 붙는 일반 안내는 빼고 이 물건만의 주의점
@@ -1442,7 +1442,7 @@ ${block('감정가 대비 가장 싼 부동산 TOP 5', half, (it) => `감정가�
 ${block('주변 시세보다 싼 아파트·주택', cheap, (it) => `시세의 ${it.mkt.ratio}%`)}
 ${block('이번 주 새로 올라온 물건', fresh, (it) => `감정가의 ${it.rate}%`)}
 ${results.length ? `<section class="card-block"><h2>최근 이렇게 낙찰됐어요</h2>${results.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
-<section class="card-block"><h2>공매 낙찰 통계</h2><p class="muted small">지역·종류별 낙찰가율·경쟁률·유찰률을 공매24가 매주 집계해요.</p><a class="btn-primary" href="/stats/weekly">이번 주 낙찰 통계 보기</a></section>
+<section class="card-block"><h2>공매 낙찰 통계</h2><p class="muted small">지역·종류별 낙찰가율·경쟁률·유찰률을 공매24가 매주 집계해요.</p><a class="btn-primary" href="/stats/weekly">이번 주 낙찰 통계 보기</a><p class="muted small"><a href="/stats/year">최근 1년 낙찰가율·월별 추이 보기</a></p></section>
 <section class="card-block">
 <h2>블로그·카톡에 공유하기</h2>
 <p class="muted small">아래 내용을 그대로 복사해 붙여넣을 수 있어요.</p>
@@ -1972,7 +1972,7 @@ ${!G && it.sd && it.sgg ? `<section class="card-block sub-area"><h2>${esc(it.sgg
 ${it._area ? `<a class="coll-link" href="${esc(it._area.href)}"><span>${esc(it._area.name)} 모두 보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
 
 <a class="coll-link" href="/report"><span>이번 주 주목할 공매</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-<a class="coll-link" href="/stats/weekly"><span>지난주 공매 낙찰 통계</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a class="coll-link" href="/stats/weekly"><span>지난주 공매 낙찰 통계</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><a class="coll-link" href="/stats/year"><span>최근 1년 공매 낙찰 통계·월별 추이</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 
 <p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 데이터 기준 ${esc(kdate(updatedAt))}. 정보에 오류가 있을 수 있으니 입찰 전 반드시 온비드 원문 공고를 확인하세요. 계산 결과는 참고용이며 낙찰이나 수익을 보장하지 않아요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개·문의</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 ${SRC_KO}
