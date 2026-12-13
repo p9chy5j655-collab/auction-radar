@@ -110,7 +110,7 @@ export async function onRequest(context) {
     ['감정가', appr ? won(appr) : ''], ['마지막 최저가', min ? `${won(min)}${appr && min < appr ? ` (${pct(min, appr)}%)` : ''}` : ''],
     ['낙찰가', won_ ? `${won(won_)}${rate ? ` (감정가의 ${rate}%)` : ''}` : ''],
     ['낙찰가율', won_ && rate ? `감정가의 ${rate}%` : ''],
-    ['유효 입찰자', r && r[2] != null && won_ ? `${r[2]}명${r[2] ? ` (경쟁률 ${r[2]}:1)` : ' (혼자 입찰)'}` : ''],
+    ['유효 입찰자', r && r[2] != null && won_ ? (r[2] ? `${r[2]}명 (경쟁률 ${r[2]}:1)` : '혼자 입찰') : ''],
     ['주변 시세 대비', won_ && mk && mkVsWon ? `${mk[2] ? '주변 시세(추정)' : '실거래 중간값'} ${won(mk[0])}의 ${mkVsWon}%` : ''],
     ['유찰 횟수', a.fl ? `${a.fl}번` : (won_ ? '없음' : '')], ['입찰 마감', en ? `${en.slice(0, 4)}년 ${md(en)}` : ''],
     ['개찰일', r && r[3] ? `${r[3].slice(0, 4)}년 ${md(r[3])}` : ''], ['종류', a.u || what], ['면적', a.ar ? `${a.ar}㎡` : ''], ['위치', [sd, sgg].filter(Boolean).join(' ')]
