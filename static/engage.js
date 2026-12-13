@@ -178,6 +178,8 @@
     var msg = b.parentNode.querySelector('.cond-msg') || b; msg.hidden = false;
     var prev = ls('ar_cond', null) || {};
     var next = { price: prev.price || 'any', purpose: '', sidos: cond.sidos || [], sggs: cond.sggs || [], types: cond.types || [], label: label, at: Date.now() };
+    // 12-14: 브랜드·차종·회원권 페이지의 키워드(kw)·상한가(max)·유찰(fails)도 함께 저장해요(전엔 빠져서 '롤렉스' 알림이 명품 전체로 갔어요).
+    ['kw', 'max', 'fails'].forEach(function (k) { if (cond[k]) next[k] = cond[k]; });
     lsSet('ar_cond', next);
     b.disabled = true; b.textContent = '알림 켜는 중…';
     loadPush().then(function (P) { return P ? P.subscribe() : { error: 'unsupported' }; }).then(function (r) {

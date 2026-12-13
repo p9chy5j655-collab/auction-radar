@@ -1310,7 +1310,7 @@ function bidRange(it) {
   const bigLabel = b ? '보통 낙찰되는 가격대' : (mk.est ? '주변 시세(추정)' : '같은 단지 실거래 중간값');
   const leg = [];
   leg.push(`<li><i class="pg-k pg-min"></i><span>지금 최저가</span><b>${won(it.min)}</b></li>`);
-  if (b) leg.push(`<li><i class="pg-k pg-band"></i><span>보통 낙찰<small>${esc(b.lbl || BENCH_LABEL)} ${esc(area + what)} 팔린 ${b.n}건 기준</small></span><b>${baseN}의 ${b.q1}~${b.q3}%</b></li>`);
+  if (b) leg.push(`<li><i class="pg-k pg-band"></i><span>보통 낙찰<small>${esc(b.lbl || BENCH_LABEL)} ${esc(area + what)} 팔린 ${b.n}건 기준${b.n < 10 ? ' · 자료가 적어 오차가 클 수 있어요' : ''}</small></span><b>${baseN}의 ${b.q1}~${b.q3}%</b></li>`);
   if (mk) leg.push(`<li><i class="pg-k pg-mkt"></i><span>${mk.est ? '주변 시세(추정)' : '같은 단지 실거래'}<small>${mk.est ? `${String(mk.scope || '').startsWith('sigungu') ? '같은 시·군·구' : '같은 동'} 최근 실거래 ${mk.n}건 기준` : `비슷한 면적 ${mk.n}건 중간값`}</small></span><b>${won(mk.med)}</b></li>`);
   leg.push(`<li><i class="pg-k pg-appr"></i><span>감정가</span><b>${won(it.appr)}</b></li>`);
   return `<div class="bidrange pg"><b class="rounds-h">얼마 쓰면 낙찰될까</b>
@@ -2430,7 +2430,7 @@ async function main() {
     for (const [id, a] of Object.entries(arc)) if (!live2.has(id)) shards[arcShard(id)][id] = SM[id] ? { ...a, sm: SM[id] } : a;
     await fs.mkdir(path.join(DIST, 'data', 'arc'), { recursive: true });
     for (let i = 0; i < 64; i++) await fs.writeFile(path.join(DIST, 'data', 'arc', String(i).padStart(2, '0') + '.json'), JSON.stringify(shards[i]));
-    ARC_GOODS = Object.values(arc).filter((a) => a.c === 'goods' && a.r).map((a) => ({ t: a.t, sub: a.s, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0 }));
+    ARC_GOODS = Object.values(arc).filter((a) => a.c === 'goods' && a.r).map((a) => ({ t: a.t, sub: a.s, use: a.u, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0 }));
     ARC_CARS = Object.values(arc).filter((a) => a.c === 'car' && a.r).map((a) => ({ t: a.t, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0, appr: a.ap }));
     ARC_SOLD = Object.entries(arc).filter(([id, a]) => !live2.has(id) && a.r && !a.r[4] && a.r[0]).map(([id, a]) => ({ id, d: a.r[3] })).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 20000);
     ARC_IDSET = new Set(ARC_SOLD.map((x) => x.id));
@@ -2629,7 +2629,7 @@ async function main() {
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
   for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); }
   setResBench(results);
-  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0, fails: 0, mkt: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; if (r.b && r.b.lbl) w.m6 = (w.m6 || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}, 같은 시·도 6개월로 넓힘 ${w.m6 || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·시세가 훨씬 낮음 ${w.mkt}·근거 없음 ${w.none}`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
+  try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0, fails: 0, mkt: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; if (r.b && r.b.lbl) w.m6 = (w.m6 || 0) + 1; if (r.b && r.b.n < 10) w.small = (w.small || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}, 같은 시·도 6개월로 넓힘 ${w.m6 || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·시세가 훨씬 낮음 ${w.mkt}·근거 없음 ${w.none} · 자료 10건 미만 띠 ${w.small || 0}(오차 안내 표시)`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
 
   for (const it of items) {
     const Gx = it.cat === 'goods' || it.cat === 'car';
@@ -2745,7 +2745,16 @@ async function main() {
     // RSS: 네이버 서치어드바이저에 제출하면 새 물건 페이지를 더 빨리 가져가요 (최근 들어온 50건)
     const newest = items.filter((it) => !it.lowValue && !['right', 'stock'].includes(it.sub)).sort((a, b) => String(b.st || '').localeCompare(String(a.st || ''))).slice(0, 50);
     const rfc = (d) => { const t = new Date(d); return isNaN(t) ? new Date().toUTCString() : t.toUTCString(); };
+    // 12-14: 네이버가 사이트맵보다 RSS로 새 글을 더 자주 가져가요 → 매일 바뀌는 '오늘의 반값 공매'·이번 주 주목·차종/브랜드/권리 낙찰가 모음도 RSS에 실어요.
+    const day0 = kstNow().toISOString().slice(0, 10);
+    const halfN = items.filter((it) => !['goods', 'car'].includes(it.cat) && it.rate != null && it.rate <= 50 && it.rate >= 30).length;
+    const collRss = [
+      coll.urls.includes('c/re-half') ? { title: `오늘의 반값 공매 ${day0.slice(5).replace('-', '/')} — 감정가 50% 이하 부동산 ${halfN}건`, link: '/c/re-half', guid: `/c/re-half#${day0}`, date: `${day0}T08:00:00+09:00`, desc: '여러 번 유찰돼 감정가의 절반 아래로 내려온 온비드 공매 부동산을 싼 순서로 모았어요. 법원 경매가 아닌 온비드 공매예요.' } : null,
+      { title: `이번 주 주목할 공매 (${day0.slice(5).replace('-', '/')} 갱신)`, link: '/report', guid: `/report#${day0}`, date: `${day0}T08:00:00+09:00`, desc: '7일 안에 마감되는 물건과 새로 나온 물건 가운데 눈여겨볼 공매를 골랐어요.' },
+      ...coll.urls.filter((u) => /^c\/(car|brand|right|gold)-/.test(u)).slice(0, 30).map((u) => ({ title: (coll.titles && coll.titles[u.slice(2)]) || u, link: `/${u}`, guid: `/${u}`, date: updatedAt, desc: '온비드 공매 실제 낙찰가와 지금 입찰 중인 물건 모음이에요(공매24 집계, 참고용).' }))
+    ].filter(Boolean);
     await fs.writeFile(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>공매24 · 새로 올라온 공매 물건</title><link>${SITE}/</link><description>온비드 공매 물건을 매시간 모아 보여드려요.</description><language>ko</language><lastBuildDate>${rfc(updatedAt)}</lastBuildDate>\n${STATS.rss.map((x) => `<item><title>${esc(x.title)}</title><link>${SITE}${x.link}</link><guid isPermaLink="false">${SITE}${x.link}#${esc(x.date)}</guid><pubDate>${rfc(x.date + 'T09:00:00+09:00')}</pubDate><description>${esc(x.desc)}</description></item>\n`).join('')}${newest.map((it) => `<item><title>${esc(`${it.t} - 최저 ${won(it.min)}${it.rate ? ` (감정가의 ${it.rate}%)` : ''}`)}</title><link>${SITE}/item/${esc(it.id)}</link><guid>${SITE}/item/${esc(it.id)}</guid><pubDate>${rfc(it.st || updatedAt)}</pubDate><description>${esc(`${CAT_NAME[it.cat] || ''} 공매 · 입찰 마감 ${kdate(it.en)}`)}</description></item>`).join('\n')}
+${collRss.map((x) => `<item><title>${esc(x.title)}</title><link>${SITE}${x.link}</link><guid isPermaLink="false">${SITE}${x.guid}</guid><pubDate>${rfc(x.date)}</pubDate><description>${esc(x.desc)}</description></item>`).join('\n')}
 ${(guides.list || []).slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated)) || a.order - b.order).slice(0, 10).map((g) => `<item><title>${esc(`[공매 가이드] ${g.title}`)}</title><link>${SITE}/guides/${esc(g.slug)}</link><guid>${SITE}/guides/${esc(g.slug)}</guid><pubDate>${rfc(g.updated || updatedAt)}</pubDate><description>${esc(g.description || '')}</description></item>`).join('\n')}\n</channel></rss>\n`);
     // 네이버 검색로봇(Yeti)·네이버 자체 봇도 전체를 읽을 수 있게 이름을 적어 둬요(* 그룹만으로도 허용되지만, 명시해 두면 진단에서 혼동이 없어요)
     await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nUser-agent: Yeti\nAllow: /\n\nUser-agent: NaverBot\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
