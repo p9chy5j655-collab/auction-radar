@@ -21,6 +21,22 @@ function arcShard(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch
 const CAT_NAME = { home: '아파트·주택', shop: '상가·업무', land: '토지', etc: '부동산', goods: '동산', car: '차량' };
 const SUB_NAME = { gold: '금·귀금속', luxury: '명품·시계', elec: '전자기기', machine: '기계·장비', living: '생활·가구', goods_etc: '동산', car: '자동차', bike: '오토바이', heavy: '중장비·선박' };
 const pct = (a, b) => (a && b ? Math.round((a / b) * 100) : 0);
+// 온비드가 개인정보로 이름을 가린 물건은 '전라남도 무안군 ***************'처럼 별표가 제목·설명에 그대로 나가
+// 검색 결과와 공유 카드에서 무슨 물건인지 알 수 없었어요(낙찰 결과 페이지 표본 300건 중 84건=28%, 2026-12-14 확인).
+// 이름이 가려졌거나 비어 있으면 지역·종류·면적으로 다시 만들어요.
+const readableName = (a, what) => {
+  const raw = String(a.t ?? '').replace(/\s+/g, ' ').trim();
+  const masked = /\*{2,}/.test(raw);
+  const cleaned = raw.replace(/\*{2,}/g, ' ').replace(/\s+/g, ' ').trim();
+  const broken = !cleaned || /^(undefined|null)$/i.test(cleaned);
+  if (!masked && !broken && cleaned.length >= 2) return cleaned;
+  const kind = String(a.u || what || '물건').replace(/\s+/g, ' ').trim();
+  const area = a.ar ? ` ${Number(a.ar).toLocaleString('ko-KR')}㎡` : '';
+  const where = [a.sd, a.sg].filter(Boolean).join(' ');
+  const head = broken ? where : cleaned;
+  const tail = kind && !head.includes(kind) ? ` ${kind}${area}` : area;
+  return `${head}${tail}`.replace(/\s+/g, ' ').trim() || `${where} ${kind}`.trim() || '공매 물건';
+};
 
 export async function onRequest(context) {
   // .html 주소는 정본(확장자 없음) 주소로 308 이동해요.
@@ -48,9 +64,10 @@ export async function onRequest(context) {
     const s0 = sold && sold[raw];
     a = { t: c[0], c: c[2], s: c[3], sd: c[4], ap: c[5], mn: c[6], en: c[7], sg: c[8], r: s0 ? (s0[6] ? [0, 0, 0, s0[4], 1] : [s0[0], s0[2], s0[3], s0[4], 0]) : undefined };
   }
-  const t = a.t, cat = a.c, sub = a.s || '', sd = a.sd || '', appr = a.ap || 0, min = a.mn || 0, en = a.en || '', sgg = a.sg || '';
+  const cat = a.c, sub = a.s || '', sd = a.sd || '', appr = a.ap || 0, min = a.mn || 0, en = a.en || '', sgg = a.sg || '';
   const G = cat === 'goods' || cat === 'car';
   const what = SUB_NAME[sub] || CAT_NAME[cat] || '물건';
+  const t = readableName(a, what);
   const r = a.r;
   const won_ = r && !r[4] && r[0] ? r[0] : 0; // 낙찰가
   const rate = won_ ? (r[1] || pct(won_, appr)) : 0;
