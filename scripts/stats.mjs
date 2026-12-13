@@ -196,7 +196,7 @@ ${table('지역별 (결과 많은 순 12곳)', bySd, pSd, P.prevLabel)}
 ${P.kind === '연간' ? trendHtml(cur) : ''}
 ${casesHtml(cur, P.kind === '주간' ? 30 : 60)}
 ${P.kind === '월간' ? monthNav(P.slug) : ''}
-<section class="card-block"><h2>더 보기</h2><ul><li><a href="/stats/">다른 주·달 통계</a></li><li><a href="/">지금 입찰할 수 있는 공매 물건</a></li><li><a href="/guide">처음이라면: 공매 가이드</a></li></ul></section>
+<section class="card-block"><h2>더 보기</h2><ul><li><a href="/stats/">다른 주·달 통계</a></li><li><a href="/results">낙찰 결과 전체 보기 (달별·지역별)</a></li><li><a href="/">지금 입찰할 수 있는 공매 물건</a></li><li><a href="/guide">처음이라면: 공매 가이드</a></li></ul></section>
 ${foot}`;
     files.push({ path: `stats/${P.slug}.html`, html });
     rss.push({ title: `[공매24 집계] ${P.title} (${P.label})`, link: canon, date: P.slug === 'weekly' || P.slug === 'year' ? today : ymd(Date.parse(P.end) + dayMs), desc: lines.join(' ') });

@@ -13,6 +13,7 @@ import { buildGuides } from './guides.mjs';
 import { SRC_KO, SRC_MARK, PHOTO_CREDIT } from './sources.mjs';
 import { attachBldRgst } from './bldrgst.mjs';
 import { buildStats } from './stats.mjs';
+import { buildResultsHub } from './results-hub.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -710,6 +711,7 @@ function ymdKst(offsetDays) {
 const SOLD_RAW = new Map();
 let ARC_SOLD = [], ARC_CARS = [], ARC_GOODS = [], ARC_IDSET = new Set();
 let STATS = { urls: [], rss: [] }; // 공매 낙찰 통계 리포트(/stats)
+let RHUB = { urls: [] }; // 낙찰 결과 허브(/results) 주소 목록 — 화면은 functions/results가 그려요
 // 결과 보관소 조각 번호 (functions/item/[id].js와 같은 계산)
 function arcShard(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 64; }
 async function fetchResults() {
@@ -1441,8 +1443,8 @@ ${block('이번 주 가장 신기한 공매 물건', odd, (it) => `감정가의 
 ${block('감정가 대비 가장 싼 부동산 TOP 5', half, (it) => `감정가의 ${it.rate}%`)}
 ${block('주변 시세보다 싼 아파트·주택', cheap, (it) => `시세의 ${it.mkt.ratio}%`)}
 ${block('이번 주 새로 올라온 물건', fresh, (it) => `감정가의 ${it.rate}%`)}
-${results.length ? `<section class="card-block"><h2>최근 이렇게 낙찰됐어요</h2>${results.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}</section>` : ''}
-<section class="card-block"><h2>공매 낙찰 통계</h2><p class="muted small">지역·종류별 낙찰가율·경쟁률·유찰률을 공매24가 매주 집계해요.</p><a class="btn-primary" href="/stats/weekly">이번 주 낙찰 통계 보기</a><p class="muted small"><a href="/stats/year">최근 1년 낙찰가율·월별 추이 보기</a></p></section>
+${results.length ? `<section class="card-block"><h2>최근 이렇게 낙찰됐어요</h2>${results.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}<p class="muted small"><a href="/results">낙찰 결과 전체 보기 (달별·지역별, 실제 낙찰가)</a></p></section>` : ''}
+<section class="card-block"><h2>공매 낙찰 통계</h2><p class="muted small">지역·종류별 낙찰가율·경쟁률·유찰률을 공매24가 매주 집계해요.</p><a class="btn-primary" href="/stats/weekly">이번 주 낙찰 통계 보기</a><p class="muted small"><a href="/stats/year">최근 1년 낙찰가율·월별 추이 보기</a> · <a href="/results">낙찰 결과 전체 보기 (달별·지역별)</a></p></section>
 <section class="card-block">
 <h2>블로그·카톡에 공유하기</h2>
 <p class="muted small">아래 내용을 그대로 복사해 붙여넣을 수 있어요.</p>
@@ -2441,6 +2443,11 @@ async function main() {
       for (const f of STATS.files) { await fs.mkdir(path.dirname(path.join(DIST, f.path)), { recursive: true }); await fs.writeFile(path.join(DIST, f.path), f.html); }
       log(`낙찰 통계 페이지 ${STATS.files.length}개 (월간판: ${STATS.months.join(',') || '아직 없음'})`);
     } catch (e) { log('낙찰 통계 페이지 건너뜀', e.message); }
+    // 낙찰 결과 허브(/results): 사이트맵에만 있던 낙찰 결과 1만여 쪽으로 사이트 안에서 가는 길을 만들어요.
+    // 화면은 함수(functions/results/[[path]].js)가 그리고, 여기서는 그 함수가 읽을 목록(data/results/*.json)만 만들어요.
+    try {
+      RHUB = await buildResultsHub(DIST, { arc, sold: ARC_SOLD, site: SITE, updatedAt, assetV: ASSET_V, log });
+    } catch (e) { log('낙찰 결과 허브 건너뜀', e.message); }
     log(`낙찰 결과 보관소: ${Object.keys(arc).length}건 (낙찰 결과 페이지 ${ARC_SOLD.length}건, 이번에 새로 들어온 결과 ${nRes}건)`);
   }
   // 목록에 보이는 물건의 사진만 받아요 (파일 수·용량 관리)
@@ -2712,18 +2719,21 @@ async function main() {
     for (let i = 0; i < itemUrls.length; i += SHARD) shards.push(itemUrls.slice(i, i + SHARD));
     await fs.writeFile(path.join(DIST, 'sitemap-core.xml'), asUrlset(coreUrls));
     await fs.writeFile(path.join(DIST, 'sitemap-collections.xml'), asUrlset(collUrls));
+    // 낙찰 결과 허브(/results …): 주소는 고정이고 화면은 함수가 그려요. 사이트맵에는 주소만 넣어요.
+    if (RHUB.urls.length) await fs.writeFile(path.join(DIST, 'sitemap-hubs.xml'), asUrlset(RHUB.urls.map((u) => `${SITE}${u}`)));
     // 인덱스에는 핵심·가이드·모아보기만 넣어요. 물건 상세 수천 개를 함께 넣으면
     // 신생 도메인에서 '대량으로 찍어 낸 문서'로 보여 사이트 전체가 색인에서 빠질 수 있어요(네이버 12-07 기준 색인 0).
     // 물건 사이트맵 파일은 그대로 만들어 두고(수동 제출·확인용), 새 물건은 RSS·IndexNow로 알려요.
     const indexEntries = [`${SITE}/sitemap-core.xml`];
     if (collUrls.length) indexEntries.push(`${SITE}/sitemap-collections.xml`);
+    if (RHUB.urls.length) indexEntries.push(`${SITE}/sitemap-hubs.xml`);
     const shardNames = [];
     for (let i = 0; i < shards.length; i++) {
       const name = `sitemap-items-${i + 1}.xml`;
       await fs.writeFile(path.join(DIST, name), asUrlset(shards[i]));
       shardNames.push(name);
     }
-    log(`사이트맵: 인덱스에 핵심 ${coreUrls.length}개 + 모아보기 ${collUrls.length}개 (물건 ${itemUrls.length}개는 ${shardNames.length}개 파일로 만들되 인덱스에서 뺌)`);
+    log(`사이트맵: 인덱스에 핵심 ${coreUrls.length}개 + 모아보기 ${collUrls.length}개 + 낙찰 결과 허브 ${RHUB.urls.length}개 (물건 ${itemUrls.length}개는 ${shardNames.length}개 파일로 만들되 인덱스에서 뺌)`);
     // 낙찰 결과 사이트맵(구글 서치콘솔 제출용). 1,000개씩 나눠 만들고 그 목록을 sitemap-results.xml 인덱스로 묶어요.
     // sitemap.xml(네이버가 읽는 인덱스)에는 넣지 않아요 — 네이버는 core·collections만 읽습니다.
     const resultShards = [];

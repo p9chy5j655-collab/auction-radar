@@ -9,6 +9,8 @@ const won = (n) => {
   return (eok ? eok.toLocaleString('ko-KR') + '억' + (man ? ' ' : '') : '') + (man ? man.toLocaleString('ko-KR') + '만' : '') + '원';
 };
 const md = (ymd) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(ymd || ''); return m ? `${+m[1]}월 ${+m[2]}일` : ''; };
+// 보관소의 시·도 이름은 이미 짧은 이름이지만, 예전 자료에는 '서울특별시'처럼 긴 이름도 있어요.
+const SD_SHORT = (sd) => String(sd || '').replace(/특별자치시|특별자치도|특별시|광역시/g, '').replace(/도$/, '');
 
 async function loadJson(context, p) {
   try {
@@ -21,6 +23,8 @@ function arcShard(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch
 const CAT_NAME = { home: '아파트·주택', shop: '상가·업무', land: '토지', etc: '부동산', goods: '동산', car: '차량' };
 const SUB_NAME = { gold: '금·귀금속', luxury: '명품·시계', elec: '전자기기', machine: '기계·장비', living: '생활·가구', goods_etc: '동산', car: '자동차', bike: '오토바이', heavy: '중장비·선박' };
 const pct = (a, b) => (a && b ? Math.round((a / b) * 100) : 0);
+// 낙찰 결과 허브(/results)의 지역 주소. scripts/results-hub.mjs의 SD_SLUG와 같아야 해요.
+const SD_SLUG = { 서울: 'seoul', 부산: 'busan', 대구: 'daegu', 인천: 'incheon', 광주: 'gwangju', 대전: 'daejeon', 울산: 'ulsan', 세종: 'sejong', 경기: 'gyeonggi', 강원: 'gangwon', 충북: 'chungbuk', 충남: 'chungnam', 전북: 'jeonbuk', 전남: 'jeonnam', 전남광주통합: 'jeonnam-gwangju', 경북: 'gyeongbuk', 경남: 'gyeongnam', 제주: 'jeju' };
 // 온비드가 개인정보로 이름을 가린 물건은 '전라남도 무안군 ***************'처럼 별표가 제목·설명에 그대로 나가
 // 검색 결과와 공유 카드에서 무슨 물건인지 알 수 없었어요(낙찰 결과 페이지 표본 300건 중 84건=28%, 2026-12-14 확인).
 // 이름이 가려졌거나 비어 있으면 지역·종류·면적으로 다시 만들어요.
@@ -145,7 +149,9 @@ ${L.length ? `<section class="card-block insight"><h2>공매24 해설</h2><ul>${
 <div class="cl-sim" id="clSim">${recHtml || '<p class="muted small">불러오는 중…</p>'}</div>
 <div class="cl-acts">
 <a class="btn-primary" href="${G ? `/?q=${encodeURIComponent(kw)}` : '/realestate'}">${G ? '비슷한 물건 더 보기' : '진행 중인 부동산 보기'}</a>
-<a class="btn-outline" href="/report">최근 낙찰 결과 모아보기</a>
+${won_ && r[3] ? `<a class="btn-outline" href="/results/${esc(String(r[3]).slice(0, 7))}">${+String(r[3]).slice(5, 7)}월 낙찰 결과 더 보기</a>` : ''}
+${SD_SLUG[SD_SHORT(sd)] ? `<a class="btn-outline" href="/results/${SD_SLUG[SD_SHORT(sd)]}">${esc(SD_SHORT(sd))} 낙찰 결과 모아보기</a>` : ''}
+<a class="btn-outline" href="/results">낙찰 결과 전체 (달별·지역별)</a>
 </div>
 </section>
 <p class="disclaimer">결과는 공개 자료를 정리한 참고 정보예요. 정확한 내용은 온비드에서 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a></p>
