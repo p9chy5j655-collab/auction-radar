@@ -35,7 +35,8 @@ const readableName = (a, what) => {
   const where = [a.sd, a.sg].filter(Boolean).join(' ');
   const head = broken ? where : cleaned;
   const tail = kind && !head.includes(kind) ? ` ${kind}${area}` : area;
-  return `${head}${tail}`.replace(/\s+/g, ' ').trim() || `${where} ${kind}`.trim() || '공매 물건';
+  const out = `${head}${tail}`.replace(/\s+/g, ' ').trim() || `${where} ${kind}`.trim();
+  return out && out !== '물건' ? out : '공매 물건';
 };
 
 export async function onRequest(context) {
@@ -138,7 +139,7 @@ ${result}
 ${nx ? `<a class="btn-primary cl-next" href="/item/${esc(encodeURIComponent(nx[0]))}">다음 회차 물건 보기${nx[1] ? ` · 최저 ${esc(won(nx[1]))}` : ''}</a>` : ''}
 </section>
 ${L.length ? `<section class="card-block insight"><h2>공매24 해설</h2><ul>${L.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="muted small">온비드 공개 결과를 정리한 사실이에요. 앞으로의 낙찰가를 보장하지 않아요.</p></section>` : ''}
-<section class="card-block"><h2>${won_ ? '결과 한눈에' : '물건 정보'}</h2><dl class="rs-tbl">${rows.map((x) => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${a.ad ? `<p class="muted small">공고 이름: ${esc(a.ad)}</p>` : ''}</section>
+<section class="card-block"><h2>${won_ ? '결과 한눈에' : '물건 정보'}</h2><dl class="rs-tbl">${rows.map((x) => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>${a.ad ? `<p class="muted small">주소: ${esc(a.ad)}</p>` : ''}</section>
 <section class="card-block">
 <h2>지금 진행 중인 비슷한 물건</h2>${won_ ? '<p class="muted small">이 결과를 참고해서 입찰가를 생각해 보세요.</p>' : ''}
 <div class="cl-sim" id="clSim">${recHtml || '<p class="muted small">불러오는 중…</p>'}</div>
