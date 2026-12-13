@@ -158,8 +158,12 @@ export async function onRequest(context) {
   if (method !== 'GET' && method !== 'HEAD') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
 
   const url = new URL(request.url);
-  const raw = decodeURIComponent(String(params.path || '')).replace(/^\/+/, '').replace(/\/+$/, '');
   const pathname = url.pathname;
+  // 경로는 주소에서 직접 읽어요. [[path]] 매개변수는 여러 칸일 때 배열로 오기도 해서
+  // (배포 뒤 /results/2026-12/page/2 가 404가 됐어요) 주소 한 곳만 기준으로 삼아요.
+  const rawPath = Array.isArray(params && params.path) ? params.path.join('/') : String((params && params.path) || '');
+  const raw = (decodeURIComponent(pathname.replace(/^\/results\/?/i, '')) || decodeURIComponent(rawPath))
+    .replace(/\/{2,}/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
   // .html·끝 슬래시 주소는 정본(확장자·슬래시 없음) 주소로 모아요.
   if (/\.html$/i.test(pathname) || (pathname.length > 1 && pathname.endsWith('/'))) {
     const clean = pathname.replace(/\.html$/i, '').replace(/\/+$/, '');
