@@ -89,7 +89,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   if (fail3.filter(ok).length >= 5) pages.push({ match: (x) => isRe(x) && x.fails >= 3, slug: 're-fail3', name: '유찰 3회 이상 급매', h1: '유찰 3회 이상 부동산 공매', titleKw: '여러 번 유찰돼 최저가가 내려간 급매 아파트·토지·상가', list: fail3, res: [], cond: { fails: 3 }, condLabel: '유찰 3회 이상', tip: '세 번 이상 팔리지 않아 값을 낮춰 다시 내놓은 물건이에요. 온비드는 유찰될 때마다 보통 감정가의 10%씩(최저 20%까지) 내려가요. 값이 내려간 데는 이유가 있으니 임차인(대항력·배당요구), 지분 매각, 건물만·토지만 매각, 농지 취득자격 같은 조건을 공고문에서 먼저 확인하고, 현장 상태가 사진과 다를 수 있다는 점도 감안하세요.', kind: 're', typeKey: 'fail3', appHref: '/realestate?f=f3' });
   // 새로 나온 물건: '새로 나온 공매', '신규 공매 물건'으로 찾는 사람을 위한 입구
   const fresh = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && it.isNew);
-  if (fresh.filter(ok).length >= 5) pages.push({ match: isRe, slug: 're-new', name: '새로 나온 부동산', h1: '새로 나온 부동산 공매', titleKw: '최근 공고된 신규 아파트·토지·상가', list: fresh, res: [], tip: '새로 공고돼 처음 입찰에 나온 물건이에요. 첫 회차는 감정가 그대로(100%) 시작하는 경우가 많아 반값 물건보다 비싸지만, 유찰을 거치지 않아 권리관계가 단순한 편이에요. 입찰 시작일과 마감일, 입찰보증금(최저가의 10%) 납부 기한을 먼저 확인하세요.', kind: 're', typeKey: 'new', appHref: '/realestate?f=new' });
+  if (fresh.filter(ok).length >= 5) pages.push({ slug: 're-new', name: '새로 나온 부동산', h1: '새로 나온 부동산 공매', titleKw: '최근 공고된 신규 아파트·토지·상가', list: fresh, res: [], tip: '새로 공고돼 처음 입찰에 나온 물건이에요. 첫 회차는 감정가 그대로(100%) 시작하는 경우가 많아 반값 물건보다 비싸지만, 유찰을 거치지 않아 권리관계가 단순한 편이에요. 입찰 시작일과 마감일, 입찰보증금(최저가의 10%) 납부 기한을 먼저 확인하세요.', kind: 're', typeKey: 'new', appHref: '/realestate?f=new' });
 
   // 지역별 반값 부동산: '서울 반값 부동산 공매', '경기 반값 아파트 공매'처럼 실제로 찾는 말
   for (const sd of SD_ORDER) {
@@ -104,8 +104,8 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   }
   // 이번 주 마감: '이번 주 마감 공매', '마감 임박 공매'로 찾는 사람용. 긴급성이 있어 알림·재방문으로 이어지기 쉬워요(90일 계획 조건 페이지 3번)
   {
-    const wk = items.filter((it) => { const h = it.en ? (new Date(it.en).getTime() - now) / 3600e3 : -1; return h > 0 && h <= 7 * 24; });
-    if (wk.filter(ok).length >= 5) pages.push({ match: (x) => true, slug: 'closing-week', name: '이번 주 마감', h1: '이번 주 마감 공매 물건', titleKw: '7일 안에 입찰이 끝나는 부동산·차량·명품', list: wk, res: [], sortSoon: true,
+    const wk = items.filter((it) => { const h = it.en ? (new Date(it.en).getTime() - now) / 3600e3 : -1; return h > 0 && h <= 7 * 24 && !['right', 'stock'].includes(it.sub) && !it.lowValue && (it.min || 0) >= 1e4; });
+    if (wk.filter(ok).length >= 5) pages.push({ slug: 'closing-week', name: '이번 주 마감', h1: '이번 주 마감 공매 물건', titleKw: '7일 안에 입찰이 끝나는 부동산·차량·명품', list: wk, res: [], sortSoon: true,
       tip: '7일 안에 입찰이 끝나는 물건이에요. 온비드 입찰은 마감 시각까지 입찰서 제출과 입찰보증금(보통 최저가의 10%) 입금을 모두 끝내야 해요. 보증금은 가상계좌로 내는데 은행 이체 한도에 걸리는 경우가 많으니, 마감 전날까지 이체 한도와 공동·금융인증서를 미리 확인하세요. 마감이 가까운 물건이라고 서둘러 높게 쓰지 말고, 최대 입찰가를 먼저 정해 두세요.',
       kind: 're', typeKey: 'week', guide: 'onbid-deposit-refund', appHref: '/?tab=soon' });
   }
