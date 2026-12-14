@@ -93,7 +93,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   }
   // '경매'로 찾는 사람을 위한 제목 (실제 물건은 온비드 공매라고 분명히 밝혀요. 법원경매는 공식 API가 없어 다루지 않아요)
   const AUCTION_KW = {
-    'goods-car': { h1: '압류차·중고차 경매(공매)', titleKw: '압류차 경매·차량 공매 감정가·실제 낙찰가', guide: 'seized-car-auction' },
+    'goods-car': { h1: '자동차 공매·압류차 경매', titleKw: '중고차 경매 감정가·실제 낙찰가 비교', guide: 'seized-car-auction' },
     'goods-luxury': { h1: '명품·시계 경매(공매)', titleKw: '명품 경매·압수품 공매 감정가·낙찰가' },
     'goods-gold': { h1: '금·귀금속 경매(공매)', titleKw: '금 경매·골드바 공매 감정가·낙찰가' },
     'all-apt': { h1: '아파트 경매·공매 (전국 온비드)', titleKw: '아파트 공매 시세 비교·반값 물건' },
@@ -467,6 +467,7 @@ ${special.length ? `<section class="card-block"><h2>전국 부동산</h2><div cl
 ${pages.some((p) => p.kind === 'area') ? `<section class="card-block"><h2>시·군·구별 공매</h2>${SD_ORDER.map((sd) => { const a = pages.filter((p) => p.kind === 'area' && p.sd === sd).sort((x, y) => y.n - x.n); return a.length ? `<h3 class="coll-sd">${esc(SD_LABEL[sd] || sd)}</h3><div class="chips">${a.map((p) => `<a class="chip" href="/c/${esc(p.slug)}">${esc(p.name.replace(/^\S+\s/, ''))} ${p.n}</a>`).join('')}</div>` : ''; }).join('')}</section>` : ''}
 <section class="card-block"><h2>지역별 부동산</h2><p class="muted small">숫자는 진행 중인 물건 수예요. 누르면 그 지역 목록으로 가요.</p>
 <div class="coll-table-wrap"><table class="coll-table"><thead><tr><th>지역</th>${RE_TYPES.map((T) => `<th>${esc(T.name)}</th>`).join('')}</tr></thead><tbody>${table}</tbody></table></div></section>
+<section class="card-block"><h2>지난 1년 실제 낙찰 결과</h2><p class="muted small">지금은 끝난 물건이 얼마에 팔렸는지 달별·지역별로 모아 두었어요. 같은 종류 물건의 낙찰가율과 입찰자 수를 보고 입찰가를 정하는 데 쓰세요.</p><div class="chips"><a class="chip" href="/results">낙찰 결과 전체 보기 (달별·지역별)</a><a class="chip" href="/stats/">지역·종류별 낙찰가율 통계</a><a class="chip" href="/guides/">공매 가이드(입문~입찰가 계산)</a></div></section>
 ${foot}`);
   written++;
 

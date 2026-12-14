@@ -213,7 +213,7 @@ ${index.low.length ? `<section class="card-block"><h2>감정가 절반 아래로
 <li>낙찰가율은 감정가 대비 낙찰가예요. 100%를 넘으면 감정가보다 비싸게 팔린 것이에요.</li>
 <li>지난 결과는 약 1년치를 모아 두고, 오래된 것부터 하나씩 정리해 빠져요.</li>
 </ul>
-<div class="hx-chips" style="margin-top:12px"><a href="/">지금 입찰할 수 있는 공매</a><a href="/stats/year">최근 1년 낙찰 통계</a><a href="/guide">공매 처음이라면</a></div></section>`;
+<div class="hx-chips" style="margin-top:12px"><a href="/">지금 입찰할 수 있는 공매</a><a href="/stats/year">최근 1년 낙찰 통계</a><a href="/guide">공매 처음이라면</a><a href="/guides/">공매 가이드 전체</a></div></section>`;
     return html(shell({
       title, desc, canon: '/results', body,
       ld: [crumbs([{ name: '공매24', url: '/' }, { name: '낙찰 결과', url: '/results' }])]
@@ -257,7 +257,7 @@ ${prevM ? `<a href="/results/${esc(prevM.k)}">이전 달 ${esc(monthLabel(prevM.
 ${nextM ? `<a href="/results/${esc(nextM.k)}">다음 달 ${esc(monthLabel(nextM.k))}</a>` : ''}
 <a href="/results">달·지역 전체 보기</a>
 </div></section>
-<section class="card-block"><h2>지역별로 보기</h2><div class="hx-chips">${index.sidos.slice(0, 8).map((x) => `<a href="/results/${esc(x.slug)}">${esc(x.name)} ${num(x.n)}건</a>`).join('')}</div></section>`;
+<section class="card-block"><h2>지역별로 보기</h2><div class="hx-chips">${index.sidos.slice(0, 8).map((x) => `<a href="/results/${esc(x.slug)}">${esc(x.name)} ${num(x.n)}건</a>`).join('')}<a href="/guides/">공매 가이드</a></div></section>`;
     return html(shell({
       title, desc, canon, prev: page > 1 ? href(page - 1) : null, next: page < meta.p ? href(page + 1) : null, body,
       ld: [crumbs([{ name: '공매24', url: '/' }, { name: '낙찰 결과', url: '/results' }, { name: `${label} 낙찰 결과`, url: href(1) }]),
@@ -292,7 +292,7 @@ ${pagerHTML(page, meta.p, href, meta.n, per)}
 ${index.sidos.filter((_, i) => i !== i0).slice(0, 10).map((x) => `<a href="/results/${esc(x.slug)}">${esc(x.name)} ${num(x.n)}건</a>`).join('')}
 <a href="/results">전체 보기</a>
 </div></section>
-<section class="card-block"><h2>지금 입찰할 수 있는 공매</h2><div class="hx-chips"><a href="/realestate">부동산 전체</a><a href="/c/">지역·종류별 모아보기</a><a href="/">첫 화면</a></div></section>`;
+<section class="card-block"><h2>지금 입찰할 수 있는 공매</h2><div class="hx-chips"><a href="/realestate">부동산 전체</a><a href="/c/">지역·종류별 모아보기</a><a href="/guides/">공매 가이드</a><a href="/">첫 화면</a></div></section>`;
     return html(shell({
       title, desc, canon, prev: page > 1 ? href(page - 1) : null, next: page < meta.p ? href(page + 1) : null, body,
       ld: [crumbs([{ name: '공매24', url: '/' }, { name: '낙찰 결과', url: '/results' }, { name: `${name} 낙찰 결과`, url: href(1) }]),

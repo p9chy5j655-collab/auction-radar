@@ -240,6 +240,7 @@ ${pager}
 <a href="./">공매 가이드 ${all.length}편 전체 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/guide">초보 가이드: 공매 5단계<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/realestate">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/results">실제 낙찰 결과 보기 (달별·지역별)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </nav>
 
 <p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
@@ -309,7 +310,7 @@ ${topbar('..')}
 <p class="kicker">공매24 가이드 · ${all.length}편</p>
 <h1>공매 가이드 ${all.length}편</h1>
 <p>처음이면 아래 5편만 순서대로 읽어도 돼요. 한 편에 2~5분이에요.</p>
-<nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a></nav>
+<nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a><a href="/results">낙찰 결과(달별·지역별)</a><a href="/c/">지역·종류별 모아보기</a></nav>
 </header>
 
 <section class="glist">
