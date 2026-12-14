@@ -21,3 +21,22 @@ show('국가', await q(base('countryName', 'count_DESC', 15), v));
 show('기기', await q(base('deviceType', 'count_DESC', 5), v));
 show('브라우저', await q(base('userAgentBrowser', 'count_DESC', 8), v));
 show('시간대(UTC)', await q(base('datetimeHour', 'datetimeHour_ASC', 400), v));
+
+// 검색로봇이 실제로 사이트를 받아 가는지(차단·확인 화면에 걸리는지) — 숫자만 출력해요
+{
+  const zr = await fetch('https://api.cloudflare.com/client/v4/zones?name=gongmae24.com', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => null);
+  const zone = zr?.result?.[0]?.id;
+  console.log(`\n## 검색로봇 점검 (zone ${zone ? '확인' : '못 찾음: ' + JSON.stringify(zr?.errors || '').slice(0, 200)})`);
+  if (zone) {
+    const s7 = new Date(Date.now() - Math.min(days, 7) * 864e5).toISOString();
+    for (const [name, like] of [['네이버(Yeti)', '%Yeti%'], ['구글(Googlebot)', '%Googlebot%'], ['빙(bingbot)', '%bingbot%'], ['다음(Daumoa)', '%Daum%']]) {
+      const qq = `query($z: String!, $s: Time, $e: Time, $u: String) { viewer { zones(filter: { zoneTag: $z }) {
+        a: httpRequestsAdaptiveGroups(filter: { datetime_geq: $s, datetime_leq: $e, userAgent_like: $u }, limit: 20, orderBy: [count_DESC]) { count dimensions { edgeResponseStatus } }
+        f: firewallEventsAdaptiveGroups(filter: { datetime_geq: $s, datetime_leq: $e, userAgent_like: $u }, limit: 20, orderBy: [count_DESC]) { count dimensions { action source } } } } }`;
+      const d = await q(qq, { z: zone, s: s7, e: end.toISOString(), u: like });
+      const z = d?.viewer?.zones?.[0];
+      console.log(`${name} 응답코드: ${z ? JSON.stringify((z.a || []).map((r) => [r.dimensions.edgeResponseStatus, r.count])) : '조회 실패'}`);
+      console.log(`${name} 보안 처리: ${z ? JSON.stringify((z.f || []).map((r) => [r.dimensions.action, r.dimensions.source, r.count])) : '조회 실패'}`);
+    }
+  }
+}
