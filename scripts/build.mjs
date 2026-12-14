@@ -2413,6 +2413,8 @@ async function main() {
     const byCat = new Map();
     for (const it of liveForRec) { const k = `${it.cat}|${it.sub || ''}|${SD_SHORT(it.sd)}`; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(it); if (!byCat.has(it.cat)) byCat.set(it.cat, []); byCat.get(it.cat).push(it); }
     const SM = {};
+    // 추천 카드 이름: 글자 수로 자르면 '501호 7'처럼 면적 숫자가 반쪽만 남아서, 낱말 단위로 자르고 '…'을 붙여요
+    const cutTitle = (t, n) => { const s = String(t || '').trim(); if (s.length <= n) return s; const c = s.slice(0, n); const sp = c.lastIndexOf(' '); return (sp > n * 0.5 ? c.slice(0, sp) : c).trim() + '…'; };
     for (const [id, a] of Object.entries(arc)) {
       if (!a.c) continue;
       const G = a.c === 'goods' || a.c === 'car';
@@ -2426,7 +2428,7 @@ async function main() {
       const same = a.sg ? g.filter((x) => x.sgg === a.sg) : [];
       const pool = same.length >= 2 ? same : g;
       SM[id] = [...pool].sort((x, y) => ((y.thumb ? 1 : 0) - (x.thumb ? 1 : 0)) || (String(x.en || '9').localeCompare(String(y.en || '9')))).slice(0, 4)
-        .map((x) => [x.id, String(x.t).slice(0, 34), x.min || 0, x.rate || 0]);
+        .map((x) => [x.id, cutTitle(x.t, 34), x.min || 0, x.rate || 0]);
     }
     const shards = Array.from({ length: 64 }, () => ({}));
     for (const [id, a] of Object.entries(arc)) if (!live2.has(id)) shards[arcShard(id)][id] = SM[id] ? { ...a, sm: SM[id] } : a;

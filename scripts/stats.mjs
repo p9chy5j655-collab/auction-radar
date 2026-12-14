@@ -184,7 +184,7 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const canon = `/stats/${P.slug}`;
     const title = `${P.title} (${P.label}) - 낙찰가율·경쟁률·${P.kind === '연간' ? '월별 추이' : '유찰률'}`;
     const desc = `${P.label} 온비드 공매 낙찰 결과 ${all.n.toLocaleString('ko-KR')}건을 공매24가 집계했어요. 지역·종류별 낙찰가율, 낙찰 건수, 경쟁률, 유찰률${P.kind === '연간' ? '과 월별 추이' : `과 ${P.prevLabel} 대비 변화`}.`;
-    const ld = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${P.title} (${P.label})`, description: desc, creator: { '@type': 'Organization', name: '공매24', url: SITE || undefined }, temporalCoverage: `${P.start}/${P.end}`, isAccessibleForFree: true, url: SITE ? SITE + canon : undefined };
+    const ld = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${P.title} (${P.label})`, description: desc, creator: { '@type': 'Organization', name: '공매24', url: SITE || undefined }, temporalCoverage: `${P.start}/${P.end}`, isAccessibleForFree: true, license: SITE ? SITE + '/terms' : undefined, url: SITE ? SITE + canon : undefined };
     const html = `${head(title, desc, canon)}
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <header class="report-hero"><span>${esc(P.kind)}판 · ${esc(P.start)} ~ ${esc(P.end)}</span><h1>${esc(P.title)}<br>${esc(P.label)}</h1><p>온비드 공개 입찰결과(공매24에 올라왔던 물건과 온비드에서 받아 온 지난 낙찰 결과)를 모아 계산했어요.</p><button type="button" class="btn-outline share-btn" data-share="${esc(P.title)} ${esc(P.label)} — 공매24 집계">이 통계 공유하기</button></header>
