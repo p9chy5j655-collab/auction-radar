@@ -257,6 +257,9 @@ ${SRC_KO}
       { '@type': 'ListItem', position: 1, name: '공매24', item: SITE ? `${SITE}/` : undefined },
       { '@type': 'ListItem', position: 2, name: '모아보기', item: SITE ? `${SITE}/c/` : undefined },
       { '@type': 'ListItem', position: 3, name: p.h1 }] };
+    // 목록 구조화 데이터: 화면에 보이는 물건 20건을 ItemList로 알려 줘요(검색엔진이 '목록 페이지'로 읽게).
+    const itemList = (SITE && shown.length >= 5) ? { '@context': 'https://schema.org', '@type': 'ItemList', name: p.h1, numberOfItems: shown.length,
+      itemListElement: shown.slice(0, 20).map((it, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/item/${it.id}`, name: it.t })) } : null;
     const html = `${head(p, desc)}
 <header class="coll-hero">
 <span class="coll-kicker">${esc(kdate(updatedAt))} 기준 · 매시간 업데이트</span>
@@ -281,6 +284,7 @@ ${p.auctionNote ? `<section class="card-block auction-note"><p><b>이 페이지�
 ${rel1.length ? `<section class="card-block"><h2>${esc(SD_LABEL[p.sd] || p.sd)}의 다른 공매</h2><div class="chips">${relHtml(rel1)}</div></section>` : ''}
 ${rel2.length ? `<section class="card-block"><h2>${p.typeKey === 'car' && carSd.length ? '지역별 압류차 공매' : p.kind === 'area' ? esc(SD_LABEL[p.sd] || p.sd) + '의 다른 시·군·구' : p.typeKey === 'half' ? '다른 지역 반값 부동산' : p.sd ? '다른 지역 ' + esc(RE_TYPES.find((T) => T.key === p.typeKey).name) : p.kind === 're' ? '함께 보면 좋은 모아보기' : '다른 종류도 보기'}</h2><div class="chips">${relHtml(rel2)}</div></section>` : ''}
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
+${itemList ? `<script type="application/ld+json">${JSON.stringify(itemList).replace(/</g, '\\u003c')}</script>` : ''}
 ${foot}`;
     await fs.writeFile(path.join(dir, `${p.slug}.html`), html);
     p.n = n;
