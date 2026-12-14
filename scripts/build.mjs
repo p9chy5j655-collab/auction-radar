@@ -709,7 +709,7 @@ function ymdKst(offsetDays) {
   return d.toISOString().slice(0, 10).replace(/-/g, '');
 }
 const SOLD_RAW = new Map();
-let ARC_SOLD = [], ARC_CARS = [], ARC_GOODS = [], ARC_IDSET = new Set();
+let ARC_SOLD = [], ARC_CARS = [], ARC_GOODS = [], ARC_IDSET = new Set(), ARC_ALL = [];
 let STATS = { urls: [], rss: [] }; // 공매 낙찰 통계 리포트(/stats)
 let RHUB = { urls: [] }; // 낙찰 결과 허브(/results) 주소 목록 — 화면은 functions/results가 그려요
 // 결과 보관소 조각 번호 (functions/item/[id].js와 같은 계산)
@@ -2432,6 +2432,7 @@ async function main() {
     for (const [id, a] of Object.entries(arc)) if (!live2.has(id)) shards[arcShard(id)][id] = SM[id] ? { ...a, sm: SM[id] } : a;
     await fs.mkdir(path.join(DIST, 'data', 'arc'), { recursive: true });
     for (let i = 0; i < 64; i++) await fs.writeFile(path.join(DIST, 'data', 'arc', String(i).padStart(2, '0') + '.json'), JSON.stringify(shards[i]));
+    ARC_ALL = Object.values(arc).filter((a) => a.r); // 모아보기 '최근 1년 낙찰 통계'용
     ARC_GOODS = Object.values(arc).filter((a) => a.c === 'goods' && a.r).map((a) => ({ t: a.t, sub: a.s, use: a.u, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0 }));
     ARC_CARS = Object.values(arc).filter((a) => a.c === 'car' && a.r).map((a) => ({ t: a.t, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0, appr: a.ap }));
     ARC_SOLD = Object.entries(arc).filter(([id, a]) => !live2.has(id) && a.r && !a.r[4] && a.r[0]).map(([id, a]) => ({ id, d: a.r[3] })).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 20000);
@@ -2616,7 +2617,7 @@ async function main() {
     .map((it) => [it.id, it.t, SD_SHORT(it.sd), it.sgg || '', it.cat, it.min ?? null, it.rate && it.rate < 100 && !it.trap ? it.rate : 0])));
   await fs.writeFile(path.join(DIST, 'report.html'), reportPage(items, recentResults, demo, updatedAt));
   // 지역·종류별 모아보기 (/c/)
-  const coll = await buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT, arcCars: ARC_CARS, arcGoods: ARC_GOODS });
+  const coll = await buildCollections({ DIST, SITE, ASSET_V, items, results, updatedAt, esc, won, kdate, SD_SHORT, arcCars: ARC_CARS, arcGoods: ARC_GOODS, arcAll: ARC_ALL });
   log(`모아보기 페이지 ${coll.count}개`);
   // 부동산 화면도 스크립트 없이 읽히게: 마감 가까운 물건 30개 + 지역·종류별 모아보기 링크를 미리 그려 둬요
   try {

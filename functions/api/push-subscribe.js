@@ -1,4 +1,5 @@
 import { cleanCond } from './cond.js';
+import { countEvent } from './feedback.js';
 // 웹 푸시 구독 저장소 (Cloudflare KV 바인딩 이름: PUSH_SUBS)
 // 브라우저가 만든 구독 정보(endpoint·키)와, 어떤 물건·조건을 알려줄지만 저장해요.
 // 그 밖의 개인 정보(이름·전화번호 등)는 받지 않아요.
@@ -74,6 +75,8 @@ export async function onRequestPost(context) {
     }
   }
   await kv.put(key, JSON.stringify(rec), { expirationTtl: TTL });
+  // 측정: 새 알림 신청(처음 등록, 또는 조건 알림을 새로 켠 경우)만 셉니다
+  if (!prev || (!prev.alertCond && rec.alertCond)) await countEvent(kv, 'alert:sub');
   return json({ ok: true, liked: rec.likedIds.length, cond: !!rec.alertCond });
 }
 

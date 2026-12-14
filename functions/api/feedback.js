@@ -3,7 +3,9 @@
 // - POST {kind:'react', target:'insight'|'afford', vote:'up'|'down', text?, page} → 반응 수를 세고, 아쉬운 점을 적으면 메일로 보내요
 // - POST {kind:'open', ev:'share:click'} → 공유 버튼 누른 횟수(누적)
 // - POST {kind:'open', ev:'notice:shown'|'notice:open'} → '공고 내용 펼쳐보기'가 보인 횟수(10명 중 1명만 셈)·누른 횟수
-// - GET  ?stats=1 → 반응 수(👍/👎)와 펼쳐보기 비율만 공개
+// - POST {kind:'ev', ev:'like:add'|'result:view'|'guide:to-list'} → 90일 계획 측정 이벤트(날짜별 숫자만, 2026-12-14)
+//   알림 신청(alert:sub)은 push-subscribe·email-alert 서버에서 직접 세요(버튼 클릭이 아니라 실제 신청 성공만).
+// - GET  ?stats=1 → 반응 수(👍/👎)와 펼쳐보기 비율, 최근 14일 측정 이벤트만 공개
 // 이름·전화번호는 받지 않아요. 같은 접속(IP 해시)에서 10분에 5번까지만 받아요.
 import { sendMail } from './email-alert.js';
 
@@ -19,6 +21,15 @@ async function sha(s) {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+$/g, '').slice(0, n);
 
+// 90일 계획 측정 이벤트: 날짜별 숫자 하나만 남겨요(누가 했는지는 남기지 않음). 120일 뒤 자동 삭제.
+export const EVENTS = ['alert:sub', 'like:add', 'result:view', 'guide:to-list'];
+export async function countEvent(kv, ev) {
+  if (!kv || !EVENTS.includes(ev)) return;
+  const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+  const k = `ev:${ev}:${day}`;
+  try { await kv.put(k, String(parseInt((await kv.get(k)) || '0', 10) + 1), { expirationTtl: 120 * 86400 }); } catch { /* 측정 실패는 무시 */ }
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   const kv = env.PUSH_SUBS;
@@ -26,6 +37,14 @@ export async function onRequestPost(context) {
   let b = null;
   try { b = await request.json(); } catch { b = null; }
   if (!b) return json({ ok: false, error: 'bad' }, 400);
+  // 측정 이벤트는 도배 방지 키를 쓰지 않아요(KV 쓰기 절약). 알림 신청은 서버에서만 세요.
+  if (b.kind === 'ev') {
+    if (!['like:add', 'result:view', 'guide:to-list'].includes(b.ev)) return json({ ok: false, error: 'bad' }, 400);
+    const ua = request.headers.get('User-Agent') || '';
+    if (/bot|crawl|spider|slurp|Yeti|preview/i.test(ua)) return json({ ok: true, skipped: 'bot' });
+    await countEvent(kv, b.ev);
+    return json({ ok: true });
+  }
 
   // 도배 방지: 같은 접속에서 10분에 5번
   const ip = request.headers.get('CF-Connecting-IP') || '';
@@ -86,5 +105,15 @@ export async function onRequestGet(context) {
   const shown = parseInt((await kv.get('fbo:notice:shown')) || '0', 10) * 10;
   const opened = parseInt((await kv.get('fbo:notice:open')) || '0', 10);
   const shares = parseInt((await kv.get('fbo:share:click')) || '0', 10);
-  return json({ ok: true, react: out, shares, noticeOpen: { shownEst: shown, opened, rate: shown ? Math.round((opened / shown) * 1000) / 10 : null } });
+  // 최근 14일 측정 이벤트 (날짜별)
+  const events = {};
+  for (const ev of EVENTS) {
+    events[ev] = {};
+    for (let i = 0; i < 14; i++) {
+      const day = new Date(Date.now() + 9 * 3600e3 - i * 864e5).toISOString().slice(0, 10);
+      const v = parseInt((await kv.get(`ev:${ev}:${day}`)) || '0', 10);
+      if (v) events[ev][day] = v;
+    }
+  }
+  return json({ ok: true, react: out, shares, events, noticeOpen: { shownEst: shown, opened, rate: shown ? Math.round((opened / shown) * 1000) / 10 : null } });
 }

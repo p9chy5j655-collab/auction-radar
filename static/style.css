@@ -1608,3 +1608,12 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
 
 /* 12-12 목록·리포트 공유 버튼 */
 .share-btn{display:block;width:100%;height:44px;margin-top:10px;font-size:14px;color:#111;border-color:#111}
+/* 2026-12-14 모아보기 '최근 1년 낙찰 통계' 블록 (흑백·회색, 빨강 없음) */
+.coll-yr .coll-stats{grid-template-columns:repeat(3,1fr);margin-top:0}
+.coll-yr .coll-stats div{background:var(--soft)}
+.coll-yr p{margin:0;font-size:15px;line-height:1.65}
+.coll-sub{margin:4px 0 0;font-size:14px;font-weight:800}
+.coll-bands{display:flex;flex-direction:column;gap:6px}
+.coll-bands div{display:grid;grid-template-columns:104px 1fr 44px;align-items:center;gap:8px;font-size:13px}
+.coll-bands i{display:block;height:10px;border-radius:5px;background:var(--ink)}
+.coll-bands b{text-align:right;font-weight:800}

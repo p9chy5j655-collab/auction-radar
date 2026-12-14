@@ -25,6 +25,30 @@
       else fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
     } catch (e) { /* 무시 */ }
   };
+  // 2026-12-14 90일 계획 측정: 찜(관심 등록)·가이드→목록 이동을 날짜별 숫자로만 세요(개인정보·쿠키 없음)
+  function arEv(ev) {
+    try {
+      var body = JSON.stringify({ kind: 'ev', ev: ev });
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/feedback', new Blob([body], { type: 'application/json' }));
+      else fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
+    } catch (e) { /* 무시 */ }
+  }
+  window.arEv = arEv;
+  function likedN() { var o = ls('ar_liked', {}) || {}; return Object.keys(o).length; }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    // 찜: 관심 버튼을 누른 뒤 관심 물건 수가 늘었을 때만
+    if (t.closest('#like, #like2, [data-like]')) {
+      var before = likedN();
+      setTimeout(function () { if (likedN() > before) arEv('like:add'); }, 50);
+    }
+    // 가이드 → 목록(모아보기·부동산·첫 화면 목록·물건)으로 이동
+    var a = t.closest('a[href]');
+    if (a && /^\/guides?(\/|$)/.test(location.pathname)) {
+      var h = a.getAttribute('href') || '';
+      if (/^\/(c\/|realestate|item\/|\?|$)/.test(h)) arEv('guide:to-list');
+    }
+  }, true);
   // [data-copy] 버튼: 적힌 글(통계 요약+출처)을 그대로 복사
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-copy]') : null; if (!b) return;

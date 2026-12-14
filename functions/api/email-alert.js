@@ -25,6 +25,13 @@ function page(title, msg) {
 const okEmail = (e) => typeof e === 'string' && e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const okId = (id) => typeof id === 'string' && id.length > 3 && id.length < 80 && /^[\w\-.:]+$/.test(id);
 
+// 측정: 새 이메일 알림 신청 수 (feedback.js countEvent와 같은 키 형식, 순환 import를 피하려고 여기 따로 둬요)
+async function countEventMail(kv) {
+  const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const k = `ev:alert:sub:${day}`;
+  try { await kv.put(k, String(parseInt((await kv.get(k)) || '0', 10) + 1), { expirationTtl: 120 * 86400 }); } catch { /* 무시 */ }
+}
+
 export async function sendMail(env, to, subject, html, text) {
   if (!env.RESEND_API_KEY) return { ok: false, status: 0, body: 'no_key' };
   try {
@@ -82,6 +89,7 @@ export async function onRequestPost(context) {
   try { rec = JSON.parse((await kv.get(key)) || 'null'); } catch { rec = null; }
   // 같은 주소로 확인 메일을 너무 자주 보내지 않게 (10분에 한 번)
   const now = Date.now();
+  const isNew = !rec;
   if (!rec) rec = { type: 'mail', email, likedIds: [], verified: false, ctok: rand(), utok: rand(), created: now };
   if (okId(b.id)) { rec.likedIds = [b.id, ...(rec.likedIds || []).filter((x) => x !== b.id)].slice(0, MAX_IDS); }
   if ('cond' in b) rec.alertCond = cleanCond(b.cond);
@@ -97,6 +105,7 @@ export async function onRequestPost(context) {
   await kv.put(key, JSON.stringify(rec), { expirationTtl: TTL });
   await kv.put('mtok:' + mtok, key, { expirationTtl: TTL });
   await kv.put('ctok:' + rec.ctok, key, { expirationTtl: TTL });
+  if (isNew) await countEventMail(kv);
   return json({ ok: true, verified: !!rec.verified, mailed, mtok });
 }
 

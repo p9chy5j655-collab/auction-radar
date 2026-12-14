@@ -174,6 +174,7 @@ ${SD_SLUG[SD_SHORT(sd)] ? `<a class="btn-outline" href="/results/${SD_SLUG[SD_SH
   }).catch(function(){box.innerHTML='<p class="muted small">목록을 불러오지 못했어요. 아래 버튼으로 진행 중 물건을 보세요.</p>';});
 })();
 </script>
+<script>try{if(!/bot|crawl|spider/i.test(navigator.userAgent)&&navigator.sendBeacon)navigator.sendBeacon('/api/feedback',new Blob([JSON.stringify({kind:'ev',ev:'result:view'})],{type:'application/json'}))}catch(e){}</script>
 <script src="/lang.js" defer></script>
 <script src="/feedback.js" defer></script>
 </body></html>`;
