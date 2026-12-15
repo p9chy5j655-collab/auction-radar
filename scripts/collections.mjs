@@ -5,6 +5,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { SRC_KO } from './sources.mjs';
 
+// 받침에 맞게 '을/를' 붙이기(한글로 끝나지 않으면 '을(를)' 그대로)
+const eulReul = (w) => { const c = String(w).trim().slice(-1).charCodeAt(0); if (!(c >= 0xac00 && c <= 0xd7a3)) return `${w}을(를)`; return `${w}${(c - 0xac00) % 28 ? '을' : '를'}`; };
 const SD_SLUG = {
   서울: 'seoul', 경기: 'gyeonggi', 인천: 'incheon', 부산: 'busan', 대구: 'daegu', 광주: 'gwangju', 대전: 'daejeon', 울산: 'ulsan', 세종: 'sejong',
   강원: 'gangwon', 충북: 'chungbuk', 충남: 'chungnam', 전북: 'jeonbuk', 전남: 'jeonnam', 전남광주통합: 'jeonnam-gwangju', 경북: 'gyeongbuk', 경남: 'gyeongnam', 제주: 'jeju'
@@ -434,7 +436,7 @@ ${foot}`;
     ['brand-burberry', '버버리', '버버리 공매 낙찰가', /버버리|BURBERRY/i], ['brand-ferragamo', '페라가모', '페라가모 공매 낙찰가', /페라가모|FERRAGAMO/i],
     ['brand-tiffany', '티파니', '티파니 공매 낙찰가', /티파니|TIFFANY/i], ['brand-bulgari', '불가리', '불가리 공매 낙찰가', /불가리|BVLGARI|BULGARI/i],
     ['brand-tagheuer', '태그호이어', '태그호이어 시계 공매', /태그호이어|TAG\s*HEUER/i], ['brand-ysl', '생로랑', '생로랑 공매 낙찰가', /생로랑|입생로랑|SAINT\s*LAURENT|YSL/i],
-    ['gold-bar', '골드바', '골드바 공매 낙찰가', /골드바|금괴|순금\s*바/, 'gold'], ['gold-ring', '반지', '금반지·귀금속 반지 공매 낙찰가', /반지/, 'gold'],
+    ['gold-bar', '골드바', '골드바 공매 낙찰가', /골드바|금괴|순금\s*바/, 'gold'], ['gold-ring', '반지', '금반지·귀금속 반지 공매 낙찰가', /반지(?!갑)/, 'gold'],
     ['gold-necklace', '목걸이', '금목걸이·귀금속 목걸이 공매 낙찰가', /목걸이/, 'gold'], ['gold-bracelet', '팔찌', '금팔찌·귀금속 팔찌 공매 낙찰가', /팔찌/, 'gold'],
     ['gold-earring', '귀걸이', '금귀걸이·귀금속 귀걸이 공매 낙찰가', /귀걸이|귀고리/, 'gold'], ['gold-tooth', '금니', '금니 공매 낙찰가', /금니/, 'gold'],
     // 12-14: 권리(회원권·비상장주식·특허권)도 찾는 사람이 있어요('콘도 회원권 공매', '비상장주식 공매'). 제목+용도(use)로 맞춰요.
@@ -469,7 +471,7 @@ ${foot}`;
     const p = { slug: m.slug, list: total < 5 ? [] : undefined, title: `${m.tail} — ${tnum(m.sold, m.live)}`, bar: `${m.name} 공매` };
     TITLES[m.slug] = p.title;
     const desc = `온비드 공매에 나온 ${m.name}의 실제 낙찰가${m.live.length ? `와 지금 입찰 중인 물건 ${m.live.length}건을` : '를'} 모았어요.${med != null ? ` 낙찰가는 감정가 대비 중간 ${med}%.` : ''} ${m.right ? '양도 조건·되팔 곳도 함께 확인하세요. 법원 경매가 아닌 온비드 공매예요.' : '정품 여부·감정서·인수 방법도 함께 확인하세요.'}`;
-    const lede = (m.right ? `온비드 공매(체납 압류·파산 재산 등)에 나온 ${m.name}을(를) 모았어요. 법원 경매가 아닌 온비드 공매 물건이에요.` : `온비드 공매(세관 압수품·체납 압류품 등)에 나온 ${m.name}을(를) 모았어요.`)
+    const lede = (m.right ? `온비드 공매(체납 압류·파산 재산 등)에 나온 ${eulReul(m.name)} 모았어요. 법원 경매가 아닌 온비드 공매 물건이에요.` : `온비드 공매(세관 압수품·체납 압류품 등)에 나온 ${eulReul(m.name)} 모았어요.`)
       + (m.sold.length ? ` 공매24가 모은 낙찰 ${m.sold.length}건은 ${won(Math.min(...prices))}~${won(Math.max(...prices))}에 팔렸고${med != null ? `, 감정가 대비 중간값은 ${med}%예요` : '어요'}.` : ' 아직 쌓인 낙찰 결과는 없고, 결과가 나오는 대로 이 페이지에 자동으로 더해져요.')
       + (m.failN ? ` 지금까지 ${m.failN}건은 유찰됐어요.` : '');
     const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${esc(String(d.t || '').replace(/(^|\s)(미상|불상)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 26))}${d.bidders ? `<small>${d.bidders}명 입찰</small>` : ''}</td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td></tr>`).join('');
