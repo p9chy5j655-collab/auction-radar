@@ -2007,6 +2007,7 @@ ${it.lat ? `<button class="mini-btn" type="button" id="locBtn" data-lat="${it.la
 ${it.lowValue ? '' : '<!--AD:item_end-->'}
 ${similar.length ? `<section class="card-block no-pad-x"><h2 class="pad-x">비슷한 물건</h2><div class="scroller">${simCards}</div></section>` : ''}
 ${it._coll ? `<a class="coll-link" href="${esc(it._coll.href)}"><span>${esc(it._coll.name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
+${it._theme ? `<a class="coll-link" href="${esc(it._theme.href)}"><span>${esc(it._theme.name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
 ${!G && it.sd && it.sgg ? `<section class="card-block sub-area"><h2>${esc(it.sgg)} 새 공매 알림</h2><p class="muted small">이 동네에 새 물건이 올라오면 알려 드려요. 무료, 언제든 끌 수 있어요.</p><button type="button" class="btn-outline cond-alert" data-cond='${esc(JSON.stringify({ sggs: [`${SD_SHORT(it.sd)}|${it.sgg}`] }))}' data-label="${esc(it.sgg)} 새 공매">${esc(it.sgg)} 새 물건 알림 받기</button><p class="cond-msg" role="status" hidden></p></section>` : ''}
 ${it._area ? `<a class="coll-link" href="${esc(it._area.href)}"><span>${esc(it._area.name)} 모두 보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>` : ''}
 
@@ -2585,7 +2586,7 @@ async function main() {
   log(`공유 카드 대상 ${ogJobs.length}건`);
 
   const slim = listed.map((it) => {
-    const { plate, pnu, sgc, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, _area, spec, og, lowValue, ...rest } = it;
+    const { plate, pnu, sgc, evc, how, org, req, land, bld, url, prop, alc, key, addr, mod, stat, src, _thumbFile, _bigFile, big, _gallery, gallery, photos, dtl, _coll, _area, _theme, spec, og, lowValue, ...rest } = it;
     // fl: 조건 버튼용 표시 (jb=지분·토지만 등, dh=대항력 임차인 안내, yc=유치권, js=법정지상권). 공고 원문을 받은 물건만 fl이 있어요
     const rk = risksOf(it).map(([h]) => h);
     const jb = rk.some((h) => /공유지분|주의 단어/.test(h)) || undefined;
@@ -2677,7 +2678,7 @@ async function main() {
   // 정보성 가이드 10편 (/guides/). 원고는 content/guides/*.md 에 있어요.
   const guides = await buildGuides({ ROOT, DIST, SITE, ASSET_V });
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
-  for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); }
+  for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); it._theme = coll.themeOf ? coll.themeOf(it) : null; }
   setResBench(results);
   try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0, fails: 0, mkt: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; if (r.b && r.b.lbl) w.m6 = (w.m6 || 0) + 1; if (r.b && r.b.n < 10) w.small = (w.small || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}, 같은 시·도 6개월로 넓힘 ${w.m6 || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·시세가 훨씬 낮음 ${w.mkt}·근거 없음 ${w.none} · 자료 10건 미만 띠 ${w.small || 0}(오차 안내 표시)`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
 

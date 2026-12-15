@@ -592,8 +592,13 @@ ${foot}`);
     const q = bySlug.get(`${SD_SLUG[SD_SHORT(it.sd)]}-${T.key}`) || bySlug.get(`all-${T.key}`);
     return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 모아보기` } : null;
   };
+  // 12-15: 물건 상세에서 그 물건이 속한 주제 모아보기(오피스텔·농지·임야·국유재산·캠코 압류재산 등)로 가는 링크
+  const THEME_ORDER = ['officetel', 'farmland', 'forest', 'factory', 'apt-under-300m', 'state-property', 'public-property', 'kamco-seized'];
+  const themeMap = new Map();
+  for (const sl of THEME_ORDER) { const q = bySlug.get(sl); if (!q || !indexable(q)) continue; for (const it of q.list) if (it && it.id != null && !themeMap.has(it.id)) themeMap.set(it.id, q); }
+  const themeOf = (it) => { const q = themeMap.get(it.id); return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 ${q.n}건 모아보기` } : null; };
   const areaOf = (it) => { const sl = areaSlug[`${SD_SHORT(it.sd)}|${it.sgg}`]; const q = sl && bySlug.get(sl); return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 ${q.n}건` } : null; };
-  return { titles: TITLES, urls: ['c/', ...pages.filter((p) => indexable(p)).map((p) => `c/${p.slug}`), ...modelPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`), ...groupPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`)], count: written, collOf, areaOf,
+  return { themeOf, titles: TITLES, urls: ['c/', ...pages.filter((p) => indexable(p)).map((p) => `c/${p.slug}`), ...modelPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`), ...groupPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`)], count: written, collOf, areaOf,
     // 부동산 화면(/realestate)에 미리 그려 둘 모아보기 링크 (검색로봇이 스크립트 없이도 따라가게)
     reLinks: pages.filter((p) => p.kind === 're' && indexable(p)).map((p) => ({ href: `/c/${p.slug}`, name: p.name })) };
 }
