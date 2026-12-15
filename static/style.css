@@ -1536,6 +1536,15 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
 .g-sum{margin:14px 0 4px;padding:14px 16px;background:var(--soft);border-radius:12px}
 .g-sum b{display:block;font-size:14px;margin-bottom:6px;color:var(--ink)}
 .g-sum ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:16px;line-height:1.55;color:var(--ink)}
+.g-easy{margin:12px 0 0;padding:14px 16px;background:var(--hammer-soft);border-radius:12px;font-size:16px;line-height:1.6;color:var(--ink);word-break:keep-all}
+.g-easy b{display:block;font-size:13px;margin-bottom:4px;color:var(--hammer)}
+.g-terms{margin:10px 0 4px;padding:12px 16px;border:1px solid var(--line);border-radius:12px}
+.g-terms>b{display:block;font-size:14px;margin-bottom:2px;color:var(--ink)}
+.g-terms dl{margin:0}
+.g-terms div{padding:7px 0;border-bottom:1px solid var(--line)}
+.g-terms div:last-child{border-bottom:0}
+.g-terms dt{font-weight:800;font-size:15px;color:var(--ink)}
+.g-terms dd{margin:2px 0 0;font-size:14.5px;line-height:1.5;color:var(--ink-2);word-break:keep-all}
 .toc-fold{margin-top:10px}
 .toc-fold summary{cursor:pointer;font-size:14px;font-weight:700;padding:10px 0;min-height:44px;box-sizing:border-box}
 .glist-h{margin:22px 16px 8px;font-size:18px}

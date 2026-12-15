@@ -207,7 +207,11 @@ function detailPage(g, all, { SITE, ASSET_V }) {
   };
 
   const tocHtml = toc.length ? `<details class="toc-fold"><summary>목차 ${toc.length}개</summary><nav class="toc" aria-label="목차">${toc.map((s) => `<a href="#${s.id}">${esc(s.heading)}</a>`).join('')}</nav></details>` : '';
-  const sumHtml = g.summary.length ? `<section class="g-sum" aria-label="3줄 요약"><b>3줄 요약</b><ol>${g.summary.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>` : '';
+  const easyHtml = g.easy ? `<p class="g-easy"><b>한 줄로 말하면</b>${esc(g.easy)}</p>` : '';
+  const termsHtml = g.terms.length ? `<section class="g-terms" aria-label="이 글에 나오는 말"><b>이 글에 나오는 말</b><dl>${g.terms.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl></section>` : '';
+  // 본문 첫 절이 '먼저 이것만'·'순서 한눈에' 목록이면 3줄 요약은 겹치니 빼요(목록 카드에는 그대로 써요)
+  const hasKeyList = sections.length && /^(먼저 이것만|순서 한눈에)/.test(sections[0].heading);
+  const sumHtml = g.summary.length && !(g.easy && hasKeyList) ? `<section class="g-sum" aria-label="3줄 요약"><b>3줄 요약</b><ol>${g.summary.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>` : '';
 
   const body = [
     ...intro.map((b, i) => `<article class="article"${i === 0 ? ' id="intro"' : ''}>\n${b.html}\n</article>`),
@@ -228,7 +232,9 @@ ${topbar('..')}
 <header class="guide-hero">
 <p class="kicker">${g.level ? `${esc(g.level)} · ` : ''}${esc(g.category || '공매 가이드')} · 약 ${g.readMin}분${g.updated ? ` · ${esc(g.updated)} 기준` : ''}</p>
 <h1>${esc(g.title)}</h1>
+${easyHtml}
 ${sumHtml}
+${termsHtml}
 ${tocHtml}
 </header>
 
@@ -343,6 +349,8 @@ export async function buildGuides({ ROOT, DIST, SITE, ASSET_V }) {
       slug: String(meta.slug), title: String(meta.title || ''), description: String(meta.description || ''),
       order: Number(meta.order) || guides.length + 1, category: String(meta.category || ''),
       updated: String(meta.updated || ''), tags: meta.tags || [], body,
+      easy: String(meta.easy || ''),
+      terms: [meta.term1, meta.term2, meta.term3, meta.term4].filter(Boolean).map((x) => String(x).split('|')).filter((x) => x.length === 2 && x[0].trim() && x[1].trim()).map((x) => [x[0].trim(), x[1].trim()]),
       level: String(meta.level || ''), summary: [meta.summary1, meta.summary2, meta.summary3].filter(Boolean).map(String),
       // 읽는 시간: 한국어 1분에 약 500자
       readMin: Math.max(1, Math.round(body.replace(/\s|[#>*|`\-]/g, '').length / 500))
