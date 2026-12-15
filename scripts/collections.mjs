@@ -136,7 +136,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
     const FARM = /(^|[\s·/(])(전|답|과수원|농지)([\s·/)]|$)/;
     const EXTRA = [
       { slug: 'officetel', name: '오피스텔', h1: '오피스텔 공매', titleKw: '온비드 오피스텔 감정가·실거래가 비교',
-        match: (x) => isRe(x) && /오피스텔/.test(useOf(x)),
+        match: (x) => isRe(x) && (/오피스텔/.test(x.use || '') || (/오피스텔/.test(x.t || '') && !/근린|상가|점포|판매|사무소/.test(useOf(x)))),
         tip: '오피스텔은 주거용인지 업무용인지에 따라 세금과 대출이 달라져요. 관리비 체납이 있으면 낙찰자가 공용부분 관리비를 떠안을 수 있으니 관리사무소에 미리 물어보고, 같은 건물 최근 실거래가와 비교해 보세요.' },
       { slug: 'farmland', name: '농지(전·답)', h1: '농지 공매 (전·답·과수원)', titleKw: '온비드 전·답 땅 감정가·주변 시세',
         match: (x) => x.cat === 'land' && FARM.test(x.use || ''),
