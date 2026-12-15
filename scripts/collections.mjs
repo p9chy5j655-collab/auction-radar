@@ -393,7 +393,7 @@ ${foot}`;
       + (m.sold.length ? ` 공매24가 모은 낙찰 ${m.sold.length}건은 ${won(Math.min(...prices))}~${won(Math.max(...prices))}에 팔렸고${med != null ? `, 감정가 대비 중간값은 ${med}%예요` : '어요'}.` : ' 아직 쌓인 낙찰 결과는 없어요.')
       + (m.failN ? ` 지금까지 ${m.failN}건은 유찰됐어요.` : '')
       + (yrs.length ? ` 연식은 ${Math.min(...yrs)}~${Math.max(...yrs)}년식이에요.` : '');
-    const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${yearOf(d.t) ? `${yearOf(d.t)}년식` : '-'}<small>${esc(String(d.t || '').replace(/\s*(?:19|20)\d{2}년식.*$/, '').slice(0, 20))}${d.bidders ? ` · ${d.bidders}명 입찰` : ''}</small></td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td></tr>`).join('');
+    const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${yearOf(d.t) ? `${yearOf(d.t)}년식` : '-'}<small>${esc(String(d.t || '').replace(/\s*(?:19|20)\d{2}년식.*$/, '').replace(/(^|\s)(미상|불상)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20))}${d.bidders ? ` · ${d.bidders}명 입찰` : ''}</small></td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td></tr>`).join('');
     const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: '공매24', item: SITE ? `${SITE}/` : undefined },
       { '@type': 'ListItem', position: 2, name: '압류차 공매', item: SITE ? `${SITE}/c/goods-car` : undefined },
@@ -472,7 +472,7 @@ ${foot}`;
     const lede = (m.right ? `온비드 공매(체납 압류·파산 재산 등)에 나온 ${m.name}을(를) 모았어요. 법원 경매가 아닌 온비드 공매 물건이에요.` : `온비드 공매(세관 압수품·체납 압류품 등)에 나온 ${m.name}을(를) 모았어요.`)
       + (m.sold.length ? ` 공매24가 모은 낙찰 ${m.sold.length}건은 ${won(Math.min(...prices))}~${won(Math.max(...prices))}에 팔렸고${med != null ? `, 감정가 대비 중간값은 ${med}%예요` : '어요'}.` : ' 아직 쌓인 낙찰 결과는 없고, 결과가 나오는 대로 이 페이지에 자동으로 더해져요.')
       + (m.failN ? ` 지금까지 ${m.failN}건은 유찰됐어요.` : '');
-    const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${esc(String(d.t || '').slice(0, 26))}${d.bidders ? `<small>${d.bidders}명 입찰</small>` : ''}</td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td></tr>`).join('');
+    const rows = m.sold.slice(0, 30).map((d) => `<tr><td>${esc(String(d.d || '').slice(2).replace(/-/g, '.'))}</td><td>${esc(String(d.t || '').replace(/(^|\s)(미상|불상)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 26))}${d.bidders ? `<small>${d.bidders}명 입찰</small>` : ''}</td><td class="r"><b>${won(d.price)}</b>${d.rate ? `<small class="${d.rate > 100 ? 'up' : ''}">감정가의 ${d.rate}%</small>` : ''}</td></tr>`).join('');
     const parent = m.right ? ['모아보기', '/c/'] : m.gold ? ['금·귀금속 공매', '/c/goods-gold'] : ['명품 공매', '/c/goods-luxury'];
     const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: '공매24', item: SITE ? `${SITE}/` : undefined },
