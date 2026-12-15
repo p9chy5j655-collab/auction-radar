@@ -1407,13 +1407,14 @@ function reportPage(items, results, demo, updatedAt) {
   const ODD_SUBS = ['luxury', 'gold', 'elec', 'living', 'car', 'heavy'];
   const odd = wk(clean.filter((it) => ODD_SUBS.includes(it.sub) && it.rate >= 30), 5, (a, b) => (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || a.rate - b.rate);
   const fresh = clean.filter((it) => it.st && now - new Date(it.st).getTime() <= 7 * 864e5 && it.thumb && !half.includes(it) && !odd.includes(it)).sort((a, b) => String(b.st).localeCompare(String(a.st))).slice(0, 5);
-  const line = (it, i) => `${i + 1}. ${it.t} — 최저 ${won(it.min)} (감정가의 ${it.rate}%, ${it.fails ? `유찰 ${it.fails}회, ` : ''}마감 ${kdate(it.en)})`;
+  // 블로그에 붙여넣으면 물건마다 링크가 살아 있게 주소를 한 줄씩 붙여요(외부 링크·유입 경로)
+  const line = (it, i) => `${i + 1}. ${it.t} — 최저 ${won(it.min)} (감정가의 ${it.rate}%, ${it.fails ? `유찰 ${it.fails}회, ` : ''}마감 ${kdate(it.en)})${SITE ? `\n   ${SITE}/item/${encodeURI(it.id)}` : ''}`;
   const block = (title, list, extra) => list.length ? `<section class="card-block"><h2>${esc(title)}</h2><ol class="rank-list">${list.map((it) => `<li><a href="/item/${esc(it.id)}"><b>${esc(it.t)}</b><span>${esc([it.sd, it.sgg].filter(Boolean).join(' '))}${it.fails ? ` · 유찰 ${it.fails}회` : ''} · 마감 ${esc(kdate(it.en))}</span><span class="rl-price">최저 ${won(it.min)} <em>${extra(it)}</em></span></a></li>`).join('')}</ol></section>` : '';
   const text = [
     `[공매24] 이번 주 주목할 공매 (${week})`,
     ...(odd.length ? ['', '■ 이번 주 가장 신기한 공매 물건', ...odd.map(line)] : []),
     '', '■ 감정가 대비 가장 싼 부동산 TOP 5', ...half.map(line),
-    ...(cheap.length ? ['', '■ 주변 시세보다 싼 아파트·주택', ...cheap.map((it, i) => `${line(it, i)} · 시세의 ${it.mkt.ratio}%`)] : []),
+    ...(cheap.length ? ['', '■ 주변 시세보다 싼 아파트·주택', ...cheap.map((it, i) => line({ ...it, t: `${it.t} · 시세의 ${it.mkt.ratio}%` }, i))] : []),
     '', `데이터: 한국자산관리공사 온비드(${kdate(updatedAt)} 기준). 입찰 전 온비드 원문 공고를 꼭 확인하세요.`,
     SITE ? `자세히 보기: ${SITE}/report` : '',
     (() => { const ks = Object.keys(GUIDES); const k = ks[Math.floor(Date.now() / (7 * 864e5)) % ks.length]; return SITE ? `\n■ 이번 주 공매 학교: ${GUIDES[k]}\n${SITE}/guides/${k}` : ''; })()
@@ -1427,6 +1428,10 @@ function reportPage(items, results, demo, updatedAt) {
 <meta name="description" content="${esc(`${week} 온비드 공매 중 반값 아파트 등 감정가 대비 가장 싼 부동산 TOP 5와 시세보다 싼 아파트, 명품·금·중고차 같은 이색 공매 물건을 정리했어요.`)}">
 ${SITE ? `<link rel="canonical" href="${esc(SITE)}/report">` : ''}
 <meta property="og:title" content="${esc(week)} 온비드 반값·이색 공매 리포트">
+<meta property="og:description" content="7일 안에 마감하는 온비드 공매 중 감정가 대비 싼 부동산, 시세보다 싼 집, 명품·압류차 같은 이색 물건을 매주 골라요.">
+${SITE ? `<meta property="og:url" content="${esc(SITE)}/report">` : ''}
+<meta property="og:site_name" content="공매24">
+<meta property="og:type" content="article">
 <meta property="og:image" content="${SITE ? esc(SITE) + '/og.png' : 'og.png'}">
 <meta name="theme-color" content="#16181D">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -2333,6 +2338,9 @@ async function main() {
       try {
         let h = await fs.readFile(fp, 'utf8');
         h = h.replace('content="og.png"', `content="${SITE}/og.png"`);
+        // 블로그·카톡에 링크를 붙였을 때 미리보기 카드가 정본 주소·사이트 이름을 쓰게 해요
+        if (!/property="og:url"/.test(h)) h = h.replace(/(<meta property="og:image"[^>]*>)/i, `$1\n<meta property="og:url" content="${SITE}${pathname}">`);
+        if (!/property="og:site_name"/.test(h)) h = h.replace(/(<meta property="og:image"[^>]*>)/i, `$1\n<meta property="og:site_name" content="공매24">`);
         if (!/rel="canonical"/.test(h)) h = h.replace(/<title>/i, `<link rel="canonical" href="${SITE}${pathname}">\n<title>`);
         await fs.writeFile(fp, h);
       } catch (e) { /* 없는 파일 */ }
