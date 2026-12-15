@@ -111,6 +111,25 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       tip: '7일 안에 입찰이 끝나는 물건이에요. 온비드 입찰은 마감 시각까지 입찰서 제출과 입찰보증금(보통 최저가의 10%) 입금을 모두 끝내야 해요. 보증금은 가상계좌로 내는데 은행 이체 한도에 걸리는 경우가 많으니, 마감 전날까지 이체 한도와 공동·금융인증서를 미리 확인하세요. 마감이 가까운 물건이라고 서둘러 높게 쓰지 말고, 최대 입찰가를 먼저 정해 두세요.',
       kind: 're', typeKey: 'week', guide: 'onbid-deposit-refund', appHref: '/?tab=soon' });
   }
+  // 12-15: 캠코 압류재산 공매 — 매주 '캠코 압류재산 공매 N건' 기사가 나와 그 말로 찾는 사람이 들어올 입구예요.
+  // 지금 입찰 중이거나 7일 안에 입찰이 시작되는 압류재산만 모아요. 제목에는 실제로 센 건수와 가장 많은 입찰 기간을 써요.
+  {
+    const wk7 = now + 7 * 24 * 3600e3;
+    const kam = items.filter((it) => /압류재산/.test(it.prop || '') && it.en && new Date(it.en).getTime() > now && (!it.st || new Date(it.st).getTime() <= wk7) && !['right', 'stock'].includes(it.sub) && !it.lowValue && (it.min || 0) >= 1e4);
+    if (kam.filter(ok).length >= 5) {
+      const md = (d) => { const x = new Date(new Date(d).getTime() + 9 * 3600e3); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}`; };
+      const per = new Map();
+      for (const it of kam) { if (!it.st) continue; const k = `${md(it.st)}~${md(it.en)}`; per.set(k, (per.get(k) || 0) + 1); }
+      const topPer = [...per.entries()].sort((a, b) => b[1] - a[1])[0];
+      const n70 = kam.filter((it) => ok(it) && it.rate != null && it.rate <= 70).length;
+      pages.push({ slug: 'kamco-seized', name: '캠코 압류재산', h1: '캠코 압류재산 공매',
+        titleKw: [topPer ? `${topPer[0]} 입찰` : '', n70 ? `감정가 70% 이하 ${n70.toLocaleString('ko-KR')}건` : ''].filter(Boolean).join(' · ') || '온비드 압류재산 시세 비교',
+        list: kam, res: [], sortSoon: true,
+        extra: ' 한국자산관리공사(캠코)가 세금 체납으로 압류한 재산을 온비드에서 파는 물건만 모았어요.',
+        tip: '압류재산 공매는 캠코가 체납 세금을 받으려고 파는 물건이에요. 유찰되면 다음 주에 최초 매각예정가의 10%씩 내려가 최대 50%까지 낮아져요. 낙찰받아도 점유자를 내보내는 일(명도)은 낙찰자가 직접 해야 하고, 잔금 전에 체납자가 세금을 내면 매각이 취소될 수 있어요. 입찰보증금은 보통 최저 입찰가의 10%예요.',
+        kind: 're', typeKey: 'kamco', appHref: '/?tab=soon' });
+    }
+  }
   // '경매'로 찾는 사람을 위한 제목 (실제 물건은 온비드 공매라고 분명히 밝혀요. 법원경매는 공식 API가 없어 다루지 않아요)
   const AUCTION_KW = {
     'goods-car': { h1: '자동차 공매·압류차 경매', titleKw: '중고차 경매 감정가·실제 낙찰가 비교', guide: 'seized-car-auction' },
@@ -302,7 +321,7 @@ ${bandSrc.length ? `<h3 class="coll-sub">${good.length ? '지금 진행 중인 �
     const rel2 = p.typeKey === 'car' && carSd.length ? carSd : p.kind === 'area' ? pages.filter((q) => q.kind === 'area' && q.sd === p.sd && q.slug !== p.slug).slice(0, 24) : p.typeKey === 'half' ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-half`)).filter(Boolean)
       : p.kind === 're' && RE_TYPES.some((T) => T.key === p.typeKey)
       ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-${p.typeKey}`)).filter(Boolean).slice(0, 18)
-      : pages.filter((q) => q.kind === p.kind && q.slug !== p.slug && !q.sd && (!p.sd || q.typeKey === p.typeKey || ['re-half', 're-fail3', 're-new', 'home-under-100m', 'closing-week'].includes(q.slug))).slice(0, 12);
+      : pages.filter((q) => q.kind === p.kind && q.slug !== p.slug && !q.sd && (!p.sd || q.typeKey === p.typeKey || ['re-half', 're-fail3', 're-new', 'home-under-100m', 'closing-week', 'kamco-seized'].includes(q.slug))).slice(0, 12);
     const relHtml = (arr) => arr.map((q) => `<a class="chip" href="/c/${esc(q.slug)}">${esc(q.name)}</a>`).join('');
     // 시군구 분포 (부동산 지역 페이지)
     const sggCount = {};
@@ -508,7 +527,7 @@ ${foot}`;
   console.log(`[build] 브랜드·귀금속 낙찰가 페이지 ${groupPages.length}개: ${groupPages.map((m) => `${m.name}(${m.sold.length}/${m.live.length})`).join(', ')}`);
   // 모아보기 첫 페이지
   const gPages = pages.filter((p) => p.kind === 'goods').sort((a, b) => (b.slug === 'goods-under-1m') - (a.slug === 'goods-under-1m'));
-  const special = pages.filter((p) => p.slug.startsWith('all-') || ['home-under-100m', 're-half', 're-fail3', 're-new', 'closing-week'].includes(p.slug));
+  const special = pages.filter((p) => p.slug.startsWith('all-') || ['home-under-100m', 're-half', 're-fail3', 're-new', 'closing-week', 'kamco-seized'].includes(p.slug));
   // 동산 묶음에 소액 모음도 함께 보여요
   const table = SD_ORDER.filter((sd) => RE_TYPES.some((T) => bySlug.has(`${SD_SLUG[sd]}-${T.key}`))).map((sd) => `<tr><th>${esc(SD_LABEL[sd] || sd)}</th>${RE_TYPES.map((T) => { const q = bySlug.get(`${SD_SLUG[sd]}-${T.key}`); return `<td>${q ? `<a href="/c/${esc(q.slug)}">${q.n}</a>` : '-'}</td>`; }).join('')}</tr>`).join('');
   const hub = { slug: 'index', title: '무료 경매·공매 물건 모아보기 — 온비드 반값 아파트·토지·상가·압류차·명품·금', bar: '모아보기' };
