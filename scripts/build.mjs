@@ -234,6 +234,8 @@ function friendlyTitle(r, cat, land, bld) {
   let t = friendlyTitle0(r, cat, land, bld);
   // 동산 제목 앞의 '대전지방국세청 보관' 같은 보관 기관은 빼요 (보관 장소는 상세에 따로 나와요)
   if (cat === 'goods') { const t2 = String(t).replace(/^\S*(국세청|세무서|경찰서|검찰청|세관|구청|시청|군청|도청)\s*보관\s*/, '').trim(); if (t2.length >= 2) t = t2; }
+  // 온비드가 제조사·모델 칸에 '미상'을 넣으면 '미상 반지 미상'처럼 제목 앞뒤에 붙어 나왔어요(첫 화면·모아보기·상세 제목, 12-15 점검) → 따로 떨어진 '미상·불상'은 빼요
+  if (cat === 'goods' || cat === 'car') { const t3 = String(t).replace(/(^|\s)(미상|불상)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim(); if (t3.length >= 2) t = t3; }
   const w = String(t).split(' ');
   return normTitle(w.filter((x, i) => !(i > 0 && x.length >= 2 && (w[i - 1] === x || (w[i - 1].endsWith(x) && w[i - 1].length > x.length && /[가-힣]$/.test(x))))).join(' '));
 }
@@ -1731,6 +1733,36 @@ ${d.cond ? `<details class="nt-more"><summary>입찰 조건 전체 보기</summa
 <button class="ns-more" type="button" id="nsMore" aria-expanded="false" aria-controls="nsBody" hidden><span>공고 내용 펼쳐보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 </section>`;
 }
+// 상세 페이지 제목·설명. 검색 결과에 그대로 나가요.
+// 검색어 순서: '현대 스타렉스 2007년식 중고차 공매 - 최저 100만원 (감정가의 70%)'
+// 차량은 '중고차 공매', 나머지는 '공매'로 검색 수요에 맞춰요.
+function itemTitle(it) {
+  const isCar = isCarIt(it);
+  const kwT = /공매/.test(it.t) ? it.t : (isCar ? `${it.t} 중고차 공매` : `${it.t} 공매`);
+  return it.min ? `${kwT} - 최저 ${won(it.min)}${it.rate && it.rate < 100 ? ` (감정가의 ${it.rate}%${it.rate <= 50 ? ', 반값' : ''})` : ''}` : `${kwT} (최저가 비공개)`;
+}
+function itemDesc(it) {
+  const isCar = isCarIt(it);
+  const region = [it.sd, it.sgg, it.emd].filter(Boolean).join(' ');
+  return `온비드 ${region} ${isCar ? '중고차' : CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}${it.fails ? `, 유찰 ${it.fails}회` : ''}, 입찰 마감 ${kdate(it.en)}.${descBand(it)}`;
+}
+const mngNo = (it) => String(it.id || '').split('_')[0];
+// 검색에 여는 물건끼리 제목·설명이 똑같으면 구글이 '중복 페이지'로 묶어 버려요(12-15 점검: 제목 15묶음·설명 200묶음).
+// 겹치는 것만 골라 표시해 두면 itemPage가 물건관리번호를 붙여요.
+function dupMark(items) {
+  const open = items.filter((it) => !it.lowValue);
+  const byT = new Map(); const byD = new Map();
+  for (const it of open) {
+    const t = itemTitle(it); byT.set(t, (byT.get(t) || 0) + 1);
+    const d = itemDesc(it); byD.set(d, (byD.get(d) || 0) + 1);
+  }
+  let nt = 0, nd = 0;
+  for (const it of open) {
+    if (byT.get(itemTitle(it)) > 1) { it._dupT = true; nt++; }
+    if (byD.get(itemDesc(it)) > 1) { it._dupD = true; nd++; }
+  }
+  return { nt, nd };
+}
 function itemPage(it, trades, similar, demo, updatedAt) {
   const risks = risksOf(it);
   const G = it.cat === 'goods' || it.cat === 'car';
@@ -1740,9 +1772,9 @@ function itemPage(it, trades, similar, demo, updatedAt) {
   const region = [it.sd, it.sgg, it.emd].filter(Boolean).join(' ');
   // 검색어 순서: '현대 스타렉스 2007년식 중고차 공매 - 최저 100만원 (감정가의 70%)'
   // 차량은 '중고차 공매', 나머지는 '공매'로 검색 수요에 맞춰요.
-  const kwT = /공매/.test(it.t) ? it.t : (isCar ? `${it.t} 중고차 공매` : `${it.t} 공매`);
-  const title = it.min ? `${kwT} - 최저 ${won(it.min)}${it.rate && it.rate < 100 ? ` (감정가의 ${it.rate}%${it.rate <= 50 ? ', 반값' : ''})` : ''}` : `${kwT} (최저가 비공개)`;
-  const desc = `온비드 ${region} ${isCar ? '중고차' : CAT_NAME[it.cat]} 공매 물건. 감정가 ${won(it.appr)}, 최저입찰가 ${won(it.min)}${it.fails ? `, 유찰 ${it.fails}회` : ''}, 입찰 마감 ${kdate(it.en)}.${descBand(it)}`;
+  // 같은 제목·설명이 여러 물건에 겹치면(같은 단지의 다른 필지·호실 등) 물건관리번호를 붙여 구별해요 (아래 dupMark 참고)
+  const title = itemTitle(it) + (it._dupT ? ` (물건 ${mngNo(it)})` : '');
+  const desc = itemDesc(it) + (it._dupD ? ` 물건관리번호 ${mngNo(it)}.` : '');
   // 정본 URL은 확장자 없는 주소예요 (Cloudflare Pages가 .html → 확장자 없음으로 308 이동)
   const canonical = SITE ? `${SITE}/item/${it.id}` : '';
   // 물건 사진(대표 1장 + 갤러리). 사진이 없으면 대체 화면만 보여주고 사진 출처 캡션은 넣지 않아요.
@@ -1778,7 +1810,7 @@ ${it.og ? '<meta property="og:image:width" content="1200"><meta property="og:ima
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-192.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.onload=null;this.media='all'"><noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"></noscript>
 <link rel="stylesheet" href="../style.css?v=${ASSET_V}">
 </head>
 <body class="item-page">
@@ -2641,6 +2673,7 @@ async function main() {
   setResBench(results);
   try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0, fails: 0, mkt: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; if (r.b && r.b.lbl) w.m6 = (w.m6 || 0) + 1; if (r.b && r.b.n < 10) w.small = (w.small || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}, 같은 시·도 6개월로 넓힘 ${w.m6 || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·시세가 훨씬 낮음 ${w.mkt}·근거 없음 ${w.none} · 자료 10건 미만 띠 ${w.small || 0}(오차 안내 표시)`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
 
+  try { const dm = dupMark(items); log(`상세 제목·설명 겹침 구별: 제목 ${dm.nt}건·설명 ${dm.nd}건에 물건관리번호를 붙임`); } catch (e) { log('제목 겹침 점검 건너뜀', e.message); }
   for (const it of items) {
     const Gx = it.cat === 'goods' || it.cat === 'car';
     const same = (s) => s.id !== it.id && s.cat === it.cat && !s.trap && (!Gx || s.sub === it.sub);

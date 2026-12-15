@@ -32,7 +32,7 @@ const SUB_NAME = { gold: '금·귀금속', luxury: '명품·시계', elec: '전�
 function readableName(a, what) {
   const raw = String(a.t ?? '').replace(/\s+/g, ' ').trim();
   const masked = /\*{2,}/.test(raw);
-  const cleaned = raw.replace(/\*{2,}/g, ' ').replace(/\s+/g, ' ').trim();
+  const cleaned = raw.replace(/\*{2,}/g, ' ').replace(/(^|\s)(미상|불상)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
   const broken = !cleaned || /^(undefined|null)$/i.test(cleaned);
   if (!masked && !broken && cleaned.length >= 2) return cleaned;
   const kind = String(a.u || what || '물건').replace(/\s+/g, ' ').trim();

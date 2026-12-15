@@ -1456,14 +1456,25 @@
     }).catch(function () { /* 결과 파일이 없으면 넘어가요 */ });
   }
   var getJson = function (u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
-  var full = getJson('data/items.json');
+  // 전체 목록(items.json, 약 1.8MB)은 첫 화면을 다 그린 뒤에 받아요.
+  // 예전엔 첫 화면 데이터와 동시에 받아서 휴대폰에서 첫 화면 데이터가 늦게 도착했어요(2026-12-15 점검).
+  var fullP = null;
+  var getFull = function () { return fullP || (fullP = getJson('data/items.json')); };
+  // 사용자가 먼저 화면을 만지면 바로, 아니면 화면이 한가해질 때(늦어도 2.5초 안) 실행해요
+  var afterFirstPaint = function (fn) {
+    var done = false;
+    var evs = ['pointerdown', 'keydown', 'scroll'];
+    var go = function () { if (done) return; done = true; evs.forEach(function (ev) { window.removeEventListener(ev, go, true); }); fn(); };
+    evs.forEach(function (ev) { window.addEventListener(ev, go, { capture: true, passive: true }); });
+    if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 1200);
+  };
   // 구경 화면은 가벼운 첫 화면 데이터로 먼저 그리고, 전체 목록은 받아지는 대로 바꿔요
-  var first = MODE === 'goods' ? getJson('data/home.json').catch(function () { return full; }) : full;
+  var first = MODE === 'goods' ? getJson('data/home.json').catch(function () { return getFull(); }) : getFull();
   first.then(function (d) {
     if (d.stats) homeStats = d.stats;
     setData(d);
     renderStatic(); render(); initAfford();
-    if (d.partial) full.then(function (fd) {
+    if (d.partial) afterFirstPaint(function () { getFull().then(function (fd) {
       var keepPick = shownPickId;
       setData(fd);
       checkSold();
@@ -1472,7 +1483,7 @@
       // 전체 목록이 오면 부동산 진열과 카드도 다시 채워요 (첫 화면 데이터에 없던 물건 반영)
       var closing2 = data.items.filter(function (i) { return hoursLeft(i) <= 48 && hoursLeft(i) > 0; });
       renderShelves(closing2); var rd = document.getElementById('reDeals'); if (rd) rd.hidden = true; renderDeals();
-    }).catch(function () { /* 전체 목록을 못 받아도 첫 화면은 그대로 */ });
+    }).catch(function () { /* 전체 목록을 못 받아도 첫 화면은 그대로 */ }); });
     else {
       checkSold();
     }

@@ -31,7 +31,8 @@ const SD_SLUG = { 서울: 'seoul', 부산: 'busan', 대구: 'daegu', 인천: 'in
 const readableName = (a, what) => {
   const raw = String(a.t ?? '').replace(/\s+/g, ' ').trim();
   const masked = /\*{2,}/.test(raw);
-  const cleaned = raw.replace(/\*{2,}/g, ' ').replace(/\s+/g, ' ').trim();
+  // '미상 반지 미상'처럼 제조사·모델 칸의 '미상·불상'이 이름 앞뒤에 붙은 것도 빼요(12-15)
+  const cleaned = raw.replace(/\*{2,}/g, ' ').replace(/(^|\s)(미상|불상)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
   const broken = !cleaned || /^(undefined|null)$/i.test(cleaned);
   if (!masked && !broken && cleaned.length >= 2) return cleaned;
   const kind = String(a.u || what || '물건').replace(/\s+/g, ' ').trim();
@@ -130,7 +131,7 @@ export async function onRequest(context) {
 <meta name="description" content="${esc(desc)}"><meta name="robots" content="${index ? 'index,follow' : 'noindex,follow'}"><link rel="canonical" href="https://gongmae24.com/item/${esc(encodeURIComponent(raw))}">
 <meta property="og:title" content="${esc(t)} · ${won_ ? `${esc(won(won_))}에 낙찰` : '마감된 공매'}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="https://gongmae24.com/og.png">
 <meta name="theme-color" content="#F3EFE7"><link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.onload=null;this.media='all'"><noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"></noscript>
 <link rel="stylesheet" href="/style.css">
 </head><body class="item-page closed-page">
 <div class="app">

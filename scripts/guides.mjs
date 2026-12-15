@@ -165,7 +165,7 @@ const head = ({ title, desc, canonical, SITE, ASSET_V, up = '..', type = 'articl
 <link rel="icon" href="${up}/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${up}/icon-192.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.onload=null;this.media='all'"><noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"></noscript>
 <link rel="stylesheet" href="${up}/style.css${ASSET_V ? `?v=${ASSET_V}` : ''}">
 ${extra}</head>`;
 
