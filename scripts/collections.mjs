@@ -130,6 +130,38 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
         kind: 're', typeKey: 'kamco', appHref: '/?tab=soon' });
     }
   }
+  // 12-15: 사람들이 실제로 찾는 말에 맞춘 입구를 더 열어요. 진행 중 물건이 5건 이상일 때만 만들어서 얇은 페이지는 생기지 않아요.
+  {
+    const useOf = (x) => `${x.use || ''} ${x.t || ''}`;
+    const FARM = /(^|[\s·/(])(전|답|과수원|농지)([\s·/)]|$)/;
+    const EXTRA = [
+      { slug: 'officetel', name: '오피스텔', h1: '오피스텔 공매', titleKw: '온비드 오피스텔 감정가·실거래가 비교',
+        match: (x) => isRe(x) && /오피스텔/.test(useOf(x)),
+        tip: '오피스텔은 주거용인지 업무용인지에 따라 세금과 대출이 달라져요. 관리비 체납이 있으면 낙찰자가 공용부분 관리비를 떠안을 수 있으니 관리사무소에 미리 물어보고, 같은 건물 최근 실거래가와 비교해 보세요.' },
+      { slug: 'farmland', name: '농지(전·답)', h1: '농지 공매 (전·답·과수원)', titleKw: '온비드 전·답 땅 감정가·주변 시세',
+        match: (x) => x.cat === 'land' && FARM.test(x.use || ''),
+        tip: '농지(전·답·과수원)는 낙찰 뒤 농지취득자격증명(농취증)을 받아야 소유권을 넘겨받을 수 있어요. 농취증을 못 받으면 보증금을 잃을 수 있으니 입찰 전에 시·군·구청에 발급 가능한지 먼저 물어보세요.' },
+      { slug: 'forest', name: '임야', h1: '임야 공매', titleKw: '온비드 산·임야 감정가·주변 시세',
+        match: (x) => x.cat === 'land' && /임야/.test(x.use || ''),
+        tip: '임야는 값이 싸 보여도 도로가 없거나 개발이 막힌 땅(보전산지)이 많아요. 토지이음(eum.go.kr)에서 지번으로 용도지역과 산지 구분을 먼저 보고, 지분 매각인지도 공고문에서 확인하세요.' },
+      { slug: 'factory', name: '공장·창고', h1: '공장·창고 공매', titleKw: '온비드 공장·창고 감정가·주변 시세',
+        match: (x) => isRe(x) && /공장|창고/.test(useOf(x)),
+        tip: '공장과 창고는 기계·설비가 함께 팔리는지, 따로 남아 있는지부터 공고문에서 확인하세요. 진입도로 폭, 전기 용량, 업종 제한이 쓸모를 크게 좌우해요.' },
+      { slug: 'apt-under-300m', name: '3억 이하 아파트', h1: '3억 이하 아파트 공매', titleKw: '소액 아파트 온비드 실거래가 비교',
+        match: (x) => RE_TYPES[0].test(x) && x.min && x.min <= 3e8,
+        tip: RE_TYPES[0].tip },
+      { slug: 'state-property', name: '국유재산', h1: '국유재산 공매 (나라 땅·건물)', titleKw: '온비드 국유지·국유 건물 매각 정리', prop: /국유/,
+        tip: '국유재산은 나라가 갖고 있지만 쓰지 않는 땅과 건물을 파는 거예요. 압류재산과 달리 체납자가 없어 매각이 취소되는 일이 드물어요. 입찰보증금은 보통 최저 입찰가의 5%이고, 매각 대금을 나눠 낼 수 있는 경우도 있으니 공고문을 확인하세요.' },
+      { slug: 'public-property', name: '지자체 공유재산', h1: '공유재산 공매 (시·군·구 땅·건물)', titleKw: '지자체가 파는 땅·건물 온비드 매각', prop: /공유/,
+        tip: '공유재산은 시·군·구 같은 지방자치단체가 쓰지 않는 땅과 건물을 파는 거예요. 지자체마다 보증금 비율과 대금 납부 기한이 다르니 공고문에서 먼저 확인하세요.' }
+    ];
+    for (const E of EXTRA) {
+      const m = E.prop ? (x) => E.prop.test(x.prop || '') && !['right', 'stock'].includes(x.sub) && !x.lowValue : E.match;
+      const list = items.filter(m);
+      if (list.filter(ok).length < 5) continue;
+      pages.push({ match: E.prop ? undefined : E.match, statIdx: !E.prop, slug: E.slug, name: E.name, h1: E.h1, titleKw: E.titleKw, list, res: [], tip: E.tip, kind: 're', typeKey: E.slug, hubSpecial: true, appHref: '/realestate' });
+    }
+  }
   // '경매'로 찾는 사람을 위한 제목 (실제 물건은 온비드 공매라고 분명히 밝혀요. 법원경매는 공식 API가 없어 다루지 않아요)
   const AUCTION_KW = {
     'goods-car': { h1: '자동차 공매·압류차 경매', titleKw: '중고차 경매 감정가·실제 낙찰가 비교', guide: 'seized-car-auction' },
@@ -321,7 +353,7 @@ ${bandSrc.length ? `<h3 class="coll-sub">${good.length ? '지금 진행 중인 �
     const rel2 = p.typeKey === 'car' && carSd.length ? carSd : p.kind === 'area' ? pages.filter((q) => q.kind === 'area' && q.sd === p.sd && q.slug !== p.slug).slice(0, 24) : p.typeKey === 'half' ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-half`)).filter(Boolean)
       : p.kind === 're' && RE_TYPES.some((T) => T.key === p.typeKey)
       ? SD_ORDER.filter((sd) => sd !== p.sd).map((sd) => bySlug.get(`${SD_SLUG[sd]}-${p.typeKey}`)).filter(Boolean).slice(0, 18)
-      : pages.filter((q) => q.kind === p.kind && q.slug !== p.slug && !q.sd && (!p.sd || q.typeKey === p.typeKey || ['re-half', 're-fail3', 're-new', 'home-under-100m', 'closing-week', 'kamco-seized'].includes(q.slug))).slice(0, 12);
+      : pages.filter((q) => q.kind === p.kind && q.slug !== p.slug && !q.sd && (!p.sd || q.typeKey === p.typeKey || q.hubSpecial || ['re-half', 're-fail3', 're-new', 'home-under-100m', 'closing-week', 'kamco-seized'].includes(q.slug))).slice(0, 16);
     const relHtml = (arr) => arr.map((q) => `<a class="chip" href="/c/${esc(q.slug)}">${esc(q.name)}</a>`).join('');
     // 시군구 분포 (부동산 지역 페이지)
     const sggCount = {};
@@ -527,7 +559,7 @@ ${foot}`;
   console.log(`[build] 브랜드·귀금속 낙찰가 페이지 ${groupPages.length}개: ${groupPages.map((m) => `${m.name}(${m.sold.length}/${m.live.length})`).join(', ')}`);
   // 모아보기 첫 페이지
   const gPages = pages.filter((p) => p.kind === 'goods').sort((a, b) => (b.slug === 'goods-under-1m') - (a.slug === 'goods-under-1m'));
-  const special = pages.filter((p) => p.slug.startsWith('all-') || ['home-under-100m', 're-half', 're-fail3', 're-new', 'closing-week', 'kamco-seized'].includes(p.slug));
+  const special = pages.filter((p) => p.slug.startsWith('all-') || p.hubSpecial || ['home-under-100m', 're-half', 're-fail3', 're-new', 'closing-week', 'kamco-seized'].includes(p.slug));
   // 동산 묶음에 소액 모음도 함께 보여요
   const table = SD_ORDER.filter((sd) => RE_TYPES.some((T) => bySlug.has(`${SD_SLUG[sd]}-${T.key}`))).map((sd) => `<tr><th>${esc(SD_LABEL[sd] || sd)}</th>${RE_TYPES.map((T) => { const q = bySlug.get(`${SD_SLUG[sd]}-${T.key}`); return `<td>${q ? `<a href="/c/${esc(q.slug)}">${q.n}</a>` : '-'}</td>`; }).join('')}</tr>`).join('');
   const hub = { slug: 'index', title: '무료 경매·공매 물건 모아보기 — 온비드 반값 아파트·토지·상가·압류차·명품·금', bar: '모아보기' };
