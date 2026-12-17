@@ -213,6 +213,13 @@ function detailPage(g, all, { SITE, ASSET_V }) {
   const hasKeyList = sections.length && /^(먼저 이것만|순서 한눈에)/.test(sections[0].heading);
   const sumHtml = g.summary.length && !(g.easy && hasKeyList) ? `<section class="g-sum" aria-label="3줄 요약"><b>3줄 요약</b><ol>${g.summary.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>` : '';
 
+  // 왕초보 가이드북과 같은 양식의 그림 카드(수달·강아지). scripts/guide_cards.py 로 만들어요.
+  const cardsHtml = g.cards ? `<section class="gcards" aria-label="그림 카드로 보기">
+<div class="gcards-head"><b>그림 카드로 먼저 보기</b><a href="/guides/cards/${g.slug}.pdf" download="공매24-${g.slug}.pdf">PDF 받기 ↓</a></div>
+<div class="gcards-row">${[1, 2, 3, 4].map((n) => `<a href="/guides/cards/${g.slug}-${n}.webp" target="_blank" rel="noopener"><img src="/guides/cards/${g.slug}-${n}.webp" alt="${esc(g.title)} 그림 카드 ${n}" width="1080" height="1350" loading="${n === 1 ? 'eager' : 'lazy'}" decoding="async"></a>`).join('')}</div>
+<p class="gcards-tip">옆으로 넘겨 보세요. 누르면 크게 보여요.</p>
+</section>` : '';
+
   const body = [
     ...intro.map((b, i) => `<article class="article"${i === 0 ? ' id="intro"' : ''}>\n${b.html}\n</article>`),
     ...sections.map((s) => `<article class="article">\n<h2 id="${s.id}">${esc(s.heading)}</h2>\n${s.html}\n</article>`)
@@ -237,6 +244,8 @@ ${sumHtml}
 ${termsHtml}
 ${tocHtml}
 </header>
+
+${cardsHtml}
 
 ${body}
 
@@ -345,8 +354,10 @@ export async function buildGuides({ ROOT, DIST, SITE, ASSET_V }) {
     const raw = await fs.readFile(path.join(SRC, f), 'utf8');
     const { meta, body } = parseFront(raw);
     if (!meta.slug) continue;
+    let cards = false;
+    try { await fs.access(path.join(ROOT, 'static', 'guides', 'cards', `${meta.slug}-4.webp`)); cards = true; } catch {}
     guides.push({
-      slug: String(meta.slug), title: String(meta.title || ''), description: String(meta.description || ''),
+      cards, slug: String(meta.slug), title: String(meta.title || ''), description: String(meta.description || ''),
       order: Number(meta.order) || guides.length + 1, category: String(meta.category || ''),
       updated: String(meta.updated || ''), tags: meta.tags || [], body,
       easy: String(meta.easy || ''),

@@ -1626,3 +1626,15 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
 .coll-bands div{display:grid;grid-template-columns:104px 1fr 44px;align-items:center;gap:8px;font-size:13px}
 .coll-bands i{display:block;height:10px;border-radius:5px;background:var(--ink)}
 .coll-bands b{text-align:right;font-weight:800}
+
+/* ===== 가이드 그림 카드(수달·강아지, 왕초보 가이드북 양식) ===== */
+.gcards{margin:14px 0 4px;padding:0 0 0 16px}
+.gcards-head{display:flex;align-items:center;justify-content:space-between;padding-right:16px;margin-bottom:10px}
+.gcards-head b{font-size:16px;font-weight:850;letter-spacing:-.02em}
+.gcards-head a{display:inline-flex;align-items:center;min-height:36px;padding:0 13px;border-radius:10px;background:var(--ink);color:#fff;font-size:13px;font-weight:800;text-decoration:none}
+.gcards-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px 6px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.gcards-row::-webkit-scrollbar{display:none}
+.gcards-row a{flex:none;width:72%;max-width:300px;scroll-snap-align:start;border-radius:14px;overflow:hidden;border:1px solid var(--line,#E2DCCF);background:#F6EEE2}
+.gcards-row img{display:block;width:100%;height:auto;aspect-ratio:1080/1350}
+.gcards-tip{margin:6px 16px 0 0;font-size:12.5px;color:var(--muted)}
+@media (min-width:768px){.gcards{padding-left:24px}.gcards-row a{width:240px}}
