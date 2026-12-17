@@ -2706,6 +2706,11 @@ async function main() {
           h = h.replace(/<a href="\/about">사이트 소개·문의<\/a>/g, '<a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a>');
           h = h.replace(/<a href="\/about">About · Contact<\/a>/g, '<a href="/about">About</a> · <a href="/contact">Contact</a>');
         }
+        // 푸터에 이용약관·개인정보처리방침 링크가 빠진 페이지는 문의 링크 뒤에 붙여요 (애드센스 심사: 모든 화면에서 정책 페이지로 가기)
+        if (h.includes('<a href="/contact">문의·삭제 요청</a>') && (!h.includes('href="/terms"') || !h.includes('href="/privacy"'))) {
+          const add = (h.includes('href="/terms"') ? '' : ' · <a href="/terms">이용약관·면책</a>') + (h.includes('href="/privacy"') ? '' : ' · <a href="/privacy">개인정보처리방침</a>');
+          h = h.replace('<a href="/contact">문의·삭제 요청</a>', '<a href="/contact">문의·삭제 요청</a>' + add);
+        }
         // 오른쪽 위 언어 바꾸기 버튼 (모든 페이지)
         if (!h.includes('/lang.js')) h = h.replace(/<\/body>/i, `<script src="/lang.js?v=${ASSET_V}" defer></script>\n</body>`);
         // 의견·요청 보내기 버튼과 '도움이 됐나요?' (모든 페이지)

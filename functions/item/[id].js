@@ -155,7 +155,7 @@ ${SD_SLUG[SD_SHORT(sd)] ? `<a class="btn-outline" href="/results/${SD_SLUG[SD_SH
 <a class="btn-outline" href="/results">낙찰 결과 전체 (달별·지역별)</a>
 </div>
 </section>
-<p class="disclaimer">결과는 공개 자료를 정리한 참고 정보예요. 정확한 내용은 온비드에서 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a></p>
+<p class="disclaimer">결과는 공개 자료를 정리한 참고 정보예요. 정확한 내용은 온비드에서 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
 <p class="src-note">데이터 출처: 공공데이터포털(data.go.kr) · 한국자산관리공사(캠코) 온비드 OpenAPI · 국토교통부 실거래가 공개자료<br>물건 사진 출처: 한국자산관리공사 온비드(onbid.co.kr) 공고 원문</p>
 </div>
 <script>

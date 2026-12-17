@@ -13,7 +13,7 @@ export async function loadAds(ROOT) {
   } catch { return { client: '', enabled: false, slots: {} }; }
 }
 export function adHead(ads) {
-  return ads.client ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads.client}" crossorigin="anonymous"></script>` : '';
+  return ads.client ? `<meta name="google-adsense-account" content="${ads.client}">\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads.client}" crossorigin="anonymous"></script>` : '';
 }
 export function adsTxt(ads) {
   return ads.client ? `google.com, ${ads.client.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n` : '';
