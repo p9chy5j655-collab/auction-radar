@@ -90,7 +90,9 @@
     ['nojb', '지분 아닌 것만', function (i) { return !i.jb; }, 're'],
     ['safe', '위험 신호 없음', function (i) { return !i.risk && !lowball(i); }]
   ];
-  function fltDefs() { return FLT.filter(function (f) { return (!f[3] || f[3] === MODE) && (!f[4] || f[4]()); }); }
+  // 초보자에게 조건 버튼이 너무 많지 않게 3개만 바로 보여요. 나머지(새로 나옴·위험 신호 없음 등)는 '필터' 안에 있어요.
+  var FLT_MAIN = { goods: ['half', 'soon', 'u1m'], re: ['half', 'u1e', 'f3'] };
+  function fltDefs() { var keep = FLT_MAIN[MODE] || []; return FLT.filter(function (f) { return (!f[3] || f[3] === MODE) && (!f[4] || f[4]()) && (keep.indexOf(f[0]) !== -1 || st.flt[f[0]]); }); }
   function passFlt(it, extra) {
     for (var k in st.flt) if (st.flt[k]) { var d = FLT.filter(function (f) { return f[0] === k; })[0]; if (d && !d[2](it)) return false; }
     if (extra) { var e = FLT.filter(function (f) { return f[0] === extra; })[0]; if (e && !e[2](it)) return false; }
@@ -874,7 +876,7 @@
       sh.list = out; return sh;
     }).filter(function (sh) { return sh.list.length >= 2; });
     pageSeen = { id: seenId, name: seenName };
-    var SHOW = 3;
+    var SHOW = MODE === 'goods' ? 2 : 3; // 첫 화면은 진열대 2줄만, 나머지는 '모음 더 보기'
     if (shelves.length > SHOW) {
       $('shelves').innerHTML = shelves.slice(0, SHOW).map(shelfHtml).join('') +
         '<div id="moreShelves" hidden>' + shelves.slice(SHOW).map(shelfHtml).join('') + '</div>' +

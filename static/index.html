@@ -87,11 +87,6 @@
 <section class="shelf-zone" aria-label="테마별 물건">
 <div id="shelves"></div>
 </section>
-<section class="showcase" aria-label="지금 공매 중인 물건">
-<div class="section-head"><h2>지금 공매 중인 물건</h2><span class="muted small">옆으로 넘겨 보세요</span></div>
-<div class="wall" id="wall" aria-label="지금 공매 중인 물건 진열장"></div>
-</section>
-<section class="pick" id="pick" aria-label="오늘 들어온 신기한 물건"></section>
 
 <section id="resultsWrap" class="band">
 <div class="section-head"><h2>실제로 얼마에 팔렸을까</h2><span class="muted small">최근 2주 낙찰 결과</span></div>
@@ -100,20 +95,32 @@
 <div class="res-hi" id="resHi"></div>
 <div class="rows" id="results"></div>
 <p class="section-sub"><a href="/results">지난 1년 낙찰 결과를 달별·지역별로 모두 보기 (약 1만 건) →</a></p>
-<button class="quiz-open" id="quizOpen" type="button">비슷한 물건, 얼마에 팔렸을지 맞혀 보기 →</button>
 </section>
+
+</div>
+
+<div class="info-zone">
+<div class="section-head info-head"><h2>공매가 처음이라면</h2><span class="muted small">이 세 가지면 충분해요</span></div>
+<div class="start3">
+<a class="start-btn" href="/guides/gongmae24-beginner-guide.pdf" download="공매24-왕초보-공매가이드북.pdf"><span class="sb-n">1</span><span class="sb-t"><b>왕초보 가이드북 보기</b><span>공매가 뭔지, 입찰은 어떻게 하는지 6쪽으로</span></span><span class="af-arr" aria-hidden="true">↓</span></a>
+<a class="start-btn" href="/guides/onbid-signup-certificate"><span class="sb-n">2</span><span class="sb-t"><b>온비드 가입부터 따라 하기</b><span>공매 학교 1단계, 5분이면 읽어요</span></span><span class="af-arr" aria-hidden="true">→</span></a>
+<button type="button" class="af-entry start-btn" id="afEntry"><span class="sb-n">3</span><span class="af-et"><b id="afEntryT">내 돈으로 살 수 있는 물건 찾기</b><span id="afEntryS">현금·연봉 입력, 대출 포함 계산</span></span><span class="af-arr" aria-hidden="true">→</span></button>
+</div>
+<details class="home-more" id="homeMore">
+<summary>더 둘러보기 <span>진열장 · 오늘의 한 점 · 낙찰가 퀴즈 · 지도 · 공매 학교 · 분석 · 지역별 모아보기</span></summary>
+<section class="showcase" aria-label="지금 공매 중인 물건">
+<div class="section-head"><h2>지금 공매 중인 물건</h2><span class="muted small">옆으로 넘겨 보세요</span></div>
+<div class="wall" id="wall" aria-label="지금 공매 중인 물건 진열장"></div>
+</section>
+<section class="pick" id="pick" aria-label="오늘 들어온 신기한 물건"></section>
+<button class="quiz-open" id="quizOpen" type="button">비슷한 물건, 얼마에 팔렸을지 맞혀 보기 →</button>
 <section class="quiz" id="quiz" hidden aria-label="낙찰가 맞히기">
 <div class="quiz-head"><b>얼마에 팔렸을까?</b><span id="quizScore"></span></div>
 <div id="quizBody"></div>
 </section>
-
-<div class="info-zone">
-<div class="section-head info-head"><h2>공매가 처음이라면</h2></div>
 <div class="hero-tail" id="heroTail">
 <div class="facts" id="facts"></div>
-<button type="button" class="af-entry" id="afEntry"><span class="af-ico" aria-hidden="true">₩</span><span class="af-et"><b id="afEntryT">내 돈으로 살 수 있는 물건 찾기</b><span id="afEntryS">현금·연봉 입력, 대출 포함 계산</span></span><span class="af-arr" aria-hidden="true">→</span></button>
 <a class="map-entry" href="/realestate?view=map#viewbar"><span class="map-thumb" aria-hidden="true"><svg viewBox="0 0 88 60"><rect width="88" height="60" rx="10" fill="#E7EEF5"/><path d="M0 40C18 34 30 46 48 38S76 30 88 34V60H0z" fill="#D6E6D2"/><path d="M8 0L30 60M58 0L44 60M0 22H88" stroke="#fff" stroke-width="4"/><circle cx="26" cy="20" r="6" fill="#C0262D" stroke="#fff" stroke-width="2"/><circle cx="56" cy="34" r="6" fill="#4B6B8A" stroke="#fff" stroke-width="2"/><circle cx="70" cy="16" r="6" fill="#C0262D" stroke="#fff" stroke-width="2"/></svg></span><span class="map-et"><b>지도로 매물 보기</b><span id="mapEntryS">집·땅·상가 공매 위치를 한눈에</span></span><span class="af-arr" aria-hidden="true">→</span></a>
-<p class="src"><b>출처: 온비드</b>(한국자산관리공사) · 국토교통부 실거래가</p>
 </div>
 
 <a class="bookband" href="/guides/gongmae24-beginner-guide.pdf" download="공매24-왕초보-공매가이드북.pdf">
@@ -156,11 +163,7 @@
 <a href="/report">이번 주 주목할 공매<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/stats/">공매 낙찰 통계 (지역·종류별 낙찰가율, 매주 갱신)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/results">낙찰 결과 전체 보기 (달별·지역별, 실제 낙찰가)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-</div>
-</section>
-
-
-
+</details>
 </div>
 
 <details class="editorial-fold alert-fold" id="alertFold">
