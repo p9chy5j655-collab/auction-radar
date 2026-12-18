@@ -78,6 +78,16 @@ jobs:
           python3 -c "import PIL" 2>/dev/null || pip install -q pillow
           node scripts/build.mjs
 
+      - name: 분석 글 재료 남기기 (매일 공매 분석 글을 쓰는 정기 작업이 내려받아요)
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: analysis-brief
+          path: dist/data/analysis-brief.json
+          retention-days: 3
+          if-no-files-found: ignore
+
       - name: 공유 카드 캐시
         uses: actions/cache@v4
         with:

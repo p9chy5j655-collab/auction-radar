@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { sampleItems, sampleResults } from './sample.mjs';
 import { buildCollections } from './collections.mjs';
 import { buildGuides } from './guides.mjs';
+import { buildAnalysis, writeAnalysisBrief } from './analysis.mjs';
 import { SRC_KO, SRC_MARK, PHOTO_CREDIT } from './sources.mjs';
 import { attachBldRgst } from './bldrgst.mjs';
 import { buildStats } from './stats.mjs';
@@ -2655,6 +2656,8 @@ async function main() {
       await fs.writeFile(fp, h.replace('<div class="list" id="list"></div>', `<div class="list" id="list">${preHtml}</div>`));
     }
   }
+  // 분석 글 재료 (data/analysis-brief.json): 매일 글 쓰는 정기 작업이 읽어요
+  try { const c = await writeAnalysisBrief({ DIST, items: listed, results, updatedAt, isTrap, catName: CAT_NAME }); log(`분석 글 재료: 부동산 ${c.realEstateNow}건, 7일 안 마감 ${c.realEstateClosingNext7Days}건`); } catch (e) { log('분석 글 재료 건너뜀', e.message); }
   // 검색 색인: 상세 페이지가 있는 모든 물건 (id, 이름, 시도, 시군구, 종류, 최저가, 감정가 대비%)
   await fs.writeFile(path.join(DIST, 'data', 'search.json'), JSON.stringify(items.filter((it) => !['right', 'stock'].includes(it.sub) || true)
     .map((it) => [it.id, it.t, SD_SHORT(it.sd), it.sgg || '', it.cat, it.min ?? null, it.rate && it.rate < 100 && !it.trap ? it.rate : 0])));
@@ -2678,6 +2681,9 @@ async function main() {
   // 정보성 가이드 10편 (/guides/). 원고는 content/guides/*.md 에 있어요.
   const guides = await buildGuides({ ROOT, DIST, SITE, ASSET_V });
   if (guides.count) { log(`가이드 페이지 ${guides.count}편 (/guides/)`); await applySchoolCards(guides); }
+  // 공매 분석 (/analysis/). 원고는 content/analysis/*.md, 형식은 content/analysis/README.md
+  let analysis = { count: 0, list: [], urls: [] };
+  try { analysis = await buildAnalysis({ ROOT, DIST, SITE, ASSET_V, guides }); log(`공매 분석 ${analysis.count}편 (/analysis/)`); } catch (e) { log('공매 분석 빌드 건너뜀', e.message); }
   for (const it of items) { it._coll = coll.collOf(it); it._area = coll.areaOf(it); it._theme = coll.themeOf ? coll.themeOf(it) : null; }
   setResBench(results);
   try { const n = items.filter((it) => bidRange(it)).length; const w = { ok: 0, wide: 0, national: 0, none: 0, fails: 0, mkt: 0 }; for (const it of items) if (it.appr && it.min && !isTrap(it)) { const r = bandOf(it); w[r.why]++; if (r.b && r.b.base === 'min') w.min = (w.min || 0) + 1; if (r.b && r.b.lbl) w.m6 = (w.m6 || 0) + 1; if (r.b && r.b.n < 10) w.small = (w.small || 0) + 1; } log(`가격 막대(얼마 쓰면 낙찰될까): ${n}/${items.length}건 (기준 ${BENCH_LABEL}) · 보통 낙찰 띠 ${w.ok}건(최저가 대비 기준 ${w.min || 0}, 같은 시·도 6개월로 넓힘 ${w.m6 || 0}) · 띠 뺌: 폭 ${BAND_MAX_W}%p 초과 ${w.wide}·같은 시·도 자료 부족 ${w.national}·시세가 훨씬 낮음 ${w.mkt}·근거 없음 ${w.none} · 자료 10건 미만 띠 ${w.small || 0}(오차 안내 표시)`); } catch (e) { log('가격 막대 집계 건너뜀', e.message); }
@@ -2746,7 +2752,7 @@ async function main() {
     // 낙찰 결과(ARC_SOLD)는 내용이 고유하고 계속 남는 페이지라 구글 서치콘솔에만 따로 제출해요.
     // 네이버가 읽는 sitemap.xml(인덱스)·robots.txt에는 넣지 않아 '대량 생성 문서' 신호가 섞이지 않게 해요.
     const resultUrls = ARC_SOLD.map((x) => `${SITE}/item/${x.id}`);
-    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, ...STATS.urls.map((u) => `${SITE}${u}`), `${SITE}/guide`, ...(guides.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
+    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, ...STATS.urls.map((u) => `${SITE}${u}`), `${SITE}/guide`, ...(guides.urls || []), ...(analysis.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
     log(`사이트맵 ${urls.length + resultUrls.length}개 (핵심·진행 중 물건 ${urls.length}개 + 낙찰 결과 ${resultUrls.length}개는 구글 전용 파일로 분리, 검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     // lastmod: 물건 페이지는 공고 수정일, 나머지는 이번 빌드 날짜 (검색로봇이 바뀐 페이지부터 다시 가져가게)
     const today0 = String(updatedAt || new Date().toISOString()).slice(0, 10);
@@ -2815,7 +2821,7 @@ async function main() {
     ].filter(Boolean);
     await fs.writeFile(path.join(DIST, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>공매24 · 새로 올라온 공매 물건</title><link>${SITE}/</link><description>온비드 공매 물건을 매시간 모아 보여드려요.</description><language>ko</language><lastBuildDate>${rfc(updatedAt)}</lastBuildDate>\n${STATS.rss.map((x) => `<item><title>${esc(x.title)}</title><link>${SITE}${x.link}</link><guid isPermaLink="false">${SITE}${x.link}#${esc(x.date)}</guid><pubDate>${rfc(x.date + 'T09:00:00+09:00')}</pubDate><description>${esc(x.desc)}</description></item>\n`).join('')}${newest.map((it) => `<item><title>${esc(`${it.t} - 최저 ${won(it.min)}${it.rate ? ` (감정가의 ${it.rate}%)` : ''}`)}</title><link>${SITE}/item/${esc(it.id)}</link><guid>${SITE}/item/${esc(it.id)}</guid><pubDate>${rfc(it.st || updatedAt)}</pubDate><description>${esc(`${CAT_NAME[it.cat] || ''} 공매 · 입찰 마감 ${kdate(it.en)}`)}</description></item>`).join('\n')}
 ${collRss.map((x) => `<item><title>${esc(x.title)}</title><link>${SITE}${x.link}</link><guid isPermaLink="false">${SITE}${x.guid}</guid><pubDate>${rfc(x.date)}</pubDate><description>${esc(x.desc)}</description></item>`).join('\n')}
-${(guides.list || []).slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated)) || a.order - b.order).slice(0, 10).map((g) => `<item><title>${esc(`[공매 가이드] ${g.title}`)}</title><link>${SITE}/guides/${esc(g.slug)}</link><guid>${SITE}/guides/${esc(g.slug)}</guid><pubDate>${rfc(g.updated || updatedAt)}</pubDate><description>${esc(g.description || '')}</description></item>`).join('\n')}\n</channel></rss>\n`);
+${(analysis.list || []).slice(0, 10).map((a) => `<item><title>${esc(`[공매 분석] ${a.title}`)}</title><link>${SITE}/analysis/${esc(a.slug)}</link><guid>${SITE}/analysis/${esc(a.slug)}</guid><pubDate>${rfc(a.date + 'T06:00:00+09:00')}</pubDate><description>${esc(a.description || '')}</description></item>\n`).join('')}${(guides.list || []).slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated)) || a.order - b.order).slice(0, 10).map((g) => `<item><title>${esc(`[공매 가이드] ${g.title}`)}</title><link>${SITE}/guides/${esc(g.slug)}</link><guid>${SITE}/guides/${esc(g.slug)}</guid><pubDate>${rfc(g.updated || updatedAt)}</pubDate><description>${esc(g.description || '')}</description></item>`).join('\n')}\n</channel></rss>\n`);
     // 네이버 검색로봇(Yeti)·네이버 자체 봇도 전체를 읽을 수 있게 이름을 적어 둬요(* 그룹만으로도 허용되지만, 명시해 두면 진단에서 혼동이 없어요)
     await fs.writeFile(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nUser-agent: Yeti\nAllow: /\n\nUser-agent: NaverBot\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
   } else {

@@ -41,7 +41,10 @@ function inline(s) {
   return t;
 }
 
-const isBlockStart = (t) => /^(#{2,3}\s|\||>\s?|[-*]\s+|\d+\.\s+|-{3,}$)/.test(t);
+const isBlockStart = (t) => /^(#{2,3}\s|\||>\s?|[-*]\s+|\d+\.\s+|-{3,}$|!\[)/.test(t);
+
+// 사진 한 줄: ![대체 글](/t/사진.jpg "사진 설명") — 사이트 안 사진(/...)이나 https 주소만 받아요
+const IMG_LINE = /^!\[([^\]]*)\]\(((?:\/|https:\/\/)[^)\s]+)(?:\s+"([^"]*)")?\)$/;
 
 function renderBody(body) {
   const lines = body.replace(/\r\n/g, '\n').split('\n');
@@ -105,6 +108,13 @@ function renderBody(body) {
       continue;
     }
 
+    // 사진
+    const img = IMG_LINE.exec(t);
+    if (img) {
+      push(`<figure class="a-photo"><img src="${esc(img[2])}" alt="${esc(img[1])}" loading="lazy" decoding="async">${img[3] ? `<figcaption>${inline(img[3])}</figcaption>` : ''}</figure>`);
+      i++; continue;
+    }
+
     // 구분선
     if (/^-{3,}$/.test(t)) { i++; continue; }
 
@@ -139,12 +149,13 @@ function renderBody(body) {
 }
 
 // ---------- 머리·꼬리 (기존 정적 페이지와 같은 틀) ----------
-const BOTTOM_NAV = (up = '..') => `<nav class="bottom-nav five" aria-label="하단 메뉴">
+const BOTTOM_NAV = (up = '..', on = 'guides') => `<nav class="bottom-nav six" aria-label="하단 메뉴">
 <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>홈</a>
 <a href="/realestate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
 <a href="/?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
 <a href="/#alert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>맞춤</a>
-<a href="/guides/" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+<a href="/guides/"${on === 'guides' ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+<a href="/analysis/"${on === 'analysis' ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg>분석</a>
 </nav>`;
 
 const head = ({ title, desc, canonical, SITE, ASSET_V, up = '..', type = 'article', extra = '' }) => `<!doctype html>
@@ -258,6 +269,7 @@ ${pager}
 <a href="/guide">초보 가이드: 공매 5단계<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/realestate">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/results">실제 낙찰 결과 보기 (달별·지역별)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/analysis/">매일 아침 공매 분석 글 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </nav>
 
 <p class="disclaimer">이 글은 일반 정보이며 법률·세무 자문이 아닙니다. 보증금·기한·비용은 공고마다 다를 수 있으니 입찰 전 온비드 원문 공고와 담당 기관 안내를 확인하세요.<br><a href="/">공매24 홈</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
@@ -327,7 +339,7 @@ ${topbar('..')}
 <p class="kicker">공매24 가이드 · ${all.length}편</p>
 <h1>공매 가이드 ${all.length}편</h1>
 <p>처음이면 아래 5편만 순서대로 읽어도 돼요. 한 편에 2~5분이에요.</p>
-<nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a><a href="/results">낙찰 결과(달별·지역별)</a><a href="/c/">지역·종류별 모아보기</a></nav>
+<nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a><a href="/results">낙찰 결과(달별·지역별)</a><a href="/c/">지역·종류별 모아보기</a><a href="/analysis/">공매 분석(매일 아침)</a></nav>
 </header>
 
 <section class="glist">
@@ -384,3 +396,6 @@ export async function buildGuides({ ROOT, DIST, SITE, ASSET_V }) {
     urls: [`${SITE}/guides/`, ...guides.map((g) => `${SITE}/guides/${g.slug}`)]
   };
 }
+
+// 공매 분석(/analysis/)이 같은 틀을 써요
+export { esc, parseFront, renderBody, inline, head, topbar, jsonLd, BOTTOM_NAV };
