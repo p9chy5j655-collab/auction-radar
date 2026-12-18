@@ -1873,3 +1873,14 @@ body[data-mode="re"] .card2 .badges .badge-red{color:var(--urgent)}
 .hero-simple .lede.lede-keep b{color:var(--ink)}
 .showcase{padding:4px 0 0}
 .hero-tail{padding:12px 16px 0}
+/* PC 진열장: 첫 화면 오른쪽 세로 진열장 규칙이 목록 위 진열장에 걸려 작은 사진이 띄엄띄엄 놓이던 문제 → 가로 두 줄 넘기기 */
+@media (min-width:960px){
+  .showcase{padding:8px 32px 0}
+  .showcase .wall{display:block;height:auto;margin:0;overflow-x:auto;-webkit-mask-image:none;mask-image:none;padding:0}
+  .showcase .wall .row{flex-direction:row;width:max-content;gap:16px;padding:4px 0 12px!important;animation:none!important}
+  .showcase .wall .row.r3{display:none}
+  .showcase .wall .lot{width:172px}
+  .showcase .wall .lot .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero-tail{padding:12px 32px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .hero-tail .facts,.hero-tail .src,.hero-tail > :not(.af-entry):not(.map-entry){grid-column:1 / -1}
+}
