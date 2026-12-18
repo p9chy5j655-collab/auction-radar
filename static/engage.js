@@ -147,7 +147,7 @@
   var short = function (sd) { return SHORT[sd] || sd || ''; };
   function nearRow() {
     var anchor = document.getElementById('heroTail') || document.getElementById('afEntry');
-    if (!anchor || document.querySelector('.near')) return;
+    if (!anchor || anchor.closest('.quick-grid') || document.querySelector('.near')) return;
     var RE = document.body.getAttribute('data-mode') === 're';
     var saved = ls('ar_region', '');
     var sdP = saved ? Promise.resolve(saved) : fetch('/api/geo').then(function (r) { return r.json(); }).then(function (j) { return j.sd || ''; }).catch(function () { return ''; });

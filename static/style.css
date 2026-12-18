@@ -1650,3 +1650,38 @@ body[data-mode="goods"] .card2-ph .fgimg,.lot .ph .fgimg{mix-blend-mode:normal;b
 .an-row .gcard{background:#fff}
 .an-date{font-size:12px;color:var(--muted)}
 .a-src{margin:10px 16px 0;font-size:12.5px;color:var(--muted);line-height:1.6}
+
+/* ===== 2026-12-18 첫 화면 단순화: 검색 → 물건 목록 → 낙찰 결과 → 더 알아보기 ===== */
+.hero4.hero-simple{display:block;padding:12px 0 8px}
+.hero-simple h1{min-height:0;margin:12px 0 6px}
+.hero-simple .lede{margin-bottom:14px}
+.main-list{padding-top:8px}
+.list-head{display:flex;align-items:center;gap:12px;padding:0 16px}
+.list-head .section-head{flex:1;padding-left:0;padding-right:0}
+.list-head .select{width:auto;min-width:0;height:38px;font-size:13.5px}
+.quick{padding:28px 16px 8px}
+.quick h2{margin:0 0 12px;font-size:19px;letter-spacing:-.03em}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick-grid a,.quick-grid button{display:flex;flex-direction:column;gap:2px;text-align:left;padding:14px;border-radius:14px;background:var(--paper);border:1px solid var(--line);color:var(--ink);text-decoration:none;font:inherit}
+.quick-grid b{font-size:15px;font-weight:750}
+.quick-grid span{font-size:12.5px;color:var(--muted)}
+.quick-grid a:hover,.quick-grid button:hover{border-color:var(--ink)}
+.editorial-fold{margin:24px 16px 0;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+.editorial-fold>summary{cursor:pointer;padding:16px;font-weight:700;font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.editorial-fold>summary::-webkit-details-marker{display:none}
+.editorial-fold>summary::after{content:"펼치기";font-size:12.5px;font-weight:500;color:var(--muted)}
+.editorial-fold[open]>summary::after{content:"접기"}
+.editorial-fold .editorial{padding-top:0}
+@media (min-width:960px){
+  .hero4.hero-simple{display:block;padding:32px 32px 12px}
+  .hero-simple h1{font-size:42px}
+  .hero-simple .search{max-width:560px}
+  .list-head,.quick{padding-left:32px;padding-right:32px}
+  .quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .editorial-fold{margin:28px 32px 0}
+}
+.alert-fold .block{margin:0;border:0;background:transparent;padding:0 16px 16px}
+.alert-fold+.editorial-fold{margin-top:10px}
+#resultsWrap .section-sub{margin-top:12px}
+.list-head .select{flex:0 0 auto;width:auto!important;max-width:170px}
+.re-hero h1{min-height:0}

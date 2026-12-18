@@ -1089,11 +1089,11 @@
     if (e.target && e.target.id === 'moreShelvesBtn') { $('moreShelves').hidden = false; e.target.remove(); }
   });
   var fb = document.getElementById('findBtn');
-  if (fb) fb.addEventListener('click', function () { st.q = $('q').value; st.tab = 'top'; st.cat = 'all'; st.shown = PAGE; render(); $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  if (fb) fb.addEventListener('click', function () { st.q = $('q').value; st.tab = 'top'; st.cat = 'all'; st.shown = PAGE; render(); (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   function go(tab, keep) {
     // 다른 목록으로 갈 때는 이전 검색어·지역·종류 필터를 지워서, 버튼이 약속한 목록 그대로 보여줘요
     if (!keep) { st.q = ''; st.sido = ''; st.flt = {}; if ($('q')) $('q').value = ''; if ($('sido')) $('sido').value = ''; }
-    st.tab = tab; st.shown = PAGE; render(); $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    st.tab = tab; st.shown = PAGE; render(); (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button,[data-go]');
     if (!b) return;
@@ -1117,7 +1117,7 @@
     else if (ds.circle) {
       st.cat = ds.circle; st.tab = 'top'; st.shown = PAGE; render();
       document.querySelectorAll('#circles .cat2').forEach(function (x) { if (x.getAttribute('data-circle') === ds.circle) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
-      if (ds.circle !== 'all') $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (ds.circle !== 'all') (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     else if (ds.go) { e.preventDefault(); st.cat = ds.gocat || 'all'; go(ds.go); }
     else if (ds.like) {
@@ -1143,7 +1143,7 @@
       if (ds.cpurpose === 'small' && draft.price === 'any') draft.price = 'u1';
       renderCond();
     }
-    else if (b.id === 'onboardGo') { store.set('ar_onboard_closed', true); $('onboard').hidden = true; $('alert').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (b.id === 'onboardGo') { store.set('ar_onboard_closed', true); $('onboard').hidden = true; if ($('alertFold').tagName) $('alertFold').open = true; $('alert').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (b.id === 'condSave') {
       if (!draft.purpose) return;
       cond = { sidos: draft.sidos.slice(), price: draft.price, purpose: draft.purpose, seen: Date.now() };
@@ -1237,9 +1237,9 @@
   function afRenderEntry() {
     var t = document.getElementById('afEntryT'), sub = document.getElementById('afEntryS'), pill = document.getElementById('afPill');
     if (!AF) { var e = document.getElementById('afEntry'); if (e) e.hidden = true; return; }
-    if (!afP) { if (t) { t.textContent = '내 돈으로 살 수 있는 물건 찾기'; sub.textContent = '연봉·현금만 넣으면 대출까지 계산해요'; } if (pill) pill.hidden = true; return; }
+    if (!afP) { if (t && !t.closest('.quick-grid')) { t.textContent = '내 돈으로 살 수 있는 물건 찾기'; sub.textContent = '연봉·현금만 넣으면 대출까지 계산해요'; } if (pill) pill.hidden = true; return; }
     var n = afCount();
-    if (t) { t.textContent = '내 예산으로 살 수 있는 물건 ' + n.toLocaleString('ko-KR') + '건'; sub.textContent = '현금 ' + afEok(afP.cash) + (afP.income ? ' · 연봉 ' + afEok(afP.income) : '') + ' 기준 · 눌러서 보기'; }
+    if (t) { var qg = t.closest('.quick-grid'); t.textContent = qg ? '내 예산 물건 ' + n.toLocaleString('ko-KR') + '건' : '내 예산으로 살 수 있는 물건 ' + n.toLocaleString('ko-KR') + '건'; sub.textContent = qg ? '현금 ' + afEok(afP.cash) + ' 기준' : '현금 ' + afEok(afP.cash) + (afP.income ? ' · 연봉 ' + afEok(afP.income) : '') + ' 기준 · 눌러서 보기'; }
     if (pill) { pill.hidden = false; pill.textContent = '예산 ' + afEok(afP.cash); }
   }
   function afStrip() {
