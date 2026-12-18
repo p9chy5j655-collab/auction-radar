@@ -388,8 +388,13 @@
   // 순서는 거의 그대로 두고, 바로 앞과 같은 묶음이면 뒤에서 가장 가까운 다른 물건을 당겨 와요.
 // 목록 끝에 닿으면 다음 물건을 자동으로 이어 붙여요 (한 번에 3번까지, 그 뒤엔 버튼으로 — 아래 메뉴·안내에도 닿을 수 있게)
   var autoN = 0, moreIO = null;
+  // 쇼핑몰처럼: 첫 화면(검색·필터 없이 추천)에서는 12개만 보여 주고 아래 테마 진열대로 이어져요.
+  // '더 보기'를 한 번 누르면 그때부터 평소처럼 이어서 불러와요.
+  function homeCap() {
+    return MODE === 'goods' && !!document.getElementById('shelves') && !st.open && st.tab === 'top' && st.cat === 'all' && !st.q.trim() && !fsActive() && !Object.keys(st.flt).some(function (k) { return st.flt[k]; });
+  }
   function autoMore() {
-    if (!('IntersectionObserver' in window)) return;
+    if (!('IntersectionObserver' in window) || homeCap()) return;
     if (!moreIO) moreIO = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting && autoN < 3) { autoN++; st.shown += PAGE; render(); } });
     }, { rootMargin: '600px 0px' });
@@ -642,13 +647,14 @@
     $('count').textContent = list.length.toLocaleString('ko-KR') + '건';
     afStrip(); likedBar(list);
     var glist = groupDup(list);
-    var shown = glist.slice(0, st.shown);
+    var lim = homeCap() ? 12 : st.shown;
+    var shown = glist.slice(0, lim);
     var ex = extraHtml(list);
     if (ex) $('count').textContent = list.length.toLocaleString('ko-KR') + '건 + 다른 물건';
     if (shown.length) $('list').innerHTML = shown.map(cardHtml).join('') + ex;
     else $('list').innerHTML = (ex || emptyHtml());
-    $('more').hidden = glist.length <= st.shown;
-    $('more').textContent = '더 보기 (' + (glist.length - st.shown).toLocaleString('ko-KR') + '건 남음)';
+    $('more').hidden = glist.length <= lim;
+    $('more').textContent = '더 보기 (' + (glist.length - lim).toLocaleString('ko-KR') + '건 남음)';
     var fn = fsActive(), fe2 = document.getElementById('fsN');
     if (fe2) { fe2.hidden = !fn; fe2.textContent = fn; }
     var fo = document.getElementById('fsOpen'); if (fo) fo.setAttribute('aria-pressed', fn ? 'true' : 'false');
@@ -852,15 +858,18 @@
     var seenId = {}, seenName = {};
     if (shownPickId) seenId[shownPickId] = 1;
     // 첫 화면 진열장에 이미 나온 물건은 모음에서 빼요 (모음이 너무 비면 다시 넣어요)
-    Object.keys(wallIds).forEach(function (k) { seenId[k] = 1; });
     var nameKey = function (x) { return baseName(x) + '|' + (x.sgg || ''); };
     shelves = shelves.map(function (sh) {
       var out = [], local = {};
-      sh.list.forEach(function (x) {
-        var nk = nameKey(x);
-        if (out.length >= 12 || seenId[x.id] || seenName[nk] || local[nk]) return;
-        local[nk] = 1; out.push(x);
-      });
+      var take = function (allowWall) {
+        sh.list.forEach(function (x) {
+          var nk = nameKey(x);
+          if (out.length >= 12 || seenId[x.id] || seenName[nk] || local[nk] || (!allowWall && wallIds[x.id])) return;
+          local[nk] = 1; out.push(x);
+        });
+      };
+      take(false);
+      if (out.length < 4) take(true); // 진열장과 겹쳐도 모음이 비지 않게
       out.forEach(function (x) { seenId[x.id] = 1; seenName[nameKey(x)] = 1; });
       sh.list = out; return sh;
     }).filter(function (sh) { return sh.list.length >= 2; });
@@ -1245,7 +1254,7 @@
       go('cond');
     } else if (b.id === 'likedBtn') { go('liked'); }
     else if (b.id === 'siteShare') { shareSite(); }
-    else if (b.id === 'more') { autoN = 0; st.shown += PAGE; render(); }
+    else if (b.id === 'more') { autoN = 0; if (homeCap()) { st.open = true; } else st.shown += PAGE; render(); }
     else if (b.id === 'clearQ') { st.q = ''; $('q').value = ''; render(); $('q').focus(); }
   });
   var qTimer;

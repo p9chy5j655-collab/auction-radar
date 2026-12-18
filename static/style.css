@@ -1884,3 +1884,9 @@ body[data-mode="re"] .card2 .badges .badge-red{color:var(--urgent)}
   .hero-tail{padding:12px 32px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
   .hero-tail .facts,.hero-tail .src,.hero-tail > :not(.af-entry):not(.map-entry){grid-column:1 / -1}
 }
+/* 첫 화면 순서: 물건 목록 → 테마 진열대 → 낙찰 결과 → 처음이라면(안내) */
+.shelf-zone{padding-top:8px}
+.showcase .section-head{padding:20px 16px 6px}
+.info-zone{margin-top:28px;padding-top:8px;border-top:8px solid var(--soft,#F4F4F5)}
+.info-head{padding:20px 16px 4px}
+@media (min-width:960px){.showcase .section-head{padding:24px 0 8px}.info-head{padding:24px 32px 4px}}
