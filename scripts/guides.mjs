@@ -36,6 +36,8 @@ function inline(s) {
     const ext = !/gongmae24\.com/.test(url);
     return `<a href="${url}"${ext ? ' target="_blank" rel="noopener"' : ''}>${txt}</a>`;
   });
+  // 사이트 안 링크([글](/guides/...), [모아보기](/c/)): 같은 창에서 열어요
+  t = t.replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, (m, txt, url) => `<a href="${url}">${txt}</a>`);
   return t;
 }
 
