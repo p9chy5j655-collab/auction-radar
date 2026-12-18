@@ -59,7 +59,24 @@
   };
 
   var data = { items: [], demo: false };
-  var st = { tab: 'top', cat: 'all', sido: '', q: '', sort: 'auto', shown: PAGE, flt: {} };
+  var st = { tab: 'top', cat: 'all', sido: '', q: '', sort: 'auto', shown: PAGE, flt: {}, fs: fsDefault(), nogrp: '' };
+  // 12-18 필터 시트: 지역(여러 곳)·가격 구간·마감·유찰·위험 제외
+  function fsDefault() { return { sd: [], pmin: 0, pmax: 10, end: 0, fails: 0, safe: 0 }; }
+  var FS_P = [0, 1e6, 3e6, 5e6, 1e7, 3e7, 5e7, 1e8, 3e8, 5e8, 1e9];
+  var FS_PL = ['0', '100만', '300만', '500만', '1천만', '3천만', '5천만', '1억', '3억', '5억', '10억'];
+  function passFs(it, f) {
+    f = f || st.fs;
+    if (f.sd.length && f.sd.indexOf(shortSido(it.sd)) === -1) return false;
+    if (f.pmin > 0 && (it.min == null || it.min < FS_P[f.pmin])) return false;
+    if (f.pmax < 10 && (it.min == null || it.min > FS_P[f.pmax])) return false;
+    if (f.end) { var h = hoursLeft(it); if (!(h > 0 && h <= f.end * 24)) return false; }
+    if (f.fails === -1 && (it.fails || 0) > 0) return false;
+    if (f.fails > 0 && (it.fails || 0) < f.fails) return false;
+    if (f.safe && (it.risk || it.jb || lowball(it))) return false;
+    return true;
+  }
+  function fsActive(f) { f = f || st.fs; return (f.sd.length ? 1 : 0) + (f.pmin > 0 || f.pmax < 10 ? 1 : 0) + (f.end ? 1 : 0) + (f.fails ? 1 : 0) + (f.safe ? 1 : 0); }
+  function fsPriceTxt(f) { if (f.pmin === 0 && f.pmax === 10) return '전체'; return (f.pmin ? FS_PL[f.pmin] : '0') + ' ~ ' + (f.pmax < 10 ? FS_PL[f.pmax] : '10억 이상'); }
   // 조건 버튼 (겹쳐서 고를 수 있어요). fl·jb는 빌드에서 공고 원문과 물건명으로 표시해 둬요
   var FLT = [
     ['half', '반값', function (i) { return isHalf(i); }],
@@ -346,7 +363,7 @@
         case 'afford': return !isRight(it) && (!st.aft || st.aft === 'all' || afType(it) === st.aft) && afPass(it);
         default: return true;
       }
-    }).filter(function (it) { return passFlt(it); });
+    }).filter(function (it) { return passFlt(it) && passFs(it); });
     // 검색어가 종류 이름(금·명품 등)이면 그 종류를, 지역 이름이면 그 지역 물건을 먼저 보여줘요
     var labelHit = function (it) { var l = norm((SUB[it.sub] || '') + '|' + (CAT[it.cat] || '')); return qv.some(function (v) { return l.indexOf(v) !== -1; }) ? 1 : 0; };
     if (qv) { qv = [].concat.apply(pq.all, pq.toks); list.sort(function (a, b) { return (labelHit(b) - labelHit(a)) || (regionHit(b, qv) - regionHit(a, qv)); }); }
@@ -443,7 +460,7 @@
   function cover(it, cls) {
     var a = artKey(it);
     // 첫 화면 큰 카드(오늘의 픽)는 바로 받아서 첫 화면 표시를 앞당겨요
-    var ld = /pick2/.test(cls) ? 'eager" fetchpriority="high' : 'lazy';
+    var ld = /pick2|eager/.test(cls) ? 'eager" fetchpriority="high' : 'lazy" decoding="async';
     return '<div class="' + cls + ' cv art" style="background:' + TINT[a] + '">' + ART[a] +
       (it.thumb ? (/pick2|deal|ph/.test(cls) ? '<img class="bgimg" src="' + esc(it.thumb) + '" alt="' + esc(it.t || '') + ' 배경" aria-hidden="true" loading="' + ld + '">' : '') + '<img class="fgimg" src="' + esc(it.thumb) + '" alt="' + esc(it.t || '') + '" loading="' + ld + '" onerror="this.parentNode.querySelectorAll(\'img\').forEach(function(x){x.remove()})">' : '') + '</div>';
   }
@@ -462,26 +479,74 @@
     if (h <= 72) return '<span class="badge badge-red">' + esc(ddayLabel(it)) + '</span>';
     return '';
   }
-  function cardHtml(it) {
+  // 카드 고정 칸용: 마감 짧은 이름 (D-3 · 오늘 마감 · 예정 12.20)
+  function ddShort(it) {
+    if (notStarted(it)) { var d = new Date(it.st); return '예정 ' + (d.getMonth() + 1) + '.' + d.getDate(); }
+    var h = hoursLeft(it);
+    if (!isFinite(h)) return '마감일 확인';
+    if (h < 0) return '마감';
+    var kday = function (t) { return Math.floor((t + 9 * 3600e3) / 864e5); };
+    var dd = kday(new Date(it.en).getTime()) - kday(Date.now());
+    return dd <= 0 ? '오늘 마감' : dd === 1 ? '내일 마감' : 'D-' + dd;
+  }
+  // 종류별 핵심 스펙 한 줄: 차는 연식·주행거리, 집은 면적·층, 금은 중량·순도 (빌드가 만든 sx가 없으면 이름에서 뽑아요)
+  function specLine(it) {
+    if (it.sx) return it.sx;
+    var t = String(it.t || ''), out = [], m;
+    if (it.cat === 'car' || it.sub === 'car' || it.sub === 'bike') {
+      if ((m = t.match(/(\d{4})\s*년식/))) out.push(m[1] + '년식');
+      if ((m = t.match(/([\d,]+)\s*km/i))) out.push(m[1] + 'km');
+    } else if (it.sub === 'gold') {
+      if ((m = t.match(/(\d+(?:\.\d+)?)\s*(kg|g|돈|온스)(?![a-z])/i))) out.push(m[1] + m[2]);
+      if ((m = t.match(/(24|22|18|14)\s*[kK](?![a-z])/))) out.push(m[1] + 'K');
+      else if ((m = t.match(/(99\.9+)\s*%?/))) out.push('순도 ' + m[1] + '%');
+      else if (/순금/.test(t)) out.push('순금');
+    } else if (!isGd(it)) {
+      if ((m = t.match(/([\d,]+(?:\.\d+)?)\s*㎡/))) out.push(m[1] + '㎡(' + Math.round(parseFloat(m[1].replace(/,/g, '')) / 3.3058) + '평)');
+      if ((m = t.match(/(?:제)?\s*(\d+)\s*층/))) out.push(m[1] + '층');
+      if (it.bl && it.bl.a && out.length < 2) out.push(it.bl.a.slice(0, 4) + '년 승인');
+    }
+    return out.join(' · ');
+  }
+  function cardHtml(it, idx) {
     var isLiked = !!liked[it.id];
-    var region = MODE === 'goods' ? catLabel(it) + (it.sd ? ' · ' + shortSido(it.sd) : '')
-      : [catLabel(it), it.fails ? '유찰 ' + it.fails + '회' : ''].filter(Boolean).join(' · '); // 주소는 이름에 이미 있어요
-    // 건축물대장에서 확인한 주용도·사용승인 연도를 목록에서도 한 줄로 보여줬요
-    var bldLine = (MODE !== 'goods' && it.bl) ? [it.bl.p, it.bl.a ? it.bl.a.slice(0, 4) + '년 사용승인' : '', it.bl.gf ? '지상 ' + it.bl.gf + '층' : ''].filter(Boolean).join(' · ') : '';
-    var rateTxt = it.rate != null && !lowball(it) ? (it.rate === 100 ? '<em class="flat">감정가 그대로</em>' : it.rate > 100 ? '<em class="flat">감정가의 ' + it.rate + '%</em>' : MODE === 'goods' ? '<em class="hot">' + (100 - it.rate) + '%↓</em>' : '<em class="' + (isHalf(it) ? 'hot' : '') + '">감정가의 ' + it.rate + '%</em>') : it.appr == null ? '<em>감정가 비공개</em>' : '';
-    // 부동산: 같은 단지 실거래가와 비교한 값이 있으면 그걸 가격 옆에 크게 (시안: '시세의 45%')
+    var region = [catLabel(it), it.sd ? shortSido(it.sd) + (MODE === 're' && it.sgg ? ' ' + it.sgg : '') : ''].filter(Boolean).join(' · ');
+    // 혜택(싸게 나옴)은 파랑, 마감 임박은 주황, 위험은 빨강 — 색 하나가 여러 뜻을 갖지 않게
+    var rateTxt = it.rate != null && !lowball(it) ? (it.rate === 100 ? '<em class="flat">감정가 그대로</em>' : it.rate > 100 ? '<em class="flat">감정가의 ' + it.rate + '%</em>' : '<em class="hot">' + (100 - it.rate) + '%↓</em>') : '';
     if (MODE === 're' && it.mkt && it.mkt.ratio && !lowball(it)) rateTxt = '<em class="' + (it.mkt.ratio < 100 ? 'hot' : 'flat') + '">' + (it.mkt.est ? '주변 시세의 ' : '시세의 ') + it.mkt.ratio + '%</em>';
-    var apprLine = it.appr && it.rate != null && it.rate < 100 ? '<div class="card-meta">감정가 ' + won(it.appr) + '</div>' : '';
+    var h = hoursLeft(it), dd = ddShort(it);
+    var ddCls = notStarted(it) ? 's-dd up' : h <= 72 ? 's-dd urg' : 's-dd';
+    var fails = it.fails ? '유찰 ' + it.fails + '회' : '처음 나옴';
+    var appr = it.appr ? '감정가 ' + won(it.appr) : '감정가 비공개';
+    var risk = (it.risk || it.jb || lowball(it)) ? '<span class="s-risk">위험 신호</span>' : '';
+    var sp = specLine(it);
+    var dup = DUP[it.id] > 1 ? '<button type="button" class="dup-btn" data-dup="' + esc(it.t) + '">같은 물건 ' + DUP[it.id] + '건 모두 보기</button>' : '';
     return '<article class="card2">' +
-      '<a class="card2-link" href="' + itemUrl(it) + '">' + cover(it, 'card2-ph') +
-      '<div class="card2-body"><div class="badges">' + badgesOf(it) + '</div>' +
-      // 크림처럼 3줄: 작은 분류 → 이름 → 큰 가격 (건축물 정보·감정가 금액은 상세 화면에서)
+      '<a class="card2-link" href="' + itemUrl(it) + '">' + cover(it, 'card2-ph' + (idx < 4 && st.shown === PAGE ? ' eager' : '')) +
+      '<div class="card2-body">' +
       '<div class="card-meta card-kicker">' + esc(region) + '</div>' +
       '<div class="card-title">' + esc(it.t) + '</div>' +
       '<div class="price2"><b>' + won(it.min) + '</b>' + rateTxt + '</div>' +
+      '<div class="s-appr">' + esc(appr) + '</div>' +
+      '<div class="s-spec">' + esc(sp) + '</div>' +
+      '<div class="slots"><span class="' + ddCls + '">' + esc(dd) + '</span><span class="s-fail' + (it.fails >= 3 ? ' many' : '') + '">' + esc(fails) + '</span>' + risk + '</div>' +
       afBadge(it) +
-      '</div></a>' +
+      '</div></a>' + dup +
       '<button class="heart" data-like="' + esc(it.id) + '" aria-pressed="' + isLiked + '" aria-label="관심 등록">' + HEART + '</button></article>';
+  }
+  // 같은 이름·같은 값·같은 지역 물건(한 기관이 같은 물건 여러 개를 올린 경우)은 카드 하나로 묶어요
+  var DUP = {};
+  function groupDup(list) {
+    DUP = {};
+    if (st.tab === 'liked') return list;
+    var first = {}, out = [];
+    list.forEach(function (it) {
+      var k = norm(it.t) + '|' + (it.min || '') + '|' + (it.sd || '');
+      if (st.nogrp && norm(it.t) === norm(st.nogrp)) { out.push(it); return; }
+      if (first[k]) { DUP[first[k].id]++; return; }
+      first[k] = it; DUP[it.id] = 1; out.push(it);
+    });
+    return out;
   }
 
   // 목록 파일에 없는 물건까지 찾기: 검색할 때만 전체 색인(search.json)을 받아요
@@ -515,9 +580,30 @@
       if (st.q) u.set('q', st.q);
       var fk = Object.keys(st.flt).filter(function (k) { return st.flt[k]; });
       if (fk.length) u.set('f', fk.join(','));
+      var f = st.fs;
+      if (f.sd.length) u.set('sd', f.sd.join('.'));
+      if (f.pmin > 0 || f.pmax < 10) u.set('p', f.pmin + '-' + f.pmax);
+      if (f.end) u.set('e', f.end);
+      if (f.fails) u.set('fl', f.fails);
+      if (f.safe) u.set('safe', 1);
       var qs = u.toString();
       history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
     } catch (e) { /* 무시 */ }
+  }
+  // 빈 결과: 이유를 말하고 바로 할 수 있는 일(알림 신청·필터 풀기)을 버튼으로
+  function emptyHtml() {
+    if (st.tab === 'liked') return '<div class="empty">하트를 눌러 관심 물건을 모아보세요.</div>';
+    var q = st.q.trim(), f = st.fs, cond = {}, label;
+    if (q) { cond.kw = q.slice(0, 30); label = '‘' + q + '’ 새 물건'; }
+    else label = '이 조건 새 물건';
+    if (f.pmax < 10) cond.max = FS_P[f.pmax];
+    if (f.fails > 0) cond.fails = f.fails;
+    var msg = q ? '‘' + esc(q) + '’ 물건은 지금 공매에 없어요.<br>매시간 새 물건을 확인해요. 들어오면 알려 드릴까요?' : '조건에 맞는 물건이 지금은 없어요.<br>필터를 풀거나, 새로 나오면 알림을 받아 보세요.';
+    var canAlert = q || f.pmax < 10 || f.fails > 0;
+    return '<div class="empty">' + msg + '<div class="empty-acts">' +
+      (canAlert ? '<button type="button" class="btn-primary cond-alert" data-cond="' + esc(JSON.stringify(cond)) + '" data-label="' + esc(label) + '">' + esc(q ? '‘' + q + '’ 새로 나오면 알림 받기' : '새로 나오면 알림 받기') + '</button>' : '<a class="btn-primary" href="' + (document.getElementById('alert') ? '#alert' : '/#alert') + '">새 물건 알림 신청</a>') +
+      (fsActive() || Object.keys(st.flt).some(function (k) { return st.flt[k]; }) ? '<button type="button" class="btn-outline" data-fsclear="1">필터 모두 풀기</button>' : '') +
+      '</div><p class="cond-msg muted small" hidden></p></div>';
   }
   function render() {
     saveUrl();
@@ -555,13 +641,17 @@
     $('sub').textContent = st.tab === 'cond' && cond ? condText(cond) : cur.sub;
     $('count').textContent = list.length.toLocaleString('ko-KR') + '건';
     afStrip(); likedBar(list);
-    var shown = list.slice(0, st.shown);
+    var glist = groupDup(list);
+    var shown = glist.slice(0, st.shown);
     var ex = extraHtml(list);
     if (ex) $('count').textContent = list.length.toLocaleString('ko-KR') + '건 + 다른 물건';
     if (shown.length) $('list').innerHTML = shown.map(cardHtml).join('') + ex;
-    else $('list').innerHTML = (ex || '<div class="empty">' + (st.tab === 'liked' ? '하트를 눌러 관심 물건을 모아보세요.' : st.q.trim() ? '‘' + esc(st.q.trim()) + '’ 물건은 지금 공매에 없어요.<br>새로 들어오면 매시간 여기 보여드려요.' : '조건에 맞는 물건이 지금은 없어요.<br>종류나 지역을 넓혀 보세요.') + '</div>');
-    $('more').hidden = list.length <= st.shown;
-    $('more').textContent = '더 보기 (' + (list.length - st.shown).toLocaleString('ko-KR') + '건 남음)';
+    else $('list').innerHTML = (ex || emptyHtml());
+    $('more').hidden = glist.length <= st.shown;
+    $('more').textContent = '더 보기 (' + (glist.length - st.shown).toLocaleString('ko-KR') + '건 남음)';
+    var fn = fsActive(), fe2 = document.getElementById('fsN');
+    if (fe2) { fe2.hidden = !fn; fe2.textContent = fn; }
+    var fo = document.getElementById('fsOpen'); if (fo) fo.setAttribute('aria-pressed', fn ? 'true' : 'false');
     if (st.shown === PAGE) autoN = 0;
     setTimeout(autoMore, 0);
 
@@ -1089,7 +1179,7 @@
     if (e.target && e.target.id === 'moreShelvesBtn') { $('moreShelves').hidden = false; e.target.remove(); }
   });
   var fb = document.getElementById('findBtn');
-  if (fb) fb.addEventListener('click', function () { st.q = $('q').value; st.tab = 'top'; st.cat = 'all'; st.shown = PAGE; render(); (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  if (fb) fb.addEventListener('click', function () { st.q = $('q').value; addHist(st.q); acHide(); st.tab = 'top'; st.cat = 'all'; st.shown = PAGE; render(); (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   function go(tab, keep) {
     // 다른 목록으로 갈 때는 이전 검색어·지역·종류 필터를 지워서, 버튼이 약속한 목록 그대로 보여줘요
     if (!keep) { st.q = ''; st.sido = ''; st.flt = {}; if ($('q')) $('q').value = ''; if ($('sido')) $('sido').value = ''; }
@@ -1161,25 +1251,160 @@
   var qTimer;
   $('q').addEventListener('input', function (e) {
     clearTimeout(qTimer);
-    qTimer = setTimeout(function () { st.q = e.target.value; st.shown = PAGE; render(); }, 150);
+    qTimer = setTimeout(function () { st.q = e.target.value; st.nogrp = ''; st.shown = PAGE; render(); }, 150);
   });
   $('sido').addEventListener('change', function (e) { st.sido = e.target.value; st.shown = PAGE; render(); });
   $('sort').addEventListener('change', function (e) { st.sort = e.target.value; render(); });
+
+  // ---------- 12-18 검색 자동완성·최근 검색어 ----------
+  var acEl = document.getElementById('ac'), qEl = document.getElementById('q'), acIdx = -1;
+  function hist() { var h = store.get('ar_qhist', []); return Array.isArray(h) ? h : []; }
+  function addHist(q) { q = String(q || '').trim(); if (!q) return; var h = hist().filter(function (x) { return x !== q; }); h.unshift(q); store.set('ar_qhist', h.slice(0, 8)); }
+  function acHide() { if (!acEl) return; acEl.hidden = true; acIdx = -1; if (qEl) qEl.setAttribute('aria-expanded', 'false'); }
+  var acPool = null;
+  function acCands() {
+    if (acPool) return acPool;
+    var m = {};
+    var add = function (w, n) { w = String(w || '').trim(); if (w.length < 2) return; m[w] = (m[w] || 0) + (n || 1); };
+    allItems.forEach(function (it) { add(shortName(it)); add(SUB[it.sub] || CAT[it.cat]); if (it.sd) add(shortSido(it.sd)); if (it.sgg) add(it.sgg); });
+    acPool = Object.keys(m).map(function (k) { return [k, m[k]]; });
+    return acPool;
+  }
+  function acShow() {
+    if (!acEl || !qEl) return;
+    var q = qEl.value.trim(), html = '';
+    if (!q) {
+      var h = hist();
+      if (!h.length) { acHide(); return; }
+      html = '<div class="ac-h"><b>최근 검색</b><button type="button" class="ac-clr" data-acclr="all">전체 삭제</button></div>' +
+        h.map(function (w) { return '<div class="ac-row"><button type="button" class="ac-i" role="option" data-acq="' + esc(w) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>' + esc(w) + '</button><button type="button" class="ac-del" data-acdel="' + esc(w) + '" aria-label="' + esc(w) + ' 지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>'; }).join('');
+    } else {
+      var n = norm(q);
+      var list = acCands().filter(function (c) { return norm(c[0]).indexOf(n) !== -1 && norm(c[0]) !== n; })
+        .sort(function (a, b) { return (norm(b[0]).indexOf(n) === 0) - (norm(a[0]).indexOf(n) === 0) || b[1] - a[1]; }).slice(0, 7);
+      if (!list.length) { acHide(); return; }
+      html = list.map(function (c) {
+        var w = esc(c[0]), i = c[0].toLowerCase().indexOf(q.toLowerCase());
+        if (i >= 0) w = esc(c[0].slice(0, i)) + '<mark>' + esc(c[0].slice(i, i + q.length)) + '</mark>' + esc(c[0].slice(i + q.length));
+        return '<div class="ac-row"><button type="button" class="ac-i" role="option" data-acq="' + esc(c[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>' + w + '</span><em>' + c[1].toLocaleString('ko-KR') + '건</em></button></div>';
+      }).join('');
+    }
+    acEl.innerHTML = html; acEl.hidden = false; acIdx = -1; qEl.setAttribute('aria-expanded', 'true');
+  }
+  function acPick(w) {
+    st.q = w; qEl.value = w; st.tab = 'top'; st.cat = 'all'; st.shown = PAGE; st.nogrp = '';
+    addHist(w); acHide(); qEl.blur(); render();
+    (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  if (qEl && acEl) {
+    qEl.addEventListener('focus', acShow);
+    qEl.addEventListener('input', acShow);
+    qEl.addEventListener('keydown', function (e) {
+      var opts = acEl.hidden ? [] : acEl.querySelectorAll('.ac-i');
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!opts.length) return; e.preventDefault();
+        acIdx = (acIdx + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+        opts.forEach(function (o, i) { o.classList.toggle('on', i === acIdx); });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (acIdx >= 0 && opts[acIdx]) { acPick(opts[acIdx].getAttribute('data-acq')); return; }
+        st.q = qEl.value; addHist(st.q); acHide(); qEl.blur(); st.shown = PAGE; render();
+        (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (e.key === 'Escape') acHide();
+    });
+    acEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    acEl.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.acq != null) acPick(b.dataset.acq);
+      else if (b.dataset.acdel != null) { store.set('ar_qhist', hist().filter(function (x) { return x !== b.dataset.acdel; })); acShow(); }
+      else if (b.dataset.acclr) { store.set('ar_qhist', []); acHide(); }
+    });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.search')) acHide(); });
+  }
+
+  // ---------- 12-18 필터 시트 ----------
+  var fsDraft = null;
+  function fsEl(id) { return document.getElementById(id); }
+  function fsPaint() {
+    var f = fsDraft;
+    var cnt = {}; (MODE === 'goods' ? allItems : data.items).forEach(function (i) { if (i.sd) { var k = shortSido(i.sd); cnt[k] = (cnt[k] || 0) + 1; } });
+    fsEl('fsSido').innerHTML = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).map(function (k) {
+      return '<button type="button" class="chip" data-sd="' + esc(k) + '" aria-pressed="' + (f.sd.indexOf(k) !== -1) + '">' + esc(sdLabel(k)) + ' <em>' + cnt[k] + '</em></button>';
+    }).join('');
+    fsEl('fsPmin').value = f.pmin; fsEl('fsPmax').value = f.pmax;
+    fsEl('fsPriceTxt').textContent = fsPriceTxt(f);
+    var lo = f.pmin * 10, hi = f.pmax * 10; fsEl('fsPmin').parentNode.style.setProperty('--lo', lo + '%'); fsEl('fsPmin').parentNode.style.setProperty('--hi', hi + '%');
+    fsEl('fsEnd').querySelectorAll('.chip').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.v === f.end); });
+    fsEl('fsFails').querySelectorAll('.chip').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.v === f.fails); });
+    fsEl('fsSafe').checked = !!f.safe;
+    var keep = st.fs; st.fs = f; var n = groupDup(filtered()).length; st.fs = keep; groupDup(filtered());
+    fsEl('fsApply').textContent = n ? n.toLocaleString('ko-KR') + '건 보기' : '맞는 물건 없음';
+    fsEl('fsApply').disabled = false;
+  }
+  function fsOpen() {
+    if (!fsEl('fsSheet')) return;
+    fsDraft = JSON.parse(JSON.stringify(st.fs)); fsPaint();
+    fsEl('fsSheet').hidden = false; fsEl('fsBack').hidden = false; document.body.classList.add('fs-lock');
+    setTimeout(function () { fsEl('fsClose').focus(); }, 30);
+  }
+  function fsClose() { if (!fsEl('fsSheet')) return; fsEl('fsSheet').hidden = true; fsEl('fsBack').hidden = true; document.body.classList.remove('fs-lock'); }
+  if (fsEl('fsSheet')) {
+    fsEl('fsOpen').addEventListener('click', fsOpen);
+    fsEl('fsClose').addEventListener('click', fsClose);
+    fsEl('fsBack').addEventListener('click', fsClose);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !fsEl('fsSheet').hidden) fsClose(); });
+    fsEl('fsSheet').addEventListener('click', function (e) {
+      var b = e.target.closest('button.chip'); if (!b) return;
+      if (b.dataset.sd) { var i = fsDraft.sd.indexOf(b.dataset.sd); if (i === -1) fsDraft.sd.push(b.dataset.sd); else fsDraft.sd.splice(i, 1); }
+      else if (b.parentNode.id === 'fsEnd') fsDraft.end = +b.dataset.v;
+      else if (b.parentNode.id === 'fsFails') fsDraft.fails = +b.dataset.v;
+      fsPaint();
+    });
+    ['fsPmin', 'fsPmax'].forEach(function (id) {
+      fsEl(id).addEventListener('input', function () {
+        var a = +fsEl('fsPmin').value, b = +fsEl('fsPmax').value;
+        if (a > b) { if (id === 'fsPmin') b = a; else a = b; }
+        fsDraft.pmin = a; fsDraft.pmax = b; fsPaint();
+      });
+    });
+    fsEl('fsSafe').addEventListener('change', function () { fsDraft.safe = fsEl('fsSafe').checked ? 1 : 0; fsPaint(); });
+    fsEl('fsReset').addEventListener('click', function () { fsDraft = fsDefault(); fsPaint(); });
+    fsEl('fsApply').addEventListener('click', function () {
+      st.fs = fsDraft; st.shown = PAGE; fsClose(); render();
+      (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-fsclear],[data-dup]'); if (!b) return;
+    if (b.dataset.fsclear) { st.fs = fsDefault(); st.flt = {}; st.shown = PAGE; render(); }
+    else if (b.dataset.dup) { st.q = b.dataset.dup; st.nogrp = b.dataset.dup; if (qEl) qEl.value = st.q; st.tab = 'top'; st.cat = 'all'; st.shown = PAGE; render(); (document.querySelector('.main-list') || $('tabs')).scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  // 검색창 고정 위치: 머리말 + 종류 탭 높이 바로 아래
+  function dockTop() {
+    var t = document.querySelector('.topbar2'), c = document.getElementById('circles');
+    var h = (t ? t.offsetHeight : 0) + (c && c.classList.contains('cat-tabs') ? c.offsetHeight : 0);
+    document.documentElement.style.setProperty('--dock-top', h + 'px');
+  }
+  window.addEventListener('resize', dockTop); setTimeout(dockTop, 0); setTimeout(dockTop, 600); setTimeout(dockTop, 2000);
 
   // ---------- 홈 화면 추가 (PWA) ----------
   var deferred;
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault(); deferred = e;
-    if (!store.get('ar_install_closed', false)) $('install').hidden = false;
+    if (!installMuted()) $('install').hidden = false;
   });
+  // 한 번 닫으면 30일 동안 다시 안 보여요
+  function installMuted() { var t = store.get('ar_install_x', 0); return t && Date.now() - t < 30 * 864e5; }
+  function installClose() { $('install').hidden = true; store.set('ar_install_x', Date.now()); }
   $('installBtn').addEventListener('click', function () {
     if (deferred) { deferred.prompt(); deferred = null; $('install').hidden = true; }
-    else { $('install').hidden = true; store.set('ar_install_closed', true); }
+    else installClose();
   });
+  if (document.getElementById('installX')) document.getElementById('installX').addEventListener('click', installClose);
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
-  if (ios && !store.get('ar_install_closed', false)) {
+  if (ios && !installMuted()) {
     $('installText').textContent = '공유 버튼 → ‘홈 화면에 추가’를 누르면 앱처럼 쓸 수 있어요.';
-    $('installBtn').textContent = '닫기';
+    $('installBtn').hidden = true;
     $('install').hidden = false;
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
@@ -1191,10 +1416,16 @@
   if (params.get('cat')) st.cat = params.get('cat');
   if (params.get('q')) st.q = params.get('q');
   if (params.get('f')) params.get('f').split(',').forEach(function (k) { st.flt[k] = 1; });
+  if (params.get('sd')) st.fs.sd = params.get('sd').split('.').filter(Boolean);
+  if (params.get('p')) { var pp = params.get('p').split('-').map(Number); if (pp[0] >= 0 && pp[0] <= 10) st.fs.pmin = pp[0]; if (pp[1] >= 0 && pp[1] <= 10) st.fs.pmax = pp[1]; }
+  if (params.get('e')) st.fs.end = +params.get('e') || 0;
+  if (params.get('fl')) st.fs.fails = +params.get('fl') || 0;
+  if (params.get('safe')) st.fs.safe = 1;
+  if (st.q && document.getElementById('q')) document.getElementById('q').value = st.q;
   var isGx = function (i) { return i.cat === 'goods' || i.cat === 'car'; };
   function setData(d) {
     d.items = d.items.filter(function (i) { return !(i.en && new Date(i.en).getTime() < Date.now()); });
-    allItems = d.items;
+    allItems = d.items; acPool = null;
     if (!sinceDone) { sinceDone = true; calcSince(d.items); }
     data = Object.assign({}, d, { items: d.items.filter(function (i) { return MODE === 'goods' ? isGx(i) : !isGx(i); }) });
     // 결과: 구경 화면은 동산·차량 결과를 먼저, 없으면 전체

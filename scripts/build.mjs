@@ -1053,6 +1053,26 @@ async function attachPhotos(list, { max = null, dtlOnly = false } = {}) {
   if (Object.keys(dead).length) log('  → 공공데이터포털에서 "차세대 온비드 부동산/동산/차량 물건상세 조회서비스"를 활용신청하고, 주소가 다르면 ONBID_RLST_DTL_URL 등 변수로 알려 주세요.');
 }
 
+// 12-18 사진을 WebP로: 캐시에 같은 이름 .webp를 만들어 두고(한 번만), 배포에는 WebP를 올려요. 공유 카드(og.py)는 원래 jpg를 그대로 써요.
+const WEBP_MAX = Number(process.env.WEBP_MAX_NEW || 6000);
+let webpDone = 0;
+async function makeWebp(files) {
+  const dir = path.join(CACHE, 'thumbs');
+  try { execFileSync('python3', ['-c', 'from PIL import Image, features; assert features.check("webp")'], { stdio: 'ignore' }); } catch { return; }
+  const todo = [...new Set(files.filter((f) => f && /\.(jpe?g|png)$/i.test(f)))]
+    .filter((f) => { const w = f.replace(/\.[^.]+$/, '.webp'); return !fssync.existsSync(path.join(dir, w)) && !fssync.existsSync(path.join(dir, w + '.skip')); })
+    .slice(0, Math.max(0, WEBP_MAX - webpDone));
+  for (let i = 0; i < todo.length; i += 300) {
+    try { execFileSync('python3', [path.join(ROOT, 'scripts', 'webp.py'), dir, ...todo.slice(i, i + 300)], { stdio: 'inherit' }); } catch (e) { log('WebP 만들기 실패', e.message); break; }
+  }
+  webpDone += todo.length;
+}
+function webpOf(f) {
+  if (!f || !/\.(jpe?g|png)$/i.test(f)) return f;
+  const w = f.replace(/\.[^.]+$/, '.webp');
+  return fssync.existsSync(path.join(CACHE, 'thumbs', w)) ? w : f;
+}
+
 async function downloadThumbs(list, { clean = true } = {}) {
   const dir = path.join(CACHE, 'thumbs');
   await fs.mkdir(dir, { recursive: true });
@@ -1128,7 +1148,7 @@ async function downloadThumbs(list, { clean = true } = {}) {
   log(`사진: 새로 받음 ${ok}장${sizeNote ? ` (예: ${sizeNote})` : ''}, 실패 ${fail}장, 남은 대기 ${Math.max(0, jobs.length - MAX_NEW)}장${firstFail ? ` (첫 실패: ${firstFail})` : ''}`);
   if (!clean) return;
   // 60일 넘게 안 쓰인 사진 캐시는 정리
-  const used = new Set(list.flatMap((it) => [it._thumbFile, it._bigFile, ...(it._gallery || [])]).filter(Boolean));
+  const used = new Set(list.flatMap((it) => [it._thumbFile, it._bigFile, ...(it._gallery || [])]).filter(Boolean).flatMap((f) => [f, f.replace(/\.(jpe?g|png)$/i, '.webp'), f.replace(/\.(jpe?g|png)$/i, '.webp.skip')]));
   for (const f of await fs.readdir(dir)) {
     if (used.has(f)) continue;
     const st = await fs.stat(path.join(dir, f));
@@ -1602,6 +1622,62 @@ ${plate ? `<div class="hist-plate"><span>차량번호</span><b>${esc(plate)}</b>
 </section>`;
 }
 
+// 12-18 상세 첫 화면 핵심 정보 4칸 (공고·건축물대장에 있는 값만, 없으면 다음 후보로)
+function keySpecs(it, place) {
+  const sp = it.spec || {}, t = String(it.t || ''), n = (v) => Number(v).toLocaleString('ko-KR');
+  const G = ['goods', 'car'].includes(it.cat), c = [];
+  const push = (k, v) => { if (v != null && String(v).trim() && !c.some((x) => x[0] === k)) c.push([k, String(v).trim()]); };
+  if (it.cat === 'car' || it.sub === 'car' || it.sub === 'bike') {
+    const y = String(sp.year || '').match(/(?:19|20)\d{2}/) || t.match(/(?:19|20)\d{2}(?=\s*년식)/);
+    push('연식', y ? `${y[0]}년식` : '');
+    push('주행거리', sp.km > 0 ? `${n(sp.km)}km` : '');
+    push('연료', sp.fuel); push('배기량', sp.cc > 0 ? `${n(sp.cc)}cc` : ''); push('색상', sp.color);
+  } else if (it.sub === 'gold') {
+    push('중량', sp.weight || (t.match(/\d+(?:\.\d+)?\s*(?:kg|g|돈|온스)(?![a-z])/i) || [])[0]);
+    const k = (t + ' ' + (sp.product || '')).match(/(24|22|18|14)\s*[kK](?![a-z])/), pu = t.match(/99\.9+\s*%?/);
+    push('순도', k ? `${k[1]}K` : pu ? pu[0].replace(/\s/g, '') : /순금/.test(t) ? '순금' : '');
+    push('수량', sp.qty); push('제조사', sp.maker);
+  } else if (G) {
+    push('제조사', sp.maker); push('모델', sp.model); push('수량', sp.qty); push('크기', sp.size); push('무게', sp.weight); push('제조 연도', sp.year);
+  } else {
+    if (it.bld) push('건물 면적', `${n(Math.round(it.bld * 10) / 10)}㎡ (${Math.round(it.bld / 3.3058)}평)`);
+    if (it.land) push('토지 면적', `${n(Math.round(it.land * 10) / 10)}㎡ (${Math.round(it.land / 3.3058)}평)`);
+    const fl = t.match(/제?\s*(\d+)\s*층/); push('층', fl ? `${fl[1]}층` : '');
+    const b = it.bl || {};
+    push('용도', b.p || String(it.use || '').split('·').pop());
+    push('사용승인', b.a ? `${b.a.slice(0, 4)}년` : '');
+    push('건물 층수', b.gf ? `지상 ${b.gf}층` : '');
+  }
+  push('유찰', it.fails ? `${it.fails}회` : '처음 나옴');
+  if (G) push('보관 장소', sp.place || place || [SD_SHORT(it.sd), it.sgg].filter(Boolean).join(' '));
+  else push('지역', [SD_SHORT(it.sd), it.sgg].filter(Boolean).join(' '));
+  return c.slice(0, 4);
+}
+
+// 12-18 목록 카드 스펙 한 줄: 차는 연식·주행거리, 집·상가는 면적·층, 금은 중량·순도 (공고에 있는 값만)
+function specLineOf(it) {
+  const sp = it.spec || {}, t = String(it.t || ''), out = [];
+  const n = (v) => Number(v).toLocaleString('ko-KR');
+  if (it.cat === 'car' || it.sub === 'car' || it.sub === 'bike') {
+    const y = String(sp.year || '').match(/(19|20)\d{2}/) || t.match(/((?:19|20)\d{2})\s*년식/);
+    if (y) out.push(`${y[1] && y[1].length === 4 ? y[1] : y[0]}년식`);
+    if (sp.km > 0) out.push(sp.km >= 10000 ? `${(Math.round(sp.km / 1000) / 10).toLocaleString('ko-KR')}만km` : `${n(sp.km)}km`);
+  } else if (it.sub === 'gold') {
+    const w = String(sp.weight || '').trim() || (t.match(/(\d+(?:\.\d+)?)\s*(kg|g|돈|온스)(?![a-z])/i) || [])[0];
+    if (w) out.push(String(w).replace(/\s+/g, ''));
+    const k = (t + ' ' + (sp.product || '')).match(/(24|22|18|14)\s*[kK](?![a-z])/);
+    const pu = (t + ' ' + (sp.product || '')).match(/99\.9+\s*%?/);
+    if (k) out.push(`${k[1]}K`); else if (pu) out.push(`순도 ${pu[0].replace(/\s|%/g, '')}%`); else if (/순금/.test(t)) out.push('순금');
+  } else if (it.cat !== 'goods') {
+    const ar = it.bld || it.land;
+    if (ar) out.push(`${n(Math.round(ar * 10) / 10)}㎡(${Math.round(ar / 3.3058)}평)`);
+    const fl = t.match(/제?\s*(\d+)\s*층/);
+    if (fl) out.push(`${fl[1]}층`);
+    else if (it.bl && it.bl.a) out.push(`${it.bl.a.slice(0, 4)}년 승인`);
+  }
+  return out.slice(0, 2).join(' · ');
+}
+
 // 동산·차량 전용 카드: 물건 카드, 받아 오는 방법, 꼭 확인할 것
 function goodsCards(it, kw, place) {
   const isCar = isCarIt(it);
@@ -1858,10 +1934,11 @@ ${it.rate ? `<span class="rate-pill ${it.rate <= 50 && !isTrap(it) ? 'hot' : ''}
 </div>
 <div class="grid2">
 <div><span class="muted small">감정가</span><b>${it.appr ? won(it.appr) : '비공개'}</b></div>
-<div><span class="muted small">감정가보다</span><b class="${apprCmp(it) != null && apprCmp(it) < 0 ? 'orange' : ''}">${apprCmp(it) == null ? '-' : apprCmp(it) < 0 ? won(it.appr - it.min) + ' 낮음' : apprCmp(it) === 0 ? '감정가 그대로' : won(it.min - it.appr) + ' 높음'}</b></div>
+<div><span class="muted small">감정가보다</span><b class="${apprCmp(it) != null && apprCmp(it) < 0 ? 'benefit' : ''}">${apprCmp(it) == null ? '-' : apprCmp(it) < 0 ? won(it.appr - it.min) + ' 낮음' : apprCmp(it) === 0 ? '감정가 그대로' : won(it.min - it.appr) + ' 높음'}</b></div>
 <div><span class="muted small">입찰 기간</span><b>${it.st || it.en ? `<span class="nw">${kdate(it.st)}</span> ~ <span class="nw">${kdate(it.en)}</span>` : '온비드 공고 확인'}</b></div>
 <div><span class="muted small">마감까지</span><b id="countdown">${it.en ? esc(kdate(it.en)) : '온비드 확인'}</b></div>
 </div>
+${(() => { const ks = keySpecs(it, place); return ks.length ? `<dl class="key-specs" aria-label="핵심 정보">${ks.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''; })()}
 </div>
 ${bidRange(it)}
 ${recentDeals(it)}
@@ -2020,7 +2097,7 @@ ${SRC_KO}
 
 <div class="bottom-bar">
 <button class="bb-share" id="share2" type="button" aria-label="공유하기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>공유</span></button>
-<button class="btn-outline" id="like2">관심 등록</button>
+<button class="bb-share bb-like" id="like2" type="button" aria-pressed="false" aria-label="관심 등록"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>관심</span></button>
 <a class="btn-primary bb-go" href="${esc(it.url)}" target="_blank" rel="noopener"><span>온비드에서 입찰하기</span>${it.min ? `<small>최저 ${won(it.min)}</small>` : ''}</a>
 </div>
 </div>
@@ -2503,13 +2580,15 @@ async function main() {
     { const inList = new Set(listed.map((x) => x.id)); await attachPhotos(items.filter((x) => !inList.has(x.id)), { max: Number(process.env.DETAIL_OUT_MAX || 200), dtlOnly: true }); }
     await downloadThumbs(listed);
     await fs.mkdir(path.join(DIST, 't'), { recursive: true });
+    await makeWebp(listed.flatMap((it) => [it._thumbFile, it._bigFile, ...(it._gallery || [])]));
     for (const it of listed) {
-      for (const g of it._gallery || []) await fs.copyFile(path.join(CACHE, 'thumbs', g), path.join(DIST, 't', g));
-      if (it._gallery) it.gallery = it._gallery.map((g) => `/t/${g}`);
+      if (it._gallery) it.gallery = [];
+      for (const g of it._gallery || []) { const w = webpOf(g); await fs.copyFile(path.join(CACHE, 'thumbs', w), path.join(DIST, 't', w)); it.gallery.push(`/t/${w}`); }
       if (!it._thumbFile) continue;
-      await fs.copyFile(path.join(CACHE, 'thumbs', it._thumbFile), path.join(DIST, 't', it._thumbFile));
-      it.thumb = `/t/${it._thumbFile}`;
-      if (it._bigFile) { await fs.copyFile(path.join(CACHE, 'thumbs', it._bigFile), path.join(DIST, 't', it._bigFile)); it.big = `/t/${it._bigFile}`; }
+      const tw = webpOf(it._thumbFile);
+      await fs.copyFile(path.join(CACHE, 'thumbs', tw), path.join(DIST, 't', tw));
+      it.thumb = `/t/${tw}`;
+      if (it._bigFile) { const bw = webpOf(it._bigFile); await fs.copyFile(path.join(CACHE, 'thumbs', bw), path.join(DIST, 't', bw)); it.big = `/t/${bw}`; }
     }
     // 목록 밖 물건도 상세 페이지에 사진 1장씩 (예전엔 목록 2,500건만 받아 상세 페이지 65%가 사진 없음이었어요)
     // 파일 수 한도(2만 개) 때문에 1장·최대 EXTRA_PHOTO_MAX건, 마감 가까운 순. 사진은 빌드마다 900장씩 캐시에 쌓여요.
@@ -2519,9 +2598,11 @@ async function main() {
       const extra = items.filter((it) => !inList.has(it.id) && it.src && !isTrap(it) && !['right', 'stock'].includes(it.sub))
         .sort((a, b) => String(a.en || '9').localeCompare(String(b.en || '9'))).slice(0, EXTRA);
       await downloadThumbs(extra, { clean: false });
+      await makeWebp(extra.map((it) => it._bigFile || it._thumbFile));
       let nx = 0;
       for (const it of extra) {
-        const f = it._bigFile || it._thumbFile; if (!f) continue;
+        const f0 = it._bigFile || it._thumbFile; if (!f0) continue;
+        const f = webpOf(f0);
         await fs.copyFile(path.join(CACHE, 'thumbs', f), path.join(DIST, 't', f));
         it.thumb = it.big = `/t/${f}`; nx++;
       }
@@ -2592,7 +2673,7 @@ async function main() {
     const rk = risksOf(it).map(([h]) => h);
     const jb = rk.some((h) => /공유지분|주의 단어/.test(h)) || undefined;
     const fl = it.dtl ? ['dh', 'yc', 'js'].filter((c, i) => rk.some((h) => [/대항력/, /유치권/, /법정지상권/][i].test(h))).join(',') : undefined;
-    return { ...rest, risk: rk.filter((h) => h !== '시세 비교 없음' && !h.startsWith('명도')).length, jb, fl };
+    return { ...rest, risk: rk.filter((h) => h !== '시세 비교 없음' && !h.startsWith('명도')).length, jb, fl, sx: specLineOf(it) || undefined };
   });
   // 첫 화면 '최근 이렇게 팔렸어요': 사람들이 신기해할 종류(명품·금·차·전자)와 경쟁이 붙은 사례를 먼저
   const FUN_SUB = { luxury: 4, gold: 3, car: 3, elec: 2, bike: 2, living: 1 };

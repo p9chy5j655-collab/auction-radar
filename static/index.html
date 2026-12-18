@@ -31,22 +31,25 @@
 </header>
 <section class="hero4 hero-simple" aria-label="첫 화면">
 <div class="hero-copy">
-<span class="live"><span class="dot"></span><span id="updated">공매 물건을 모으는 중이에요…</span></span>
-<h1>지금 싸게 나온<br>공매 물건</h1>
+<div class="hero-line"><h1>지금 싸게 나온 공매 물건</h1><span class="live"><span class="dot"></span><span id="updated">공매 물건을 모으는 중이에요…</span></span></div>
 <p class="lede">온비드 공매 물건을 매시간 모아 시세·낙찰가와 비교해요. 무료, 가입 없음. <a class="what" href="/guide">공매란?</a></p>
-<div class="search search2" role="search">
-<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-<label class="sr-only" for="q">물건 검색</label>
-<input id="q" type="search" placeholder="롤렉스, 그랜저, 골드바…" autocomplete="off" enterkeyhint="search">
-<button class="clear-btn" id="clearQ" aria-label="검색어 지우기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-<button class="find-btn" id="findBtn" type="button">찾기</button>
-</div>
 </div>
 <nav class="cats2" id="circles" aria-label="종류별로 보기"></nav>
 </section>
+<div class="search-dock" id="searchDock">
+<div class="search search2" role="search">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+<label class="sr-only" for="q">물건 검색</label>
+<input id="q" type="search" placeholder="롤렉스, 그랜저, 골드바…" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ac">
+<button class="clear-btn" id="clearQ" aria-label="검색어 지우기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<button class="find-btn" id="findBtn" type="button">찾기</button>
+<div class="ac" id="ac" role="listbox" aria-label="검색어 추천" hidden></div>
+</div>
+</div>
 <div class="install light" id="install" hidden>
 <span id="installText">홈 화면에 두면 앱처럼 바로 열려요.</span>
 <button id="installBtn">홈 화면에 추가하기</button>
+<button class="install-x" id="installX" type="button" aria-label="30일 동안 안 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 
 <div id="demo" class="demo-bar" hidden>지금은 예시 물건을 보여주고 있어요. 실제 공매 물건이 아니에요.</div>
@@ -74,7 +77,7 @@
 <option value="rate">감정가 대비 싼 순</option>
 </select>
 </div>
-<div class="filters fchips" id="fchips" aria-label="조건"></div>
+<div class="fbar"><button type="button" class="fs-open" id="fsOpen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>필터<em id="fsN" hidden></em></button><div class="filters fchips" id="fchips" aria-label="조건"></div></div>
 <p class="section-sub" id="sub" hidden></p>
 <div class="af-strip" id="afStrip" hidden></div>
 <div class="list" id="list"></div>
@@ -237,6 +240,20 @@
 <a href="/analysis/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg>분석</a>
 </nav>
 </div>
+<div class="fs-back" id="fsBack" hidden></div>
+<section class="fs-sheet" id="fsSheet" role="dialog" aria-modal="true" aria-labelledby="fsTitle" hidden>
+<div class="fs-head"><h2 id="fsTitle">필터</h2><button type="button" class="icon-btn" id="fsClose" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="fs-body">
+<fieldset class="fs-sec"><legend>지역 <small>여러 곳 고를 수 있어요</small></legend><div class="fs-chips" id="fsSido"></div></fieldset>
+<fieldset class="fs-sec"><legend>가격 (최저 입찰가) <b class="fs-pv" id="fsPriceTxt">전체</b></legend>
+<div class="fs-range"><label class="sr-only" for="fsPmin">최소 가격</label><input type="range" id="fsPmin" min="0" max="10" step="1" value="0"><label class="sr-only" for="fsPmax">최대 가격</label><input type="range" id="fsPmax" min="0" max="10" step="1" value="10"></div>
+<div class="fs-scale" aria-hidden="true"><span>0</span><span>1천만</span><span>1억</span><span>10억+</span></div></fieldset>
+<fieldset class="fs-sec"><legend>마감</legend><div class="fs-chips" id="fsEnd"><button type="button" class="chip" data-v="0">전체</button><button type="button" class="chip" data-v="3">3일 안</button><button type="button" class="chip" data-v="7">7일 안</button></div></fieldset>
+<fieldset class="fs-sec"><legend>유찰 횟수</legend><div class="fs-chips" id="fsFails"><button type="button" class="chip" data-v="0">상관없음</button><button type="button" class="chip" data-v="-1">처음 나온 것</button><button type="button" class="chip" data-v="1">1회 이상</button><button type="button" class="chip" data-v="3">3회 이상</button></div></fieldset>
+<label class="fs-tog"><span><b>위험 신호 있는 물건 빼기</b><small>지분·대항력 임차인·감정가 30% 미만 등</small></span><input type="checkbox" id="fsSafe"></label>
+</div>
+<div class="fs-foot"><button type="button" class="btn-outline" id="fsReset">초기화</button><button type="button" class="btn-primary" id="fsApply">물건 보기</button></div>
+</section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="af-back" id="afBack" hidden></div>
 <section class="afford af-sheet" id="afford" role="dialog" aria-modal="true" aria-labelledby="affordTitle" hidden>

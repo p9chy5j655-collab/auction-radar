@@ -51,7 +51,8 @@
     var on = !!liked[it.id];
     $('like').setAttribute('aria-pressed', on);
     $('like2').setAttribute('aria-pressed', on);
-    $('like2').textContent = on ? '관심 등록됨' : '관심 등록';
+    var lb = $('like2').querySelector('span'); if (lb) lb.textContent = on ? '담음' : '관심'; else $('like2').textContent = on ? '관심 등록됨' : '관심 등록';
+    $('like2').setAttribute('aria-label', on ? '관심 해제' : '관심 등록');
   }
   function toggleLike() {
     liked = store.get('ar_liked', {});
@@ -440,8 +441,9 @@
     row.innerHTML = (prev ? '<a class="nav-prev" href="' + url(prev) + '" aria-label="이전 물건">‹ 이전</a>' : '<span class="nav-prev off">‹ 이전</span>') +
       '<span class="nav-pos">' + esc(ctx.label || '목록') + ' · ' + (i + 1) + ' / ' + ctx.ids.length + '</span>' +
       (next ? '<a class="nav-next" href="' + url(next) + '" aria-label="다음 물건">다음 물건 ›</a>' : '<span class="nav-next off">마지막</span>');
-    bar.insertBefore(row, bar.firstChild);
-    bar.classList.add('has-nav'); document.body.classList.add('has-navrow');
+    // 12-18: 하단 고정 바는 한 줄(공유·관심·입찰)만. 이전·다음은 본문 요약 아래에 둬요
+    var head = document.querySelector('.item-head');
+    if (head && head.parentNode) head.parentNode.insertBefore(row, head.nextSibling); else { bar.insertBefore(row, bar.firstChild); bar.classList.add('has-nav'); }
     // 옆으로 밀기 (사진 넘기기·가로 목록 위에서는 동작하지 않아요)
     var sx = null, sy = null;
     document.addEventListener('touchstart', function (e) { if (e.target.closest('.gal, .scroller, input, textarea, .lang-menu')) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
@@ -643,4 +645,33 @@
     if (open && !sent) { sent = true; count('notice:open'); }
     if (!open) body.parentNode.scrollIntoView({ block: 'start' });
   });
+})();
+
+// ---------- 12-18 위로 붙는 요약: 가격 상자가 화면 밖으로 나가면 사진·이름·최저가·남은 시간을 머리말 아래에 ----------
+(function () {
+  var it; try { it = JSON.parse(document.getElementById('item-data').textContent); } catch (e) { return; }
+  var box = document.querySelector('.item-head .price-box'), top = document.querySelector('.topbar');
+  if (!box || !top || !('IntersectionObserver' in window)) return;
+  var img = document.querySelector('.gal-fg');
+  var won = function (v) { if (v == null) return '-'; var m = Math.round(v / 1e4); if (m >= 1e4) { var e = Math.floor(m / 1e4), r = m % 1e4; return e + '억' + (r ? ' ' + r.toLocaleString('ko-KR') + '만' : '') + '원'; } return m.toLocaleString('ko-KR') + '만원'; };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var bar = document.createElement('a');
+  bar.className = 'sum-sticky'; bar.href = '#'; bar.setAttribute('aria-hidden', 'true'); bar.tabIndex = -1;
+  bar.innerHTML = (img ? '<img src="' + esc(img.getAttribute('src')) + '" alt="">' : '<span class="ss-ph"></span>') +
+    '<span class="ss-t"><b>' + esc(it.t) + '</b><span>최저 <strong>' + won(it.min) + '</strong>' + (it.appr ? ' · 감정가 ' + won(it.appr) : '') + '</span></span><span class="ss-cd" id="ssCd"></span>';
+  bar.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  top.parentNode.insertBefore(bar, top.nextSibling);
+  function cd() {
+    var el = document.getElementById('ssCd'); if (!el || !it.en) return;
+    var ms = new Date(it.en).getTime() - Date.now();
+    if (ms <= 0) { el.textContent = '마감'; return; }
+    var d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+    el.textContent = d ? d + '일 ' + h + '시간' : h + '시간 ' + m + '분';
+    el.classList.toggle('urg', ms <= 48 * 36e5);
+  }
+  cd(); setInterval(cd, 30000);
+  new IntersectionObserver(function (es) {
+    var out = !es[0].isIntersecting && es[0].boundingClientRect.top < 0;
+    bar.classList.toggle('on', out);
+  }, { rootMargin: '-56px 0px 0px 0px' }).observe(box);
 })();
