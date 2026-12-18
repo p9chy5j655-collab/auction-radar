@@ -1867,3 +1867,9 @@ body[data-mode="re"] .card2 .badges .badge-red{color:var(--urgent)}
 .ss-cd.urg{background:#FEF0E7;color:var(--urgent)}
 @media (prefers-reduced-motion:reduce){.sum-sticky{transition:none}}
 @media (min-width:960px){.hero4.hero-simple{padding:24px 32px 8px}.search-dock .search2{margin:0}}
+
+/* 첫 화면 복구: 무료 시세·낙찰가 설명은 휴대폰에서도 보이게 */
+.hero-simple .lede.lede-keep{display:block;margin:6px 0 2px;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.hero-simple .lede.lede-keep b{color:var(--ink)}
+.showcase{padding:4px 0 0}
+.hero-tail{padding:12px 16px 0}
