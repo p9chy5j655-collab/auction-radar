@@ -179,6 +179,23 @@ export async function buildAnalysis({ ROOT, DIST, SITE, ASSET_V, guides }) {
     if (list.length) h = h.replace(/<div class="an-row" id="anRow">[\s\S]*?<\/p><\/div>/, `<div class="an-row" id="anRow">${list.slice(0, 3).map(card).join('')}</div>`);
     await fs.writeFile(fp, h);
   } catch {}
+  // 검색창 바로 아래 '오늘의 공매 분석' 띠: 최신 1편 (첫 화면·부동산 화면). 글이 없으면 숨긴 채 둬요.
+  if (list.length) {
+    const a = list[0];
+    const kst = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+    const isNew = a.date >= new Date(Date.now() + 9 * 36e5 - 864e5).toISOString().slice(0, 10);
+    const strip = `<a class="an-strip" id="anStrip" href="/analysis/${a.slug}">` +
+      `<span class="an-strip-k">${isNew ? '<em>NEW</em>' : ''}${a.date === kst ? '오늘의 공매 분석' : '공매 분석'}</span>` +
+      `<b class="an-strip-t">${esc(a.title)}</b>` +
+      `<span class="an-strip-m">약 ${a.readMin}분 · 읽기 ›</span></a>`;
+    for (const f of ['index.html', 'realestate.html']) {
+      try {
+        const fp = path.join(DIST, f);
+        const h = await fs.readFile(fp, 'utf8');
+        await fs.writeFile(fp, h.replace('<a class="an-strip" id="anStrip" href="/analysis/" hidden></a>', strip));
+      } catch {}
+    }
+  }
   return {
     count: list.length,
     list: list.map((a) => ({ slug: a.slug, title: a.title, description: a.description, date: a.date, topic: a.topic })),

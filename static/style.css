@@ -1987,3 +1987,12 @@ a{color:var(--accent)}
 .band,.shelf-zone,.info-zone{background:transparent!important}
 .sb-n{background:var(--accent)!important;color:#fff!important}
 .hi-card{background:#fff!important;border:0!important;box-shadow:var(--ring)!important;border-radius:14px!important}
+/* 검색창 아래 '오늘의 공매 분석' 띠 (2026-12-19) */
+.an-strip{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;margin:10px 16px 4px;padding:12px 14px;border-radius:14px;background:#fff;box-shadow:var(--ring);color:var(--ink);text-decoration:none}
+.an-strip:hover{box-shadow:0 0 0 1px rgba(0,113,227,.35),0 2px 8px rgba(0,0,0,.06)}
+.an-strip-k{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--accent)}
+.an-strip-k em{font-style:normal;font-size:10.5px;font-weight:800;color:#fff;background:var(--accent);border-radius:5px;padding:1px 5px}
+.an-strip-t{font-size:15px;font-weight:700;line-height:1.35;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.an-strip-m{font-size:12.5px;color:var(--accent);white-space:nowrap;align-self:end}
+@media (min-width:960px){.an-strip{margin:12px 32px 4px;max-width:720px}}
+.re-hero .an-strip{margin:12px 0 0;max-width:none}
