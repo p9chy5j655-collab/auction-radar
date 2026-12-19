@@ -116,7 +116,9 @@ export async function onRequest(context) {
     ['유찰 횟수', a.fl ? `${a.fl}번` : (won_ ? '없음' : '')], ['입찰 마감', en ? `${en.slice(0, 4)}년 ${md(en)}` : ''],
     ['개찰일', r && r[3] ? `${r[3].slice(0, 4)}년 ${md(r[3])}` : ''], ['종류', a.u || what], ['면적', a.ar ? `${a.ar}㎡` : ''], ['위치', [sd, sgg].filter(Boolean).join(' ')]
   ].filter((x) => x[1]);
-  const index = !!won_;
+  // 낙찰 결과 중 시세 비교나 비슷한 낙찰 사례 비교가 있는 페이지만 검색에 내보내요 (scripts/build.mjs richResult와 같은 규칙)
+  const rich = !!a.c && a.s !== 'right' && a.s !== 'stock' && (!!mk || ((a.c === 'car' || a.c === 'goods') && a.s !== 'goods_etc' && Array.isArray(a.bm) && a.bm[0] >= 3));
+  const index = !!won_ && rich;
   const back = G ? '/' : '/realestate';
   const kw = String(t).replace(/\d{4}년식|\d+(\.\d+)?㎡|공매/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(' ');
   // 추천 물건은 빌드가 미리 골라 둔 목록(a.sm)으로 서버에서 바로 그려요 — 검색로봇이 스크립트 없이도 링크를 읽어요
@@ -182,5 +184,6 @@ ${SD_SLUG[SD_SHORT(sd)] ? `<a class="btn-outline" href="/results/${SD_SLUG[SD_SH
   const h = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' };
   if (!index) h['X-Robots-Tag'] = 'noindex';
   // 낙찰 결과는 계속 남는 페이지(200), 결과가 없거나 유찰이면 검색에서는 빼요
-  return new Response(html, { status: index || nx || !r ? 200 : 410, headers: h });
+  // 낙찰됐지만 내용이 적은 결과 페이지는 200으로 열고 검색에서만 빼요(noindex)
+  return new Response(html, { status: index || won_ || nx || !r ? 200 : 410, headers: h });
 }

@@ -712,6 +712,15 @@ function ymdKst(offsetDays) {
   return d.toISOString().slice(0, 10).replace(/-/g, '');
 }
 const SOLD_RAW = new Map();
+// 낙찰 결과 페이지 중 '검색에 내보낼 만큼 내용이 있는' 것만 골라요 (functions/item/[id].js와 같은 규칙).
+// 12-19: 낙찰 결과 1만 건을 전부 검색에 내보내니 자동 생성 페이지 비중이 너무 커서, 새 사이트 전체 평가가 낮아질 수 있어요.
+// 주변 실거래 시세 비교가 붙은 것, 또는 차량·명품·금처럼 관심 많은 동산 중 비슷한 낙찰 사례(3건 이상)와 비교되는 것만 남겨요.
+// 나머지 페이지도 그대로 열리지만 검색에서는 빠져요(noindex).
+function richResult(a) {
+  if (!a || !a.c || a.s === 'right' || a.s === 'stock') return false;
+  if (Array.isArray(a.mk) && a.mk[0] > 0) return true;
+  return (a.c === 'car' || a.c === 'goods') && a.s !== 'goods_etc' && Array.isArray(a.bm) && a.bm[0] >= 3;
+}
 let ARC_SOLD = [], ARC_CARS = [], ARC_GOODS = [], ARC_IDSET = new Set(), ARC_ALL = [];
 let STATS = { urls: [], rss: [] }; // 공매 낙찰 통계 리포트(/stats)
 let RHUB = { urls: [] }; // 낙찰 결과 허브(/results) 주소 목록 — 화면은 functions/results가 그려요
@@ -2556,7 +2565,7 @@ async function main() {
     ARC_ALL = Object.values(arc).filter((a) => a.r); // 모아보기 '최근 1년 낙찰 통계'용
     ARC_GOODS = Object.values(arc).filter((a) => a.c === 'goods' && a.r).map((a) => ({ t: a.t, sub: a.s, use: a.u, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0 }));
     ARC_CARS = Object.values(arc).filter((a) => a.c === 'car' && a.r).map((a) => ({ t: a.t, price: a.r[0], rate: a.r[1], bidders: a.r[2], d: a.r[3], fail: a.r[4] ? 1 : 0, appr: a.ap }));
-    ARC_SOLD = Object.entries(arc).filter(([id, a]) => !live2.has(id) && a.r && !a.r[4] && a.r[0]).map(([id, a]) => ({ id, d: a.r[3] })).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 20000);
+    ARC_SOLD = Object.entries(arc).filter(([id, a]) => !live2.has(id) && a.r && !a.r[4] && a.r[0]).map(([id, a]) => ({ id, d: a.r[3], rich: richResult(a) })).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 20000);
     ARC_IDSET = new Set(ARC_SOLD.map((x) => x.id));
     try { const n = setArcBench(arc); log(`낙찰 수준 비교 기준: 최근 3개월 낙찰 ${Math.round(n).toLocaleString('ko-KR')}건`); } catch (e) { log('최근 3개월 낙찰 기준 건너뜀', e.message); }
     // 공매 낙찰 통계(주간판·월간판) — 결과 보관소 전체(.cache/archive.json) 기준
@@ -2832,7 +2841,7 @@ async function main() {
     // 정본 주소(확장자 없음)로만 알려요. .html 주소는 308로 넘어가서 색인 신호가 나뉘지 않게 해요.
     // 낙찰 결과(ARC_SOLD)는 내용이 고유하고 계속 남는 페이지라 구글 서치콘솔에만 따로 제출해요.
     // 네이버가 읽는 sitemap.xml(인덱스)·robots.txt에는 넣지 않아 '대량 생성 문서' 신호가 섞이지 않게 해요.
-    const resultUrls = ARC_SOLD.map((x) => `${SITE}/item/${x.id}`);
+    const resultUrls = ARC_SOLD.filter((x) => x.rich).map((x) => `${SITE}/item/${x.id}`); // 검색 제외(noindex) 낙찰 결과는 사이트맵에서도 빼요
     const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, ...STATS.urls.map((u) => `${SITE}${u}`), `${SITE}/guide`, ...(guides.urls || []), ...(analysis.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
     log(`사이트맵 ${urls.length + resultUrls.length}개 (핵심·진행 중 물건 ${urls.length}개 + 낙찰 결과 ${resultUrls.length}개는 구글 전용 파일로 분리, 검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     // lastmod: 물건 페이지는 공고 수정일, 나머지는 이번 빌드 날짜 (검색로봇이 바뀐 페이지부터 다시 가져가게)
