@@ -316,23 +316,71 @@
   }
   function flash(t) { nudge(t, null); }
 
-  // ---------- 두 번째 방문부터: 홈 화면에 추가 안내 (한 번 닫으면 30일 동안 안 보여요) ----------
+  // ---------- 홈 화면에 추가 (앱처럼 쓰기) — 모든 페이지 공통 ----------
+  // 1) 휴대폰에서 물건을 조금 둘러본 뒤(스크롤) 아래쪽에 작은 안내가 떠요. 닫으면 14일 동안 안 떠요.
+  // 2) 맨 아래 '앱으로 설치' 링크는 언제든 눌러서 다시 볼 수 있어요.
+  // 3) 안드로이드 크롬은 바로 설치 창, 아이폰 사파리는 그림 3단계, 카카오톡·네이버 앱 안에서는 바깥 브라우저로 열기 안내.
   var bip = null;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); bip = e; installCard(); });
+  var UA = navigator.userAgent;
+  var isIOS = /iphone|ipad|ipod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  var inApp = /KAKAOTALK|NAVER\(|; ?wv\)|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(UA);
+  var isKakao = /KAKAOTALK/i.test(UA);
+  var mobile = /android|iphone|ipad|ipod/i.test(UA) || isIOS;
+  function installed() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone || ls('ar_a2hs_done', 0); }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); bip = e; });
+  window.addEventListener('appinstalled', function () { lsSet('ar_a2hs_done', 1); var c = document.querySelector('.a2hs'); if (c) c.remove(); });
   try { if (!sessionStorage.getItem('ar_vs')) { sessionStorage.setItem('ar_vs', 1); lsSet('ar_visits', (ls('ar_visits', 0) || 0) + 1); } } catch (e) {}
-  function installCard() {
-    if ((ls('ar_visits', 0) || 0) < 2) return;
-    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
-    if (Date.now() - (ls('ar_a2hs_x', 0) || 0) < 30 * 86400e3) return;
-    var tail = document.getElementById('heroTail'); if (!tail || document.querySelector('.a2hs')) return;
-    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/CriOS|FxiOS|KAKAOTALK|NAVER/i.test(navigator.userAgent);
-    if (!bip && !ios) return;
-    var c = document.createElement('div'); c.className = 'a2hs';
-    c.innerHTML = '<div><b>공매24를 앱처럼 쓰기</b><span>' + (bip ? '홈 화면에 추가하면 바로 열리고 알림도 받을 수 있어요.' : '아래 공유 버튼 → ‘홈 화면에 추가’를 누르면 앱처럼 열리고 알림도 받을 수 있어요.') + '</span></div>' +
-      (bip ? '<button type="button" class="a2-go">추가</button>' : '') + '<button type="button" class="a2-x" aria-label="닫기">×</button>';
-    tail.appendChild(c);
-    c.querySelector('.a2-x').onclick = function () { lsSet('ar_a2hs_x', Date.now()); c.remove(); };
-    if (bip) c.querySelector('.a2-go').onclick = function () { bip.prompt(); bip.userChoice.then(function () { c.remove(); bip = null; }); };
+  var SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M5 11v8a2 2 0 002 2h10a2 2 0 002-2v-8"/></svg>';
+  var PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  function sheet(html) {
+    var old = document.querySelector('.a2-sheet'); if (old) old.remove();
+    var w = document.createElement('div'); w.className = 'a2-sheet'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', '공매24 홈 화면에 추가');
+    w.innerHTML = '<div class="a2-bg"></div><div class="a2-box"><button type="button" class="a2-close" aria-label="닫기">×</button>' + html + '</div>';
+    document.body.appendChild(w);
+    var close = function () { w.remove(); };
+    w.querySelector('.a2-bg').onclick = close; w.querySelector('.a2-close').onclick = close;
+    var ok = w.querySelector('.a2-ok'); if (ok) ok.onclick = close;
+    return w;
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installCard); else setTimeout(installCard, 0);
+  function openInstall() {
+    if (installed()) { sheet('<h3>이미 설치돼 있어요</h3><p>휴대폰 홈 화면의 <b>공매24</b> 아이콘으로 열면 돼요.</p><button type="button" class="a2-ok">확인</button>'); return; }
+    if (inApp) {
+      var url = location.href.split('#')[0];
+      if (isKakao) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url); return; }
+      var w = sheet('<h3>다른 브라우저에서 열어 주세요</h3><p>지금은 앱 안의 브라우저라 홈 화면에 추가할 수 없어요. 오른쪽 위 <b>⋯</b> 메뉴에서 <b>' + (isIOS ? 'Safari로 열기' : '다른 브라우저로 열기') + '</b>를 누르거나, 주소를 복사해 ' + (isIOS ? '사파리' : '크롬') + '에 붙여 넣어 주세요.</p><button type="button" class="a2-copy">주소 복사하기</button>');
+      w.querySelector('.a2-copy').onclick = function () { var b = this; (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { b.textContent = '복사했어요'; }, function () { prompt('이 주소를 복사해 주세요', url); }); };
+      return;
+    }
+    if (bip) { bip.prompt(); bip.userChoice.then(function (r) { if (r && r.outcome === 'accepted') lsSet('ar_a2hs_done', 1); var c = document.querySelector('.a2hs'); if (c) c.remove(); bip = null; }); return; }
+    if (isIOS) {
+      sheet('<h3>아이폰 홈 화면에 추가하기</h3><ol class="a2-steps"><li><span class="a2-ic">' + SHARE + '</span><div>사파리 아래쪽 가운데 <b>공유 버튼</b>을 눌러요</div></li><li><span class="a2-ic">' + PLUS + '</span><div>메뉴를 조금 내려서 <b>홈 화면에 추가</b>를 눌러요</div></li><li><span class="a2-ic a2-ic-t">추가</span><div>오른쪽 위 <b>추가</b>를 누르면 끝! 앱처럼 열리고 알림도 받을 수 있어요</div></li></ol><button type="button" class="a2-ok">알겠어요</button>');
+      return;
+    }
+    sheet('<h3>홈 화면에 추가하기</h3><ol class="a2-steps"><li><span class="a2-ic a2-ic-t">⋮</span><div>크롬 오른쪽 위 <b>⋮ 메뉴</b>를 눌러요</div></li><li><span class="a2-ic">' + PLUS + '</span><div><b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 눌러요</div></li></ol><button type="button" class="a2-ok">알겠어요</button>');
+  }
+  window.gm24Install = openInstall;
+  function installCard() {
+    if (!mobile || installed() || document.querySelector('.a2hs')) return;
+    if (Date.now() - (ls('ar_a2hs_x', 0) || 0) < 14 * 86400e3) return;
+    var c = document.createElement('div'); c.className = 'a2hs'; c.setAttribute('role', 'region'); c.setAttribute('aria-label', '앱처럼 쓰기 안내');
+    c.innerHTML = '<img src="/icon-192.png" alt="" width="40" height="40"><div><b>공매24를 앱처럼 쓰기</b><span>홈 화면에 두면 한 번에 열리고 새 물건 알림도 받아요</span></div><button type="button" class="a2-go">설치</button><button type="button" class="a2-x" aria-label="14일 동안 안 보기">×</button>';
+    document.body.appendChild(c);
+    requestAnimationFrame(function () { c.classList.add('on'); });
+    c.querySelector('.a2-x').onclick = function () { lsSet('ar_a2hs_x', Date.now()); c.remove(); };
+    c.querySelector('.a2-go').onclick = openInstall;
+  }
+  // 첫 방문은 물건을 좀 둘러본 뒤(화면 1.5장 스크롤) 또는 25초 뒤, 다시 온 사람은 3초 뒤
+  var shown = false;
+  function trigger() { if (shown) return; shown = true; installCard(); }
+  if ((ls('ar_visits', 0) || 0) >= 2) setTimeout(trigger, 3000);
+  else { setTimeout(trigger, 25000); window.addEventListener('scroll', function onS() { if (scrollY > innerHeight * 1.5) { window.removeEventListener('scroll', onS); trigger(); } }, { passive: true }); }
+  // 맨 아래 '앱으로 설치' 링크 (모든 페이지)
+  function footLink() {
+    if (installed() || document.querySelector('.a2-foot')) return;
+    var d = document.querySelector('p.disclaimer'); if (!d) return;
+    var a = document.createElement('button'); a.type = 'button'; a.className = 'a2-foot'; a.innerHTML = PLUS + '<span>공매24 앱으로 설치하기 (무료, 홈 화면에 추가)</span>';
+    a.onclick = openInstall; d.parentNode.insertBefore(a, d);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', footLink); else footLink();
+  if (location.hash === '#install-app') setTimeout(openInstall, 300);
 })();

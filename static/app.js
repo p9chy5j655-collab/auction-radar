@@ -1398,26 +1398,7 @@
   }
   window.addEventListener('resize', dockTop); setTimeout(dockTop, 0); setTimeout(dockTop, 600); setTimeout(dockTop, 2000);
 
-  // ---------- 홈 화면 추가 (PWA) ----------
-  var deferred;
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); deferred = e;
-    if (!installMuted()) $('install').hidden = false;
-  });
-  // 한 번 닫으면 30일 동안 다시 안 보여요
-  function installMuted() { var t = store.get('ar_install_x', 0); return t && Date.now() - t < 30 * 864e5; }
-  function installClose() { $('install').hidden = true; store.set('ar_install_x', Date.now()); }
-  $('installBtn').addEventListener('click', function () {
-    if (deferred) { deferred.prompt(); deferred = null; $('install').hidden = true; }
-    else installClose();
-  });
-  if (document.getElementById('installX')) document.getElementById('installX').addEventListener('click', installClose);
-  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
-  if (ios && !installMuted()) {
-    $('installText').textContent = '공유 버튼 → ‘홈 화면에 추가’를 누르면 앱처럼 쓸 수 있어요.';
-    $('installBtn').hidden = true;
-    $('install').hidden = false;
-  }
+  // 홈 화면 추가 안내는 engage.js 한 곳에서 해요 (모든 페이지 공통)
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 
   // ---------- 시작 ----------
