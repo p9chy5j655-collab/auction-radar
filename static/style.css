@@ -734,7 +734,8 @@ a.cat2{text-decoration:none;color:inherit}
 .article blockquote{margin:10px 0;padding:12px 14px;background:var(--hammer-soft);border-radius:12px}
 .article blockquote p{font-size:14.5px;line-height:1.6;color:#7C2D12;margin:0}
 .gtable{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 14px;border:1px solid var(--line);border-radius:12px}
-.gtable table{border-collapse:collapse;width:100%;min-width:420px;font-size:13.5px}
+.gtable table{border-collapse:collapse;width:100%;font-size:13.5px}
+.gtable table:has(th:nth-child(4)){min-width:420px} /* 4칸 이상 표만 옆으로 밀어서 보기, 3칸 이하는 휴대폰 폭에 맞춤 */
 .gtable th,.gtable td{padding:9px 11px;text-align:left;vertical-align:top;line-height:1.55;border-bottom:1px solid var(--line);border-right:1px solid var(--line);word-break:keep-all}
 .gtable th{background:var(--soft);font-weight:800;white-space:nowrap}
 .gtable tr:last-child td{border-bottom:0}
