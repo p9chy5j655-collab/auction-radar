@@ -1912,3 +1912,18 @@ body[data-mode="re"] .card2 .badges .badge-red{color:var(--urgent)}
 .info-zone{margin-top:12px}
 #resultsWrap .section-sub{margin-bottom:0}
 .af-entry.start-btn{background:#fff!important;border:1px solid var(--line,#E4E4E7)!important;margin:0!important;box-shadow:none!important}
+
+/* ===== 글 속 막대그래프 (::: 막대) ===== */
+.gbar{margin:14px 0 18px;padding:14px 14px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.gbar figcaption{font-size:14px;font-weight:800;margin:0 0 10px;color:var(--ink)}
+.gbar ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.gbar li{display:grid;grid-template-columns:minmax(64px,30%) 1fr auto;align-items:center;gap:8px;font-size:13.5px}
+.gbar-k{color:var(--ink);word-break:keep-all;line-height:1.3}
+.gbar-t{position:relative;height:14px;background:#F4F4F4;border-radius:7px}
+.gbar-t i{display:block;height:100%;background:#9A9A9A;border-radius:7px}
+.gbar li.hi .gbar-t i{background:#111}
+.gbar b{min-width:52px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.gbar-ref{position:absolute;top:-4px;bottom:-4px;border-left:1.5px dashed #E5484D}
+.gbar li:not(:first-child) .gbar-ref em{display:none}
+.gbar-ref em{position:absolute;top:-16px;left:3px;font-style:normal;font-size:11px;color:#E5484D;white-space:nowrap}
+.gbar ul{padding-top:6px}

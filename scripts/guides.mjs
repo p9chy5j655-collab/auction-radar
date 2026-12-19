@@ -41,7 +41,7 @@ function inline(s) {
   return t;
 }
 
-const isBlockStart = (t) => /^(#{2,3}\s|\||>\s?|[-*]\s+|\d+\.\s+|-{3,}$|!\[)/.test(t);
+const isBlockStart = (t) => /^(#{2,3}\s|\||>\s?|[-*]\s+|\d+\.\s+|-{3,}$|!\[|:::)/.test(t);
 
 // 사진 한 줄: ![대체 글](/t/사진.jpg "사진 설명") — 사이트 안 사진(/...)이나 https 주소만 받아요
 const IMG_LINE = /^!\[([^\]]*)\]\(((?:\/|https:\/\/)[^)\s]+)(?:\s+"([^"]*)")?\)$/;
@@ -97,6 +97,36 @@ function renderBody(body) {
       const th = head ? `<thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>` : '';
       const tb = `<tbody>${bodyRows.map((r) => `<tr>${r.map((c) => `<td${/^☐$/.test(c) ? ' class="num"' : ''}>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
       push(`<div class="gtable"><table>${th}${tb}</table></div>`);
+      continue;
+    }
+
+    // 막대그래프 (스크립트 없이 HTML로 그려요 — 검색로봇도 숫자를 읽어요)
+    // ::: 막대 제목 (단위: %)
+    // 차량 | 159
+    // 동산 | 98
+    // :::
+    // 줄 끝에 '| 강조'를 붙이면 그 막대만 진하게, 맨 위 '기준 100'처럼 쓰면 기준선을 그어요.
+    const bar = /^:::\s*막대\s*(.*)$/.exec(t);
+    if (bar) {
+      i++;
+      let title = bar[1].trim(), unit = '', ref = null;
+      const um = /\(단위:\s*([^)]+)\)\s*$/.exec(title); if (um) { unit = um[1].trim(); title = title.slice(0, um.index).trim(); }
+      const rows = [];
+      while (i < lines.length && !/^\s*:::\s*$/.test(lines[i])) {
+        const l = lines[i].trim(); i++;
+        if (!l) continue;
+        const rm = /^기준\s+([\d.,]+)/.exec(l); if (rm) { ref = Number(rm[1].replace(/,/g, '')); continue; }
+        const p = l.split('|').map((x) => x.trim());
+        const v = Number(String(p[1] || '').replace(/,/g, ''));
+        if (p[0] && Number.isFinite(v)) rows.push({ k: p[0], v, hi: /강조/.test(p[2] || '') });
+      }
+      i++; // 닫는 :::
+      if (rows.length) {
+        const max = Math.max(...rows.map((r) => r.v), ref || 0) || 1;
+        const fmt = (v) => v.toLocaleString('ko-KR') + unit;
+        const refHtml = ref != null ? `<span class="gbar-ref" style="left:${(ref / max * 100).toFixed(1)}%"><em>${esc(fmt(ref))}</em></span>` : '';
+        push(`<figure class="gbar" aria-label="${esc(title)}">${title ? `<figcaption>${inline(title)}</figcaption>` : ''}<ul>${rows.map((r) => `<li${r.hi ? ' class="hi"' : ''}><span class="gbar-k">${inline(r.k)}</span><span class="gbar-t">${refHtml}<i style="width:${Math.max(1.5, r.v / max * 100).toFixed(1)}%"></i></span><b>${esc(fmt(r.v))}</b></li>`).join('')}</ul></figure>`);
+      }
       continue;
     }
 
