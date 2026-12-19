@@ -770,10 +770,13 @@
     // 버튼이 많으면 고르기 어려워서: 동산은 많은 순 6개, 부동산은 한 버튼으로 묶어요 (나머지는 '전체 물건'의 종류 필터에)
     var gc = GOODS_CATS.filter(function (g) { return g[0] !== 'oR' && cnt[g[0]]; }).sort(function (a, b) { return cnt[b[0]] - cnt[a[0]]; }).slice(0, 6);
     var reN = RE_CATS.reduce(function (s0, g) { return s0 + (cnt[g[0]] || 0); }, 0);
-    el.innerHTML = '<button class="cat2" data-circle="all" aria-current="true">추천</button>' + gc.map(function (g) {
+    // 집·땅·상가는 '추천' 바로 다음(왼쪽)에 둬요 (2026-12-19)
+    el.innerHTML = '<button class="cat2" data-circle="all" aria-current="true">추천</button>' +
+      (reN ? '<a class="cat2" href="/realestate"><i aria-hidden="true" style="background:' + TINT.apt + '">' + ART.apt + '</i>집·땅·상가 <em>' + reN.toLocaleString('ko-KR') + '</em></a>' : '') +
+      gc.map(function (g) {
       var a = AK[g[0]] || 'box';
       return '<button class="cat2" data-circle="' + g[0] + '"><i aria-hidden="true" style="background:' + TINT[a] + '">' + ART[a] + '</i>' + esc(g[1]) + ' <em>' + cnt[g[0]].toLocaleString('ko-KR') + '</em></button>';
-    }).join('') + (reN ? '<a class="cat2" href="/realestate"><i aria-hidden="true" style="background:' + TINT.apt + '">' + ART.apt + '</i>집·땅·상가 <em>' + reN.toLocaleString('ko-KR') + '</em></a>' : '');
+    }).join('');
   }
   function shelfHtml(sh) {
     return '<section class="shelf' + (sh.re ? ' shelf-re' : '') + '"><div class="section-head"><h2>' + (sh.re ? '<span class="re-tag">부동산</span>' : '') + esc(sh.title) + '</h2><button class="link-btn" data-go="' + sh.go + '"' + (sh.cat ? ' data-gocat="' + sh.cat + '"' : '') + '>' + esc(sh.sub) + ' · 전체</button></div>' +
