@@ -1927,3 +1927,63 @@ body[data-mode="re"] .card2 .badges .badge-red{color:var(--urgent)}
 .gbar li:not(:first-child) .gbar-ref em{display:none}
 .gbar-ref em{position:absolute;top:-16px;left:3px;font-style:normal;font-size:11px;color:#E5484D;white-space:nowrap}
 .gbar ul{padding-top:6px}
+
+/* ============================================================
+   v3 디자인 (맥 OS 스타일) — 2026-12-19
+   바탕 #F5F5F7 · 흰 카드 · 유리 머리말·하단 탭 · 강조 파랑 #0071E3
+   글꼴: 애플 기기는 SF·애플 산돌고딕 Neo, 그 밖은 Pretendard
+   ============================================================ */
+:root{--ink:#1D1D1F;--ink2:#424245;--ink-2:#424245;--muted:#6E6E73;--line:#E5E5EA;--soft:#F2F2F7;--bg:#F5F5F7;--accent:#0071E3;--benefit:#0066CC;--urgent:#C93400;--risk:#D70015;--red:#D70015;--orange:#C93400;--green:#248A3D;--paper:#fff;--wall:#F5F5F7;--wall-2:#F2F2F7;--glass:rgba(255,255,255,.72);--ring:0 0 0 1px rgba(0,0,0,.05),0 1px 3px rgba(0,0,0,.05)}
+body,.app{background:var(--bg)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo","Pretendard Variable","Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:-.02em}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid rgba(0,113,227,.5);outline-offset:2px}
+.link-btn,.what,.accent{color:var(--accent)!important;text-decoration:none!important}
+.link-btn:hover,.what:hover{text-decoration:underline!important}
+
+/* 유리 머리말 */
+.topbar2,.topbar,.cats2.cat-tabs,.tabs{background:var(--glass)!important;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08)!important}
+.logo2 .mark{background:var(--accent);border-radius:7px}
+.logo2 .mark svg{stroke:#fff}
+/* PC 메뉴: 맥 설정 앱식 묶음 버튼 */
+.nav-d{gap:2px;padding:3px;border-radius:9px;background:rgba(118,118,128,.12);font-size:14px}
+.nav-d a{padding:6px 14px;border-radius:7px;color:var(--ink);font-weight:500}
+.nav-d a.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.cat-tabs .cat2[aria-current="true"]{border-bottom-color:var(--accent)}
+.tabs button[aria-selected="true"]{box-shadow:inset 0 -2px 0 var(--accent)}
+
+/* 검색창: 회색 칸 + 파란 버튼 */
+.search,.search2{border:0!important;background:#fff!important;border-radius:12px!important;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.06)}
+.search2:focus-within,.search:focus-within{box-shadow:0 0 0 3px rgba(0,113,227,.35)}
+.find-btn{background:var(--accent)!important;color:#fff!important;border-radius:9px!important}
+
+/* 버튼·알약 */
+.btn-primary{background:var(--accent)!important;color:#fff!important;border-radius:12px}
+.btn-primary[disabled]{background:#AEAEB2!important}
+.btn-outline,.more,.fs-open,.select{background:#fff;border:0!important;box-shadow:0 0 0 1px rgba(0,0,0,.1);border-radius:10px!important}
+.chip{border:0!important;background:rgba(118,118,128,.12)!important;color:var(--ink)!important;border-radius:999px!important}
+.btn-outline[aria-pressed="true"],.chip[aria-pressed="true"],.chip.on,.fb-kinds .chip[aria-checked="true"],.viewbar button[aria-pressed="true"]{background:var(--accent)!important;color:#fff!important;box-shadow:none!important}
+.badge,.badge-blue,.badge-hot,.badge-new,.push-free,.rc-tag,.rate-pill{border:0!important;background:var(--soft)!important;color:var(--ink2)!important;border-radius:6px}
+.badge-red{background:var(--urgent)!important;color:#fff!important}
+
+/* 카드·칸: 흰 바탕, 둥근 모서리, 은은한 테두리 그림자 */
+.card,.card2,.block,.gcard,.guide-links,.empty,.result-card,.school-card,.stat-tile,.editorial-fold,.quick-grid a,.quick-grid button,.start-btn,.pre-item{background:#fff!important;border:0!important;box-shadow:var(--ring)!important;border-radius:14px!important}
+.card2{overflow:hidden}
+.mini-img,.thumb,.card2-ph{background:var(--soft)!important;border-radius:10px}
+.insight,.why,.push-item,.push-box,.my-afford,.af-entry,.notice,.notice-sec,.res-sum,.report-cta,.re-cta,.ok-box,.maxbid-result,.helper-head,.guide-range,.cl-res,.af-sum,.af-warn,.mail-form,.coll-hero,.report-hero,.install.light,.quiz-teaser,.next-rounds,.editorial{border-radius:14px!important}
+.card-block{background:#fff;border-radius:14px;margin-left:12px;margin-right:12px;box-shadow:var(--ring)}
+.demo-bar{background:transparent;color:var(--muted)}
+
+/* 하단 탭: 떠 있는 유리 막대 */
+.bottom-nav{left:12px!important;right:12px!important;transform:none!important;width:auto!important;max-width:536px;margin:0 auto;bottom:calc(10px + env(safe-area-inset-bottom));height:62px!important;padding-bottom:0!important;border-radius:22px;border:0!important;background:var(--glass)!important;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 0 0 1px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.14)}
+.bottom-nav .on{color:var(--accent)!important}
+.app{padding-bottom:96px}
+/* v3 다듬기: 카드 안쪽 여백 · 검색 띠 유리 */
+.search-dock{background:var(--glass)!important;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+.result-card{padding:12px 14px!important}
+.mini2{border-radius:14px!important;box-shadow:var(--ring)!important}
+@media (max-width:959px){.card2-body{padding:10px 12px 12px!important}}
+.band,.shelf-zone,.info-zone{background:transparent!important}
+.sb-n{background:var(--accent)!important;color:#fff!important}
+.hi-card{background:#fff!important;border:0!important;box-shadow:var(--ring)!important;border-radius:14px!important}
