@@ -292,7 +292,7 @@ ${pagerHTML(page, meta.p, href, meta.n, per)}
 ${index.sidos.filter((_, i) => i !== i0).slice(0, 10).map((x) => `<a href="/results/${esc(x.slug)}">${esc(x.name)} ${num(x.n)}건</a>`).join('')}
 <a href="/results">전체 보기</a>
 </div></section>
-<section class="card-block"><h2>지금 입찰할 수 있는 공매</h2><div class="hx-chips"><a href="/realestate">부동산 전체</a><a href="/c/">지역·종류별 모아보기</a><a href="/guides/">공매 가이드</a><a href="/">첫 화면</a></div></section>`;
+<section class="card-block"><h2>지금 입찰할 수 있는 공매</h2><div class="hx-chips"><a href="/">부동산 전체</a><a href="/c/">지역·종류별 모아보기</a><a href="/guides/">공매 가이드</a><a href="/">첫 화면</a></div></section>`;
     return html(shell({
       title, desc, canon, prev: page > 1 ? href(page - 1) : null, next: page < meta.p ? href(page + 1) : null, body,
       ld: [crumbs([{ name: '공매24', url: '/' }, { name: '낙찰 결과', url: '/results' }, { name: `${name} 낙찰 결과`, url: href(1) }]),

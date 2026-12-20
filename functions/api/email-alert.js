@@ -19,7 +19,7 @@ function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 function page(title, msg) {
-  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} | 공매24</title><link rel="stylesheet" href="/style.css"></head><body><div class="app"><section class="card-block nf"><h1>${title}</h1><p class="muted">${msg}</p><div class="nf-links"><a href="/">공매24 첫 화면</a><a href="/realestate">부동산 공매</a></div></section></div></body></html>`,
+  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} | 공매24</title><link rel="stylesheet" href="/style.css"></head><body><div class="app"><section class="card-block nf"><h1>${title}</h1><p class="muted">${msg}</p><div class="nf-links"><a href="/">공매24 첫 화면</a><a href="/">부동산 공매</a></div></section></div></body></html>`,
     { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 const okEmail = (e) => typeof e === 'string' && e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);

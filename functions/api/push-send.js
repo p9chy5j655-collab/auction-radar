@@ -236,7 +236,7 @@ function buildMessages(rec, changes) {
         payload: {
           title: `조건에 맞는 새 물건 ${news.length}건`,
           body: `${short(n.t)} 최저 ${won(n.min)}${n.rate ? ` · 감정가의 ${n.rate}%` : ''}${news.length > 1 ? ` 외 ${news.length - 1}건` : ''}`,
-          url: `${SITE}/realestate?tab=cond`,
+          url: `${SITE}/?tab=cond`,
           tag: 'new-' + n.id
         }
       });

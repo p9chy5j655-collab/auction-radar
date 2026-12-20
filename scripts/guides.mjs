@@ -181,7 +181,7 @@ function renderBody(body) {
 // ---------- 머리·꼬리 (기존 정적 페이지와 같은 틀) ----------
 const BOTTOM_NAV = (up = '..', on = 'guides') => `<nav class="bottom-nav five" aria-label="하단 메뉴">
 <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>홈</a>
-<a href="/realestate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
+<a href="/goods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5V4a1 1 0 0 1 1-1h8.5L21 11.5 12.5 20z"/><circle cx="8" cy="8" r="1.5"/></svg>이색</a>
 <a href="/?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
 <a href="/guides/"${on === 'guides' ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
 <a href="/analysis/"${on === 'analysis' ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg>분석</a>
@@ -296,7 +296,7 @@ ${pager}
 <nav class="guide-links" aria-label="공매 가이드 전체" style="margin:14px 16px 0">
 <a href="./">공매 가이드 ${all.length}편 전체 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/guide">초보 가이드: 공매 5단계<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-<a href="/realestate">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/">부동산 공매 물건 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/results">실제 낙찰 결과 보기 (달별·지역별)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 <a href="/analysis/">매일 아침 공매 분석 글 보기<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </nav>
@@ -368,7 +368,7 @@ ${topbar('..')}
 <p class="kicker">공매24 가이드 · ${all.length}편</p>
 <h1>공매 가이드 ${all.length}편</h1>
 <p>처음이면 아래 5편만 순서대로 읽어도 돼요. 한 편에 2~5분이에요.</p>
-<nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/realestate">부동산 물건 보기</a><a href="/">오늘의 물건</a><a href="/results">낙찰 결과(달별·지역별)</a><a href="/c/">지역·종류별 모아보기</a><a href="/analysis/">공매 분석(매일 아침)</a></nav>
+<nav class="toc" aria-label="바로 가기"><a href="/guide">공매 5단계 요약</a><a href="/">부동산 물건 보기</a><a href="/">오늘의 물건</a><a href="/results">낙찰 결과(달별·지역별)</a><a href="/c/">지역·종류별 모아보기</a><a href="/analysis/">공매 분석(매일 아침)</a></nav>
 </header>
 
 <section class="glist">

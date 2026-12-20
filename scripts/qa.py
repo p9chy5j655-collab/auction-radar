@@ -26,7 +26,7 @@ def pick(pattern, cond=None, n=1):
             break
     return out
 
-pages = ['index.html', 'realestate.html', 'report.html', 'guides/index.html', 'stats/weekly.html']
+pages = ['index.html', 'goods.html', 'report.html', 'guides/index.html', 'stats/weekly.html']
 pages += pick('item/*.html', lambda h: '/t/' in h and 'noindex' not in h, 2)
 pages += pick('item/*.html', lambda h: '사진을 받아 오지' in h, 1)
 pages += pick('c/*.html', None, 2)

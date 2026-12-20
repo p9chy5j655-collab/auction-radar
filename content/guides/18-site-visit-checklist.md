@@ -130,7 +130,7 @@ term4: "맹지|도로와 닿지 않아 건축이 어려운 땅"
 
 - [공매 권리분석: 지워지는 권리와 남는 권리](https://gongmae24.com/guides/rights-analysis-basics)
 - [공매는 인도명령이 없습니다: 명도 비용과 기간](https://gongmae24.com/guides/eviction-and-court-order)
-- [공매24 부동산 물건 보기](https://gongmae24.com/realestate)
+- [공매24 부동산 물건 보기](https://gongmae24.com/)
 
 ## 참고한 자료
 

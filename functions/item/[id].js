@@ -117,7 +117,7 @@ export async function onRequest(context) {
     ['개찰일', r && r[3] ? `${r[3].slice(0, 4)}년 ${md(r[3])}` : ''], ['종류', a.u || what], ['면적', a.ar ? `${a.ar}㎡` : ''], ['위치', [sd, sgg].filter(Boolean).join(' ')]
   ].filter((x) => x[1]);
   const index = !!won_;
-  const back = G ? '/' : '/realestate';
+  const back = G ? '/goods' : '/';
   const kw = String(t).replace(/\d{4}년식|\d+(\.\d+)?㎡|공매/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 2).join(' ');
   // 추천 물건은 빌드가 미리 골라 둔 목록(a.sm)으로 서버에서 바로 그려요 — 검색로봇이 스크립트 없이도 링크를 읽어요
   const recs = Array.isArray(a.sm) ? a.sm : [];
@@ -149,7 +149,7 @@ ${L.length ? `<section class="card-block insight"><h2>공매24 해설</h2><ul>${
 <h2>지금 진행 중인 비슷한 물건</h2>${won_ ? '<p class="muted small">이 결과를 참고해서 입찰가를 생각해 보세요.</p>' : ''}
 <div class="cl-sim" id="clSim">${recHtml || '<p class="muted small">불러오는 중…</p>'}</div>
 <div class="cl-acts">
-<a class="btn-primary" href="${G ? `/?q=${encodeURIComponent(kw)}` : '/realestate'}">${G ? '비슷한 물건 더 보기' : '진행 중인 부동산 보기'}</a>
+<a class="btn-primary" href="${G ? `/goods?q=${encodeURIComponent(kw)}` : '/'}">${G ? '비슷한 물건 더 보기' : '진행 중인 부동산 보기'}</a>
 ${won_ && r[3] ? `<a class="btn-outline" href="/results/${esc(String(r[3]).slice(0, 7))}">${+String(r[3]).slice(5, 7)}월 낙찰 결과 더 보기</a>` : ''}
 ${SD_SLUG[SD_SHORT(sd)] ? `<a class="btn-outline" href="/results/${SD_SLUG[SD_SHORT(sd)]}">${esc(SD_SHORT(sd))} 낙찰 결과 모아보기</a>` : ''}
 <a class="btn-outline" href="/results">낙찰 결과 전체 (달별·지역별)</a>

@@ -24,7 +24,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: '공매24', body: e.data ? e.data.text() : '' }; }
   const title = d.title || '공매24 알림';
-  const url = d.url || '/realestate';
+  const url = d.url || '/';
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '',
     icon: '/icon-192.png',
@@ -38,7 +38,7 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/realestate';
+  const url = (e.notification.data && e.notification.data.url) || '/';
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {

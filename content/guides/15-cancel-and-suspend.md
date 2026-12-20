@@ -110,7 +110,7 @@ A 씨의 입찰은 무효가 되고 공매보증은 돌려받아요. 다만 잡�
 
 - [공매 잔금 기한과 등기 셀프 처리](https://gongmae24.com/guides/balance-payment-registration)
 - [공매 보증금 10%와 돌려받기](https://gongmae24.com/guides/onbid-deposit-refund)
-- [공매24 부동산 물건 보기](https://gongmae24.com/realestate)
+- [공매24 부동산 물건 보기](https://gongmae24.com/)
 
 ## 참고한 자료
 

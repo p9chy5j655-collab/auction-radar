@@ -116,7 +116,7 @@ g당 약 16만 4,400원이에요. 세 가지를 확인하세요.
 
 - [공매24 홈](https://gongmae24.com) — 금·귀금속·명품 물건 모아보기
 - [공매가 처음이라면: 동산은 이렇게 달라요](https://gongmae24.com/guide)
-- [부동산 공매 모아보기](https://gongmae24.com/realestate) — 부동산과 함께 비교
+- [부동산 공매 모아보기](https://gongmae24.com/) — 부동산과 함께 비교
 
 ## 참고한 자료
 

@@ -115,7 +115,7 @@ term4: "보관료|물건을 늦게 받으면 붙는 맡김 비용"
 
 - [100만원 이하 공매 물건 모아보기](https://gongmae24.com) — 홈 화면의 소액 물건 섹션
 - [공매가 처음이라면: ‘유찰’되면 왜 싸지나요?](https://gongmae24.com/guide)
-- [부동산 공매 모아보기](https://gongmae24.com/realestate) — 소액 부동산도 함께 확인
+- [부동산 공매 모아보기](https://gongmae24.com/) — 소액 부동산도 함께 확인
 
 ## 참고한 자료
 

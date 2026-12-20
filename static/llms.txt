@@ -4,7 +4,7 @@
 
 ## 물건 찾기
 - [홈 — 오늘의 공매 물건](https://gongmae24.com/): 반값·마감 임박·이색 물건
-- [부동산 공매](https://gongmae24.com/realestate): 아파트·주택·토지·상가
+- [부동산 공매](https://gongmae24.com/): 아파트·주택·토지·상가
 - [지역·종류별 모아보기](https://gongmae24.com/c/): 시·도, 압류차, 명품, 오피스텔, 농지, 임야, 국유재산 등
 - [자동차 공매·압류차 경매](https://gongmae24.com/c/goods-car)
 - [캠코 압류재산 공매](https://gongmae24.com/c/kamco-seized)

@@ -108,7 +108,7 @@ term4: "토지거래허가구역|땅을 살 때 시·군·구 허가가 필요�
 
 - [공매 잔금 기한과 등기 셀프 처리](https://gongmae24.com/guides/balance-payment-registration)
 - [공매 권리분석: 지워지는 권리와 남는 권리](https://gongmae24.com/guides/rights-analysis-basics)
-- [공매24 부동산 물건 보기](https://gongmae24.com/realestate)
+- [공매24 부동산 물건 보기](https://gongmae24.com/)
 
 ## 참고한 자료
 

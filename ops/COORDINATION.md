@@ -34,3 +34,9 @@
 ## 매일 글쓰기 작업
 - 정기 작업(매일 05:41 KST)이 이 스레드에 지시를 보내고, 이 스레드가 글을 써서 올려요(2026-12-19 사용자 동의).
 - 글 파일을 content/analysis/에 추가, 사진은 static/analysis-img/에 복사, 커밋 메시지 끝에 [snapshot] → push → 배포 확인.
+
+## 2026-12-20 정체성 변경: 첫 화면이 부동산으로 바뀜 (중요)
+- 정체성: "공매로 나온 집 구경 — 우리 동네 반값 아파트, 지도로 보기" (ops/roadmap.md 맨 위)
+- static/realestate.html → static/index.html (/, data-mode="re"), 예전 static/index.html → static/goods.html (/goods, '이색 공매', data-mode="goods")
+- /realestate 는 functions/_middleware.js 에서 / 로 301 (쿼리 유지). 새 링크는 / (부동산), /goods (동산·차량)로 써요.
+- 빌드: 동산 첫 화면 미리 그림·공매 학교 줄은 goods.html, 부동산 미리 그림은 index.html. 하단 메뉴 '부동산' 칸은 '이색' 칸(/goods)으로 바뀜.

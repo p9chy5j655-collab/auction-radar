@@ -123,7 +123,7 @@ term4: "매각결정|기관이 이 사람에게 팔겠다고 확정하는 일"
 
 - [공매 권리분석: 지워지는 권리와 남는 권리](https://gongmae24.com/guides/rights-analysis-basics)
 - [압류재산·수탁재산·국유재산 차이](https://gongmae24.com/guides/asset-types-onbid)
-- [공매24 부동산 물건 보기](https://gongmae24.com/realestate)
+- [공매24 부동산 물건 보기](https://gongmae24.com/)
 
 ## 참고한 자료
 

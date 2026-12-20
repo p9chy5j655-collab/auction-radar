@@ -58,7 +58,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
     const all = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && T.test(it));
     const allRes = results.filter((r) => !(r.cat === 'goods' || r.cat === 'car') && (T.key === 'apt' ? r.cat === 'home' && /아파트/.test(r.use || '') : T.key === 'house' ? r.cat === 'home' && !/아파트/.test(r.use || '') : r.cat === T.appCat));
     const allMatch = (x) => isRe(x) && T.test(x);
-    if (all.filter(ok).length >= 5) pages.push({ match: allMatch, statIdx: true, slug: `all-${T.key}`, name: `전국 ${T.name}`, h1: `전국 ${T.name} 공매`, list: all, res: allRes, cond: { types: [T.key] }, condLabel: `전국 ${T.name}`, tip: T.tip, kind: 're', typeKey: T.key, appHref: `/realestate?cat=${T.appCat}` });
+    if (all.filter(ok).length >= 5) pages.push({ match: allMatch, statIdx: true, slug: `all-${T.key}`, name: `전국 ${T.name}`, h1: `전국 ${T.name} 공매`, list: all, res: allRes, cond: { types: [T.key] }, condLabel: `전국 ${T.name}`, tip: T.tip, kind: 're', typeKey: T.key, appHref: `/?cat=${T.appCat}` });
     for (const sd of SD_ORDER) {
       const list = all.filter((it) => sdOf(it) === sd);
       // 지역×종류는 기본 검색 의도라, 진행 물건이 적어도 지난 1년 결과가 10건 이상이면 통계 중심 페이지로 남겨요
@@ -69,7 +69,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       pages.push({ match, statIdx: true, slug: `${SD_SLUG[sd]}-${T.key}`, cond: { sidos: [sd], types: [T.key] }, condLabel: `${label} ${T.name} 새 공매`, name: `${label} ${T.name}`, h1: `${label} ${T.name} 공매`, list, res: allRes.filter((r) => SD_SHORT(r.sd) === sd), tip: T.tip, kind: 're', sd, typeKey: T.key,
         // 12-13: '국유지 공매 서울'처럼 찾는 사람용 — 시·도 토지 페이지 제목에 국유지를 함께 써요(공매만 다룸)
         ...(T.key === 'land' ? { h1: `${label} 토지·국유지 공매`, titleKw: "주변 시세·낙찰가 비교", guide: 'state-land-auction' } : {}),
-        appHref: `/realestate?cat=${T.appCat}&q=${encodeURIComponent(label.replace('·', ' '))}` });
+        appHref: `/?cat=${T.appCat}&q=${encodeURIComponent(label.replace('·', ' '))}` });
     }
   }
   // 동산·차량
@@ -83,15 +83,15 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
   const cheapGoods = items.filter((it) => (it.cat === 'goods' || it.cat === 'car') && !['right', 'stock'].includes(it.sub) && it.min && it.min <= 1e6);
   if (cheapGoods.filter(ok).length >= 5) pages.push({ match: (x) => !isRe(x) && !['right', 'stock'].includes(x.sub) && x.min && x.min <= 1e6, slug: 'goods-under-1m', name: '100만원 이하 물건', h1: '100만원 이하 소액 공매 물건', titleKw: '금·전자기기·생활용품 소액 공매', list: cheapGoods, res: [], cond: { max: 1000000 }, condLabel: '100만원 이하', tip: '소액 물건은 공매를 처음 연습하기 좋아요. 다만 운반비·택배비가 물건값보다 클 수 있으니 보관 장소부터 확인하고, 입찰보증금(보통 10%)도 미리 준비하세요.', kind: 'goods', typeKey: 'cheap', appHref: '/' });
   const cheapHome = items.filter((it) => it.cat === 'home' && it.min && it.min <= 1e8);
-  if (cheapHome.filter(ok).length >= 5) pages.push({ match: (x) => x.cat === 'home' && x.min && x.min <= 1e8, slug: 'home-under-100m', name: '1억 이하 집', h1: '1억 이하 아파트·주택 공매', titleKw: '소액 내 집 마련 온비드 물건', list: cheapHome, res: [], cond: { max: 100000000, types: ['apt', 'house'] }, condLabel: '1억 이하 집', tip: RE_TYPES[1].tip, kind: 're', typeKey: 'cheap', appHref: '/realestate?f=u1e' });
+  if (cheapHome.filter(ok).length >= 5) pages.push({ match: (x) => x.cat === 'home' && x.min && x.min <= 1e8, slug: 'home-under-100m', name: '1억 이하 집', h1: '1억 이하 아파트·주택 공매', titleKw: '소액 내 집 마련 온비드 물건', list: cheapHome, res: [], cond: { max: 100000000, types: ['apt', 'house'] }, condLabel: '1억 이하 집', tip: RE_TYPES[1].tip, kind: 're', typeKey: 'cheap', appHref: '/?f=u1e' });
   const half = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && it.rate != null && it.rate <= 50 && it.rate >= 30);
-  if (half.filter(ok).length >= 5) pages.push({ match: (x) => isRe(x) && x.appr && x.min && x.min / x.appr <= 0.5 && x.min / x.appr >= 0.3, slug: 're-half', name: '반값 부동산', h1: '온비드 반값 아파트·부동산 공매', titleKw: '감정가 50% 이하 아파트·토지·상가', list: half, res: [], extra: ' 감정가의 30% 아래로 내려간 물건은 유찰 사유가 뚜렷한 경우가 많아 목록에서 뺐어요.', tip: '여러 번 유찰돼 값이 내려간 물건이에요. 온비드는 유찰될 때마다 보통 감정가의 10%씩 내려가고, 최저 입찰가가 감정가의 20% 밑으로는 내려가지 않아요. 싸진 데는 이유가 있으니 유찰 횟수와 공고문 유의사항(임차인, 지분, 건물만·토지만 매각, 농지 취득자격)을 먼저 보세요.', kind: 're', typeKey: 'half', appHref: '/realestate?f=half' });
+  if (half.filter(ok).length >= 5) pages.push({ match: (x) => isRe(x) && x.appr && x.min && x.min / x.appr <= 0.5 && x.min / x.appr >= 0.3, slug: 're-half', name: '반값 부동산', h1: '온비드 반값 아파트·부동산 공매', titleKw: '감정가 50% 이하 아파트·토지·상가', list: half, res: [], extra: ' 감정가의 30% 아래로 내려간 물건은 유찰 사유가 뚜렷한 경우가 많아 목록에서 뺐어요.', tip: '여러 번 유찰돼 값이 내려간 물건이에요. 온비드는 유찰될 때마다 보통 감정가의 10%씩 내려가고, 최저 입찰가가 감정가의 20% 밑으로는 내려가지 않아요. 싸진 데는 이유가 있으니 유찰 횟수와 공고문 유의사항(임차인, 지분, 건물만·토지만 매각, 농지 취득자격)을 먼저 보세요.', kind: 're', typeKey: 'half', appHref: '/?f=half' });
   // 유찰 3회 이상: '유찰 3회 공매', '여러 번 유찰된 급매'로 찾는 사람을 위한 입구 (값이 내려간 만큼 사유가 있는 물건이에요)
   const fail3 = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && (it.fails || 0) >= 3);
-  if (fail3.filter(ok).length >= 5) pages.push({ match: (x) => isRe(x) && x.fails >= 3, slug: 're-fail3', name: '유찰 3회 이상 급매', h1: '유찰 3회 이상 부동산 공매', titleKw: '여러 번 유찰돼 최저가가 내려간 급매 아파트·토지·상가', list: fail3, res: [], cond: { fails: 3 }, condLabel: '유찰 3회 이상', tip: '세 번 이상 팔리지 않아 값을 낮춰 다시 내놓은 물건이에요. 온비드는 유찰될 때마다 보통 감정가의 10%씩(최저 20%까지) 내려가요. 값이 내려간 데는 이유가 있으니 임차인(대항력·배당요구), 지분 매각, 건물만·토지만 매각, 농지 취득자격 같은 조건을 공고문에서 먼저 확인하고, 현장 상태가 사진과 다를 수 있다는 점도 감안하세요.', kind: 're', typeKey: 'fail3', appHref: '/realestate?f=f3' });
+  if (fail3.filter(ok).length >= 5) pages.push({ match: (x) => isRe(x) && x.fails >= 3, slug: 're-fail3', name: '유찰 3회 이상 급매', h1: '유찰 3회 이상 부동산 공매', titleKw: '여러 번 유찰돼 최저가가 내려간 급매 아파트·토지·상가', list: fail3, res: [], cond: { fails: 3 }, condLabel: '유찰 3회 이상', tip: '세 번 이상 팔리지 않아 값을 낮춰 다시 내놓은 물건이에요. 온비드는 유찰될 때마다 보통 감정가의 10%씩(최저 20%까지) 내려가요. 값이 내려간 데는 이유가 있으니 임차인(대항력·배당요구), 지분 매각, 건물만·토지만 매각, 농지 취득자격 같은 조건을 공고문에서 먼저 확인하고, 현장 상태가 사진과 다를 수 있다는 점도 감안하세요.', kind: 're', typeKey: 'fail3', appHref: '/?f=f3' });
   // 새로 나온 물건: '새로 나온 공매', '신규 공매 물건'으로 찾는 사람을 위한 입구
   const fresh = items.filter((it) => !(it.cat === 'goods' || it.cat === 'car') && it.isNew);
-  if (fresh.filter(ok).length >= 5) pages.push({ slug: 're-new', name: '새로 나온 부동산', h1: '새로 나온 부동산 공매', titleKw: '최근 공고된 신규 아파트·토지·상가', list: fresh, res: [], tip: '새로 공고돼 처음 입찰에 나온 물건이에요. 첫 회차는 감정가 그대로(100%) 시작하는 경우가 많아 반값 물건보다 비싸지만, 유찰을 거치지 않아 권리관계가 단순한 편이에요. 입찰 시작일과 마감일, 입찰보증금(최저가의 10%) 납부 기한을 먼저 확인하세요.', kind: 're', typeKey: 'new', appHref: '/realestate?f=new' });
+  if (fresh.filter(ok).length >= 5) pages.push({ slug: 're-new', name: '새로 나온 부동산', h1: '새로 나온 부동산 공매', titleKw: '최근 공고된 신규 아파트·토지·상가', list: fresh, res: [], tip: '새로 공고돼 처음 입찰에 나온 물건이에요. 첫 회차는 감정가 그대로(100%) 시작하는 경우가 많아 반값 물건보다 비싸지만, 유찰을 거치지 않아 권리관계가 단순한 편이에요. 입찰 시작일과 마감일, 입찰보증금(최저가의 10%) 납부 기한을 먼저 확인하세요.', kind: 're', typeKey: 'new', appHref: '/?f=new' });
 
   // 지역별 반값 부동산: '서울 반값 부동산 공매', '경기 반값 아파트 공매'처럼 실제로 찾는 말
   for (const sd of SD_ORDER) {
@@ -102,7 +102,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
     const aptN = apt.filter(ok).length;
     pages.push({ match: (x) => isRe(x) && sdOf(x) === sd && x.appr && x.min && x.min / x.appr <= 0.5 && x.min / x.appr >= 0.3, slug: `${SD_SLUG[sd]}-half`, name: `${label} 반값 부동산`, h1: `${label} 반값 아파트·부동산 공매`, titleKw: `${aptN >= 1 ? '반값 아파트·' : ''}감정가 50% 이하 집·땅·상가`,
       list: hl, res: [], tip: '여러 번 유찰돼 값이 내려간 물건이에요. 싸진 데는 이유가 있을 수 있으니 유찰 횟수와 공고문 유의사항(임차인, 지분, 건물만·토지만 매각)을 먼저 보세요.', kind: 're', sd, typeKey: 'half',
-      appHref: `/realestate?tab=halfre&q=${encodeURIComponent(label.replace('·', ' '))}` });
+      appHref: `/?tab=halfre&q=${encodeURIComponent(label.replace('·', ' '))}` });
   }
   // 이번 주 마감: '이번 주 마감 공매', '마감 임박 공매'로 찾는 사람용. 긴급성이 있어 알림·재방문으로 이어지기 쉬워요(90일 계획 조건 페이지 3번)
   {
@@ -159,7 +159,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       const m = E.prop ? (x) => E.prop.test(x.prop || '') && !['right', 'stock'].includes(x.sub) && !x.lowValue : E.match;
       const list = items.filter(m);
       if (list.filter(ok).length < 5) continue;
-      pages.push({ match: E.prop ? undefined : E.match, statIdx: !E.prop, slug: E.slug, name: E.name, h1: E.h1, titleKw: E.titleKw, list, res: [], tip: E.tip, kind: 're', typeKey: E.slug, hubSpecial: true, appHref: '/realestate' });
+      pages.push({ match: E.prop ? undefined : E.match, statIdx: !E.prop, slug: E.slug, name: E.name, h1: E.h1, titleKw: E.titleKw, list, res: [], tip: E.tip, kind: 're', typeKey: E.slug, hubSpecial: true, appHref: '/' });
     }
   }
   // '경매'로 찾는 사람을 위한 제목 (실제 물건은 온비드 공매라고 분명히 밝혀요. 법원경매는 공식 API가 없어 다루지 않아요)
@@ -199,7 +199,7 @@ export async function buildCollections({ DIST, SITE, ASSET_V, items, results, up
       pages.push({ match: (x) => sdOf(x) === sd && x.sgg === sgg, statIdx: true, slug, name: `${label}`, h1: `${label} 공매 물건`, titleKw: '온비드 아파트·토지·상가·차량 감정가·시세 비교', list,
         res: results.filter((r) => SD_SHORT(r.sd) === sd && r.sgg === sgg), extra,
         tip: `${label} 공매 물건은 보관 장소나 소재지가 이 지역인 물건이에요. 부동산은 같은 동 실거래가와 최근 낙찰가를 함께 보고, 동산은 직접 가져와야 하는지(인수 장소) 공고문에서 먼저 확인하세요.`,
-        cond: { sggs: [`${sd}|${sgg}`] }, condLabel: `${label} 새 공매`, kind: 'area', sd, typeKey: 'area', appHref: `/realestate?q=${encodeURIComponent(sgg)}` });
+        cond: { sggs: [`${sd}|${sgg}`] }, condLabel: `${label} 새 공매`, kind: 'area', sd, typeKey: 'area', appHref: `/?q=${encodeURIComponent(sgg)}` });
     }
   }
   for (const p of pages) { const k = AUCTION_KW[p.slug]; if (k) Object.assign(p, k, { auctionNote: true }); }
@@ -255,7 +255,7 @@ ${SITE ? `<link rel="canonical" href="${esc(SITE)}/c/${p.slug === 'index' ? '' :
 ${SRC_KO}
 <nav class="bottom-nav five" aria-label="하단 메뉴">
 <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>홈</a>
-<a href="/realestate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>부동산</a>
+<a href="/goods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5V4a1 1 0 0 1 1-1h8.5L21 11.5 12.5 20z"/><circle cx="8" cy="8" r="1.5"/></svg>이색</a>
 <a href="/?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
 <a href="/guides/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
 <a href="/analysis/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg>분석</a>
@@ -599,6 +599,6 @@ ${foot}`);
   const themeOf = (it) => { const q = themeMap.get(it.id); return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 ${q.n}건 모아보기` } : null; };
   const areaOf = (it) => { const sl = areaSlug[`${SD_SHORT(it.sd)}|${it.sgg}`]; const q = sl && bySlug.get(sl); return q ? { href: `/c/${q.slug}`, name: `${q.name} 공매 ${q.n}건` } : null; };
   return { themeOf, titles: TITLES, urls: ['c/', ...pages.filter((p) => indexable(p)).map((p) => `c/${p.slug}`), ...modelPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`), ...groupPages.filter((m) => m.sold.length + m.live.length >= 5).map((m) => `c/${m.slug}`)], count: written, collOf, areaOf,
-    // 부동산 화면(/realestate)에 미리 그려 둘 모아보기 링크 (검색로봇이 스크립트 없이도 따라가게)
+    // 부동산 화면(/)에 미리 그려 둘 모아보기 링크 (검색로봇이 스크립트 없이도 따라가게)
     reLinks: pages.filter((p) => p.kind === 're' && indexable(p)).map((p) => ({ href: `/c/${p.slug}`, name: p.name })) };
 }

@@ -110,7 +110,7 @@ term4: "LTV|집값에 비해 빌릴 수 있는 대출 비율"
 
 - [공매 잔금 기한과 등기 셀프 처리](https://gongmae24.com/guides/balance-payment-registration)
 - [공매 최대 입찰가 계산 공식](https://gongmae24.com/guides/max-bid-formula)
-- [공매24 부동산 물건 보기](https://gongmae24.com/realestate)
+- [공매24 부동산 물건 보기](https://gongmae24.com/)
 
 ## 참고한 자료
 

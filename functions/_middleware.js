@@ -9,6 +9,11 @@ const CANONICAL_ORIGIN = 'https://gongmae24.com';
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const host = url.hostname.toLowerCase();
+  // 2026-12-20: 부동산 화면이 첫 화면(/)이 됐어요. 예전 /realestate 주소는 쿼리를 유지한 채 /로 보내요.
+  const p = url.pathname.replace(/\/+$/, '');
+  if (p === '/realestate' || p === '/realestate.html') {
+    return new Response(null, { status: 301, headers: { Location: (host.endsWith('.pages.dev') || host === 'www.gongmae24.com' ? CANONICAL_ORIGIN : '') + '/' + url.search + url.hash, 'Cache-Control': 'public, max-age=86400' } });
+  }
   if (!host.endsWith('.pages.dev') && host !== 'www.gongmae24.com') return context.next();
   return new Response(null, {
     status: 301,

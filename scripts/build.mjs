@@ -1765,7 +1765,7 @@ function schoolCards(list, slugs) {
 async function applySchoolCards(guides) {
   if (!guides.list || !guides.list.length) return;
   const n = guides.list.length;
-  const jobs = [['index.html', guides.list.map((g) => g.slug), `공매 학교 ${n}편`, `가이드 ${n}편 전체 보기 →`], ['realestate.html', RE_SCHOOL, null, `공매 가이드 ${n}편 전체 보기 →`]];
+  const jobs = [['goods.html', guides.list.map((g) => g.slug), `공매 학교 ${n}편`, `가이드 ${n}편 전체 보기 →`], ['index.html', RE_SCHOOL, null, `공매 가이드 ${n}편 전체 보기 →`]];
   for (const [f, slugs, h2, link] of jobs) {
     const fp = path.join(DIST, f);
     let h;
@@ -1880,7 +1880,7 @@ ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
 ${it.lowValue ? '<meta name="robots" content="noindex,follow">' : ''}
 ${canonical ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
   { '@type': 'ListItem', position: 1, name: '공매24', item: SITE + '/' },
-  { '@type': 'ListItem', position: 2, name: it.cat === 'goods' || it.cat === 'car' ? '동산·차량 공매' : '부동산 공매', item: SITE + (it.cat === 'goods' || it.cat === 'car' ? '/' : '/realestate') },
+  { '@type': 'ListItem', position: 2, name: it.cat === 'goods' || it.cat === 'car' ? '동산·차량 공매' : '부동산 공매', item: SITE + (it.cat === 'goods' || it.cat === 'car' ? '/goods' : '/') },
   { '@type': 'ListItem', position: 3, name: String(title).slice(0, 110), item: canonical }] }).replace(/</g, '\\u003c')}</script>` : ''}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
@@ -1898,7 +1898,7 @@ ${it.og ? '<meta property="og:image:width" content="1200"><meta property="og:ima
 <body class="item-page">
 <div class="app">
 <div class="topbar">
-<a class="icon-btn" href="${G ? '/' : '/realestate'}" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<a class="icon-btn" href="${G ? '/goods' : '/'}" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
 <span class="topbar-title">${G ? (it.sub === 'heavy' ? '중장비 공매' : isCar ? '차량 공매' : '동산 공매') : '부동산 공매'}</span>
 <span class="topbar-actions">
 <button class="icon-btn" id="share" aria-label="공유하기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
@@ -2409,7 +2409,7 @@ async function main() {
   // sitemap·canonical 모두 확장자 없는 주소를 씁니다.
   if (SITE) {
     const CANON = {
-      'index.html': '/', 'realestate.html': '/realestate', 'guide.html': '/guide', 'report.html': '/report',
+      'index.html': '/', 'goods.html': '/goods', 'guide.html': '/guide', 'report.html': '/report',
       'about.html': '/about', 'contact.html': '/contact', 'terms.html': '/terms', 'privacy.html': '/privacy'
     };
     for (const [f, pathname] of Object.entries(CANON)) {
@@ -2731,7 +2731,7 @@ async function main() {
     const pre = slim.filter((x) => (x.cat === 'goods' || x.cat === 'car') && !['right', 'stock', 'goods_etc', 'machine'].includes(x.sub) && x.min && !x.trap)
       .sort((a, b) => goodOne(b) - goodOne(a)).slice(0, 20).concat(reSlim.filter((x) => !x.trap).slice(0, 10));
     const preHtml = pre.map((x) => `<a class="pre-item" href="/item/${esc(x.id)}"><b>${esc(x.t)}</b><span>${won(x.min)}${x.rate && x.rate < 100 ? ` · 감정가의 ${x.rate}%` : ''}</span></a>`).join('');
-    for (const f of ['index.html']) {
+    for (const f of ['goods.html']) {
       const fp = path.join(DIST, f);
       const h = await fs.readFile(fp, 'utf8');
       await fs.writeFile(fp, h.replace('<div class="list" id="list"></div>', `<div class="list" id="list">${preHtml}</div>`));
@@ -2748,7 +2748,7 @@ async function main() {
   log(`모아보기 페이지 ${coll.count}개`);
   // 부동산 화면도 스크립트 없이 읽히게: 마감 가까운 물건 30개 + 지역·종류별 모아보기 링크를 미리 그려 둬요
   try {
-    const fp = path.join(DIST, 'realestate.html');
+    const fp = path.join(DIST, 'index.html');
     const preRe = items.filter((x) => ['home', 'shop', 'land', 'etc'].includes(x.cat) && !x.lowValue && !isTrap(x) && x.min)
       .sort((a, b) => String(a.en || '9').localeCompare(String(b.en || '9'))).slice(0, 30);
     const reHtml = preRe.map((x) => `<a class="pre-item" href="/item/${esc(x.id)}"><b>${esc(x.t)}</b><span>${won(x.min)}${x.rate && x.rate < 100 ? ` · 감정가의 ${x.rate}%` : ''}</span></a>`).join('');
@@ -2833,7 +2833,7 @@ async function main() {
     // 낙찰 결과(ARC_SOLD)는 내용이 고유하고 계속 남는 페이지라 구글 서치콘솔에만 따로 제출해요.
     // 네이버가 읽는 sitemap.xml(인덱스)·robots.txt에는 넣지 않아 '대량 생성 문서' 신호가 섞이지 않게 해요.
     const resultUrls = ARC_SOLD.map((x) => `${SITE}/item/${x.id}`);
-    const urls = [`${SITE}/`, `${SITE}/realestate`, `${SITE}/report`, ...STATS.urls.map((u) => `${SITE}${u}`), `${SITE}/guide`, ...(guides.urls || []), ...(analysis.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
+    const urls = [`${SITE}/`, `${SITE}/goods`, `${SITE}/report`, ...STATS.urls.map((u) => `${SITE}${u}`), `${SITE}/guide`, ...(guides.urls || []), ...(analysis.urls || []), ...['en/', 'en/how-to-bid', 'en/rules', 'en/glossary', 'zh/', 'zh/how-to-bid', 'zh/rules', 'zh/glossary'].map((u) => `${SITE}/${u}`), `${SITE}/about`, `${SITE}/contact`, ...coll.urls.map((u) => `${SITE}/${u}`), `${SITE}/terms`, `${SITE}/privacy`, ...items.filter((it) => !it.lowValue).map((it) => `${SITE}/item/${it.id}`)];
     log(`사이트맵 ${urls.length + resultUrls.length}개 (핵심·진행 중 물건 ${urls.length}개 + 낙찰 결과 ${resultUrls.length}개는 구글 전용 파일로 분리, 검색 제외 ${items.filter((it) => it.lowValue).length}개)`);
     // lastmod: 물건 페이지는 공고 수정일, 나머지는 이번 빌드 날짜 (검색로봇이 바뀐 페이지부터 다시 가져가게)
     const today0 = String(updatedAt || new Date().toISOString()).slice(0, 10);

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>이색 공매 · 명품·금·압류차 공매 시세와 실제 낙찰가 | 공매24</title>
+<meta name="description" content="롤렉스·골드바·압류 차량까지, 나라와 공공기관이 파는 이색 공매 물건 모음. 캠코 온비드 동산·차량 공매를 매시간 모아 감정가 대비 가격과 실제 낙찰가를 보여 드려요. 100만원 이하 소액 공매도 있어요. 가입 없이 무료.">
+<meta property="og:title" content="이색 공매 · 롤렉스·골드바·압류차가 이 가격? | 공매24">
+<meta property="og:description" content="명품 시계, 골드바, 압류 차량까지 나라가 파는 이색 공매 물건을 구경해 보세요. 실제로 얼마에 팔렸는지도 함께 볼 수 있어요.">
+<meta property="og:image" content="og.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#F3EFE7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="alternate" type="application/rss+xml" title="공매24 새 공매 물건" href="/rss.xml">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.onload=null;this.media='all'"><noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"></noscript>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="goods">
+<div class="app" id="app">
+<header class="topbar2">
+<a class="logo2" href="/"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 12l5.5-5.5"/></svg></span>공매24</a>
+<nav class="nav-d" aria-label="주요 메뉴"><a href="/">홈</a><a class="on" href="/goods">이색 공매</a><a href="/results">낙찰 결과</a><a href="/guides/">공매 학교</a><a href="/analysis/">공매 분석</a></nav>
+<span class="sp"></span>
+<button class="af-pill" id="afPill" type="button" hidden aria-label="내 예산 바꾸기"></button>
+<button class="ibtn" id="likedBtn" aria-label="관심 물건 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="count-dot" id="likedCount" hidden>0</span></button>
+</header>
+<section class="hero4 hero-simple" aria-label="첫 화면">
+<div class="hero-copy">
+<div class="hero-line"><h1>이색 공매: 명품·금·압류차 구경</h1><span class="live"><span class="dot"></span><span id="updated">공매 물건을 모으는 중이에요…</span></span></div>
+<p class="lede lede-keep"><b>이게 이 가격?</b> 롤렉스·골드바·압류 차량처럼 나라가 파는 이색 물건을 매시간 모아 실제 낙찰가와 함께 보여 드려요. <a class="what" href="/">부동산 공매 보기</a></p>
+</div>
+<nav class="cats2" id="circles" aria-label="종류별로 보기"></nav>
+</section>
+<div class="search-dock" id="searchDock">
+<div class="search search2" role="search">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+<label class="sr-only" for="q">물건 검색</label>
+<input id="q" type="search" placeholder="롤렉스, 그랜저, 골드바…" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ac">
+<button class="clear-btn" id="clearQ" aria-label="검색어 지우기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<button class="find-btn" id="findBtn" type="button">찾기</button>
+<div class="ac" id="ac" role="listbox" aria-label="검색어 추천" hidden></div>
+</div>
+</div>
+<a class="an-strip" id="anStrip" href="/analysis/" hidden></a>
+<div class="install light" id="install" hidden>
+<span id="installText">홈 화면에 두면 앱처럼 바로 열려요.</span>
+<button id="installBtn">홈 화면에 추가하기</button>
+<button class="install-x" id="installX" type="button" aria-label="30일 동안 안 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+
+<div id="demo" class="demo-bar" hidden>지금은 예시 물건을 보여주고 있어요. 실제 공매 물건이 아니에요.</div>
+<div id="stale" class="demo-bar" hidden></div>
+<div id="condNotice" class="notice" hidden></div>
+
+
+
+<!-- 광고·제휴 자리: 켤 때 hidden을 빼고 내용과 '광고'/'제휴' 표시를 넣어요 -->
+<aside class="slot" data-slot="home-ad-1" hidden><span class="lbl">광고</span><p></p></aside>
+
+<aside class="slot" data-slot="home-partner-1" hidden><span class="lbl">제휴</span><p></p></aside>
+
+
+<section class="main-list" aria-label="공매 물건 목록">
+<nav class="tabs" id="tabs" role="tablist" aria-label="보기 전환" hidden></nav>
+<div class="filters" id="cats" aria-label="종류" hidden></div>
+<div class="list-head">
+<div class="section-head"><h2 id="heading">추천 물건</h2><span class="muted small" id="count"></span></div>
+<label class="sr-only" for="sort">정렬</label>
+<select class="select" id="sort">
+<option value="auto">추천순</option>
+<option value="end">마감 빠른 순</option>
+<option value="low">최저가 낮은 순</option>
+<option value="high">최저가 높은 순</option>
+<option value="rate">감정가 대비 싼 순</option>
+</select>
+</div>
+<div class="fbar"><button type="button" class="fs-open" id="fsOpen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>필터<em id="fsN" hidden></em></button><div class="filters fchips" id="fchips" aria-label="조건"></div></div>
+<p class="section-sub" id="sub" hidden></p>
+<div class="af-strip" id="afStrip" hidden></div>
+<div class="list" id="list"></div>
+<button class="more" id="more" hidden>더 보기</button>
+</section>
+<section class="shelf-zone" aria-label="테마별 물건">
+<div id="shelves"></div>
+</section>
+
+<section id="resultsWrap" class="band">
+<div class="section-head"><h2>실제로 얼마에 팔렸을까</h2><span class="muted small">최근 2주 낙찰 결과</span></div>
+<p class="res-sum" id="resSum" hidden></p>
+<div class="res-viz" id="resViz"></div>
+<div class="res-hi" id="resHi"></div>
+<div class="rows" id="results"></div>
+<p class="section-sub"><a href="/results">지난 1년 낙찰 결과를 달별·지역별로 모두 보기 (약 1만 건) →</a></p>
+</section>
+
+</div>
+
+<div class="info-zone">
+<div class="section-head info-head"><h2>공매가 처음이라면</h2><span class="muted small">이 세 가지면 충분해요</span></div>
+<div class="start3">
+<a class="start-btn" href="/guides/gongmae24-beginner-guide.pdf" download="공매24-왕초보-공매가이드북.pdf"><span class="sb-n">1</span><span class="sb-t"><b>왕초보 가이드북 보기</b><span>공매가 뭔지, 입찰은 어떻게 하는지 6쪽으로</span></span><span class="af-arr" aria-hidden="true">↓</span></a>
+<a class="start-btn" href="/guides/onbid-signup-certificate"><span class="sb-n">2</span><span class="sb-t"><b>온비드 가입부터 따라 하기</b><span>공매 학교 1단계, 5분이면 읽어요</span></span><span class="af-arr" aria-hidden="true">→</span></a>
+<button type="button" class="af-entry start-btn" id="afEntry"><span class="sb-n">3</span><span class="af-et"><b id="afEntryT">내 돈으로 살 수 있는 물건 찾기</b><span id="afEntryS">현금·연봉 입력, 대출 포함 계산</span></span><span class="af-arr" aria-hidden="true">→</span></button>
+</div>
+<details class="home-more" id="homeMore">
+<summary>더 둘러보기 <span>진열장 · 오늘의 한 점 · 낙찰가 퀴즈 · 지도 · 공매 학교 · 분석 · 지역별 모아보기</span></summary>
+<section class="showcase" aria-label="지금 공매 중인 물건">
+<div class="section-head"><h2>지금 공매 중인 물건</h2><span class="muted small">옆으로 넘겨 보세요</span></div>
+<div class="wall" id="wall" aria-label="지금 공매 중인 물건 진열장"></div>
+</section>
+<section class="pick" id="pick" aria-label="오늘 들어온 신기한 물건"></section>
+<button class="quiz-open" id="quizOpen" type="button">비슷한 물건, 얼마에 팔렸을지 맞혀 보기 →</button>
+<section class="quiz" id="quiz" hidden aria-label="낙찰가 맞히기">
+<div class="quiz-head"><b>얼마에 팔렸을까?</b><span id="quizScore"></span></div>
+<div id="quizBody"></div>
+</section>
+<div class="hero-tail" id="heroTail">
+<div class="facts" id="facts"></div>
+<a class="map-entry" href="/?view=map#viewbar"><span class="map-thumb" aria-hidden="true"><svg viewBox="0 0 88 60"><rect width="88" height="60" rx="10" fill="#E7EEF5"/><path d="M0 40C18 34 30 46 48 38S76 30 88 34V60H0z" fill="#D6E6D2"/><path d="M8 0L30 60M58 0L44 60M0 22H88" stroke="#fff" stroke-width="4"/><circle cx="26" cy="20" r="6" fill="#C0262D" stroke="#fff" stroke-width="2"/><circle cx="56" cy="34" r="6" fill="#4B6B8A" stroke="#fff" stroke-width="2"/><circle cx="70" cy="16" r="6" fill="#C0262D" stroke="#fff" stroke-width="2"/></svg></span><span class="map-et"><b>지도로 매물 보기</b><span id="mapEntryS">집·땅·상가 공매 위치를 한눈에</span></span><span class="af-arr" aria-hidden="true">→</span></a>
+</div>
+
+<a class="bookband" href="/guides/gongmae24-beginner-guide.pdf" download="공매24-왕초보-공매가이드북.pdf">
+<span class="bookband-txt">
+<span class="bookband-k">무료 PDF · 6쪽</span>
+<b>왕초보 공매 가이드북</b>
+<span class="bookband-s">공매가 뭔지부터 온비드 입찰 4단계, 유찰·위험 신호까지 그림으로 한 번에 훑어요.</span>
+<span class="bookband-go">가이드북 내려받기 ↓</span>
+</span>
+<picture class="bookband-pic">
+<source srcset="/mascot/duo.webp" type="image/webp">
+<img src="/mascot/duo.png" alt="법봉을 든 강아지와 목도리를 한 수달, 공매24 마스코트" width="480" height="337" loading="lazy" decoding="async">
+</picture>
+</a>
+
+
+<section class="school" id="school" aria-label="공매 학교">
+<div class="section-head"><h2>공매 학교 10단계</h2><span class="muted small" id="schoolProg"></span></div>
+<p class="section-sub">처음부터 차례로 읽으면 가입부터 낙찰 뒤까지 흐름이 잡혀요. 한 편에 5분이에요.</p>
+<div class="scroller school-row"><a class="school-card" href="/guides/onbid-signup-certificate" data-gslug="onbid-signup-certificate"><span class="sc-num">1</span><b>온비드 가입·인증서 준비</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/onbid-deposit-refund" data-gslug="onbid-deposit-refund"><span class="sc-num">2</span><b>보증금 10%와 돌려받기</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/asset-types-onbid" data-gslug="asset-types-onbid"><span class="sc-num">3</span><b>압류·수탁·국유재산 차이</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/rights-analysis-basics" data-gslug="rights-analysis-basics"><span class="sc-num">4</span><b>권리분석: 지워지는 권리·남는 권리</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/eviction-and-court-order" data-gslug="eviction-and-court-order"><span class="sc-num">5</span><b>명도 비용과 기간</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/car-auction-cost" data-gslug="car-auction-cost"><span class="sc-num">6</span><b>자동차 공매 이전등록 비용</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/luxury-goods-receipt" data-gslug="luxury-goods-receipt"><span class="sc-num">7</span><b>금·명품·시계 공매 주의점</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/balance-payment-registration" data-gslug="balance-payment-registration"><span class="sc-num">8</span><b>잔금과 등기 셀프 처리</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/small-budget-practice" data-gslug="small-budget-practice"><span class="sc-num">9</span><b>100만 원 이하로 연습하기</b><span class="sc-done" aria-hidden="true">읽음</span></a><a class="school-card" href="/guides/max-bid-formula" data-gslug="max-bid-formula"><span class="sc-num">10</span><b>최대 입찰가 계산 공식</b><span class="sc-done" aria-hidden="true">읽음</span></a></div>
+<a class="link-btn school-all" href="/guides/">가이드 전체 보기 →</a>
+</section>
+
+<section class="school" id="analysis" aria-label="공매 분석">
+<div class="section-head"><h2>공매 분석</h2></div>
+<p class="section-sub">이번 주 눈여겨볼 물건, 시세 비교, 낙찰 결과를 매일 아침 글로 정리해요.</p>
+<div class="an-row" id="anRow"><p class="an-empty"><b>매일 아침 새 분석 글이 올라와요</b>온비드 공매 자료를 바탕으로 주목할 물건과 낙찰 결과를 정리해 드려요.</p></div>
+<a class="link-btn school-all" href="/analysis/">공매 분석 전체 보기 →</a>
+</section>
+<script>(function(){try{var r=JSON.parse(localStorage.getItem('ar_gread')||'{}'),n=0;document.querySelectorAll('#school [data-gslug]').forEach(function(a){if(r[a.dataset.gslug]){a.classList.add('done');n++;}});var t=document.querySelectorAll('#school [data-gslug]').length;var p=document.getElementById('schoolProg');if(p)p.textContent=n?n+' / '+t+' 읽음':'';}catch(e){}})();</script>
+
+<section class="block" style="background:transparent;border:0;padding:0">
+<h2>지역·종류별로 보기</h2>
+<div class="guide-links">
+<a href="/c/">지역·종류별 모아보기 (아파트·토지·중고차·금…)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/c/re-half">반값 부동산 공매 (감정가 50% 이하로 내려간 집·땅·상가)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/c/re-fail3">유찰 3회 이상 급매 (값이 내려간 이유부터 확인)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/c/re-new">새로 나온 부동산 공매 (이번에 새로 공고된 물건)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/c/goods-under-1m">100만원 이하 공매 물건 (소액으로 연습하기)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/report">이번 주 주목할 공매<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/stats/">공매 낙찰 통계 (지역·종류별 낙찰가율, 매주 갱신)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="/results">낙찰 결과 전체 보기 (달별·지역별, 실제 낙찰가)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+</details>
+</div>
+
+<details class="editorial-fold alert-fold" id="alertFold">
+<summary>맞춤 조건 · 새 물건 알림</summary>
+<section class="block" id="alert">
+<p class="muted small" style="margin-top:0">세 가지만 고르면 맞춤 물건을 먼저 보여드려요. 조건은 이 기기에만 저장돼요.</p>
+<div id="condForm">
+<div class="label" style="margin-bottom:8px">1. 어떤 목적으로 보세요?</div>
+<div class="chips" id="condPurpose"></div>
+<div class="label" style="margin:14px 0 8px">2. 예산(최저 입찰가 기준)</div>
+<div class="chips" id="condPrice"></div>
+<div class="label" style="margin:14px 0 8px">3. 관심 지역 (여러 곳, 안 고르면 전국)</div>
+<div class="chips" id="condSido"></div>
+<div style="display:flex;margin-top:16px"><button class="btn-primary" id="condSave">맞춤 물건 보기</button></div>
+</div>
+<div class="ok-box" id="condDone" hidden>
+<b>맞춤 조건을 저장했어요</b>
+<span id="condSummary"></span>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button class="btn-outline" id="condShow">맞춤 물건 보기</button>
+<button class="btn-outline" id="condEdit">조건 바꾸기</button>
+</div>
+</div>
+<div class="push-box" id="pushBox">
+<div class="push-head"><b>조건에 맞는 새 물건, 알림으로 받을까요?</b><span class="push-free">무료 · 광고 없음</span></div>
+<p class="muted small">매시간 새로 올라온 물건 중 내 조건에 맞는 것만 골라 브라우저 알림으로 알려드려요. 조건은 언제든 바꾸거나 끌 수 있어요.</p>
+<button type="button" class="btn-outline" id="pushToggle" aria-pressed="false">새 물건 알림 받기</button>
+<span class="muted small push-msg" id="pushMsg" hidden></span>
+</div>
+</section>
+</details>
+
+<details class="editorial-fold">
+<summary>공매24 이용 안내 · 자주 묻는 질문</summary>
+<section class="editorial" aria-labelledby="readTitle">
+<article class="article" id="read">
+<h2 id="readTitle">공매24는 물건을 이렇게 읽습니다</h2>
+<p>온비드 목록에는 숫자가 많습니다. 감정가, 최저입찰가, 감정가 대비 비율, 유찰 횟수, 마감일, 비슷한 물건의 낙찰가. 숫자가 많다고 판단이 쉬워지는 것은 아닙니다. 같은 “감정가의 50%”라도 물건마다 뜻이 다르기 때문입니다.</p>
+<p>공매24가 화면에서 어떤 숫자를 먼저 보여 주고, 어떤 순서로 비교하는지 적어 둡니다. 물건을 고를 때 이 기준을 그대로 써도 되고, 의심스러우면 원문 공고와 대조하세요.</p>
+
+<h3>1. 감정가 대비 최저가(%)는 출발점일 뿐입니다</h3>
+<p>감정가는 감정평가사가 본 값이고, 내가 되팔 때 받는 가격은 시세입니다. 둘이 벌어지면 “감정가의 50%”가 싸다는 뜻이 아니게 됩니다.</p>
+<p>예를 들어 감정가 2억 원, 시세 1억 8,000만 원인 아파트가 최저 1억 원(감정가의 50%)에 나왔다고 해 보겠습니다. 시세와 비교하면 56%입니다. 여기에 수리비 1,000만 원, 명도비 1,000만 원을 넣으면 실질 취득 원가는 1억 2,000만 원, 시세의 67%가 됩니다. 그래도 싸 보이지만, 6개월 보유에 대출 이자 300만 원이 붙으면 이익은 더 줄어듭니다.</p>
+<p>그래서 공매24는 감정가 대비 비율과 함께 <b>같은 단지 실거래 중간값 대비 비율</b>을 보여 줍니다. 실거래가 없으면 감정가 비율만 참고하고, “시세 대비”라고 단정하지 않습니다.</p>
+
+<h3>2. 유찰 횟수는 ‘싸진 이유’를 묻는 신호입니다</h3>
+<p>유찰은 아무도 입찰하지 않아 팔리지 않은 것입니다. 압류재산 공매는 유찰될 때마다 최초 공매예정가격의 10%씩 내려가므로, 유찰이 많을수록 가격은 낮아집니다. 문제는 그 이유입니다.</p>
+<ul>
+<li><b>1~2회 유찰</b> — 가격이 시세보다 높았거나, 그냥 타이밍이 안 맞았을 수 있습니다. 흔한 일입니다.</li>
+<li><b>3회 이상</b> — 권리관계, 점유자, 수리비, 접근성, 지역 수요를 확인해야 합니다.</li>
+<li><b>4회 이상</b> — 공매24는 물건 화면에 주의 안내를 붙입니다. “싸다”보다 “왜 이렇게까지 안 팔렸나”를 먼저 보세요.</li>
+</ul>
+<p>유찰이 많다고 무조건 위험한 것도, 무조건 기회인 것도 아닙니다. 가격이 내려온 이유를 설명할 수 있을 때만 입찰하세요.</p>
+
+<h3>3. 같은 종류 낙찰 중간값은 ‘경쟁의 높이’를 보여 줍니다</h3>
+<p>물건 상세 화면에는 최근 2주 같은 종류(부동산은 같은 지역·종류) 낙찰 사례의 중간값이 감정가의 몇 %였는지 표시됩니다. 표본이 5건 이상일 때만 보여 주고, 부족하면 표시하지 않습니다.</p>
+<p>이 숫자가 지금 최저가보다 높으면 “최저가로 쓰면 낙찰이 어려울 수 있다”는 뜻이고, 한참 낮으면 “유찰로 값이 더 내려간 뒤 팔리는 경우가 많았다”는 뜻입니다. 어느 쪽이든 미래를 보장하지는 않습니다.</p>
+
+<h3>4. 같은 단지 실거래는 ‘면적이 비슷한 거래’만 씁니다</h3>
+<p>아파트·주택은 국토교통부 실거래가를 같은 단지, 비슷한 면적 기준으로 비교합니다. 실거래 신고는 거래 후 늦게 올라오기 때문에 최근 한두 달이 비어 보일 수 있습니다. 그럴 때는 조금 오래된 거래와 인근 단지까지 넓혀 참고합니다.</p>
+
+<table>
+<thead><tr><th>화면의 숫자</th><th>뜻</th><th>조심할 점</th></tr></thead>
+<tbody>
+<tr><td>감정가 대비 %</td><td>최저입찰가 ÷ 감정가</td><td>감정가와 시세가 다를 수 있음</td></tr>
+<tr><td>유찰 N회</td><td>팔리지 않은 횟수</td><td>이유를 확인하지 않으면 위험</td></tr>
+<tr><td>같은 종류 낙찰 중간값</td><td>최근 2주 비슷한 물건의 낙찰 수준</td><td>표본이 적으면 참고만</td></tr>
+<tr><td>실거래 중간값</td><td>같은 단지·비슷한 면적의 거래가</td><td>신고 지연, 층·향 차이</td></tr>
+<tr><td>마감일</td><td>입찰서 제출이 끝나는 날</td><td>개찰·매각결정은 그 뒤</td></tr>
+</tbody>
+</table>
+</article>
+
+<article class="article" id="cost">
+<h2>가격이 싸 보일 때 먼저 빼는 세 가지</h2>
+<p>공매24의 ‘최대 입찰가 거꾸로 계산’은 시세에서 비용을 빼고 상한을 구합니다. 초보가 가장 자주 빼먹는 것은 아래 세 가지입니다.</p>
+<ol>
+<li><b>수리·원상복구비</b> — 사진과 현장이 다를 수 있습니다. 누수, 곰팡이, 철거, 설비 교체를 견적으로 잡으세요.</li>
+<li><b>명도비</b> — 점유자가 있으면 협의금·이사비·소송 비용이 듭니다. 공매에는 경매의 인도명령 제도가 없습니다.</li>
+<li><b>보유비용</b> — 대출 이자, 관리비, 공실 기간, 재산세. 낙찰부터 매도까지 6개월이 걸리면 생각보다 큰 금액입니다.</li>
+</ol>
+<p>이 세 가지를 넣고 나면 “반값”이 “시세의 80%”가 되는 경우가 많습니다. 그래도 남는지 계산한 뒤 입찰하세요.</p>
+</article>
+
+<article class="article" id="faq">
+<h2>자주 묻는 실전 질문</h2>
+<dl class="faq">
+<dt>공매24는 무료인가요? 회원가입이 필요한가요?</dt>
+<dd>무료이고 회원가입도 없습니다. 관심 물건과 맞춤 조건은 내 기기에만 저장됩니다. 알림을 켤 때만 조건(예산·지역·목적)이 서버로 가고, 이름·연락처는 받지 않습니다.</dd>
+
+<dt>물건은 얼마나 자주 새로 올라오나요?</dt>
+<dd>온비드 공개 API에서 매시간 새로 받습니다. 아파트 실거래가는 하루 한 번 갱신합니다. 화면 위의 ‘데이터 기준’ 시각을 확인하세요.</dd>
+
+<dt>감정가의 30%짜리 물건은 사면 무조건 이득인가요?</dt>
+<dd>아닙니다. 감정가가 시세보다 높았거나, 권리·점유·수리 문제로 가격이 내려왔을 수 있습니다. 시세와 비용을 넣어 실제 수익을 계산해야 합니다.</dd>
+
+<dt>유찰이 여러 번 된 물건은 피해야 하나요?</dt>
+<dd>무조건 피할 필요는 없습니다. 다만 왜 안 팔렸는지 설명할 수 있어야 합니다. 유치권, 대항력 있는 임차인, 위반 건축물, 맹지 같은 이유가 숨어 있을 수 있습니다.</dd>
+
+<dt>알림은 어떻게 받나요?</dt>
+<dd>브라우저 웹 푸시를 켜면 조건에 맞는 새 물건, 값이 내려간 관심 물건, 마감 임박을 알려 드립니다. 아이폰 사파리처럼 푸시가 안 되는 환경에서는 이메일로 받을 수 있습니다.</dd>
+
+<dt>여기서 바로 입찰할 수 있나요?</dt>
+<dd>아니요. 공매24는 정보를 모아 보여 주는 곳이고, 실제 입찰은 온비드(onbid.co.kr)에서 본인이 직접 합니다. 입찰 대행·중개·법률 자문은 하지 않습니다.</dd>
+
+<dt>화면의 정보가 온비드와 다릅니다.</dt>
+<dd>원문 공고가 기준입니다. 물건 화면의 주소와 물건관리번호를 <a href="/contact">문의·삭제 요청</a>으로 보내 주시면 확인해 고칩니다.</dd>
+</dl>
+</article>
+
+<article class="article" id="data">
+<h2>데이터 기준과 한계</h2>
+<p>공매24는 공공데이터포털의 온비드 OpenAPI와 국토교통부 실거래가 자료를 사용합니다. 공고 원문을 그대로 옮기거나, 공개된 숫자로 계산해 보여 줄 뿐 새로운 사실을 만들지 않습니다.</p>
+<p>다만 원본 데이터에도 오류·지연이 있을 수 있고, 지도 좌표는 주소를 좌표로 바꾼 참고값이라 실제 위치와 차이가 날 수 있습니다. 사진은 온비드 공고 원문에서 가져오며 권리는 원 게시자에게 있습니다.</p>
+<p>입찰 전에는 반드시 온비드 원문 공고, 공매재산명세서, 등기부를 확인하세요. 공매24의 계산과 안내는 참고 정보이며 낙찰이나 수익을 보장하지 않습니다.</p>
+<div class="more-links">
+<a href="/guides/">공매 가이드 전체 보기</a>
+<a href="/analysis/">공매 분석 (매일 아침)</a>
+<a href="/guide">공매 5단계 요약</a>
+<a href="/report">이번 주 주목할 공매</a>
+<a href="/stats/">공매 낙찰 통계</a>
+<a href="/results">낙찰 결과 전체 보기</a>
+<a href="/contact">문의·삭제 요청</a>
+</div>
+</article>
+</section>
+</details>
+
+<p class="disclaimer">출처: 한국자산관리공사 온비드, 국토교통부 실거래가 공개시스템(공공데이터포털). 공매24는 공공데이터를 보기 쉽게 정리한 정보 서비스이며 입찰 대행이나 중개를 하지 않아요. 계산 결과와 추천은 참고용이며 투자 결과를 보장하지 않아요. 입찰 전 반드시 온비드 원문 공고를 확인하세요.<br><a href="/c/">지역·종류별 모아보기</a> · <a href="/about">사이트 소개</a> · <a href="/contact">문의·삭제 요청</a> · <a href="/terms">이용약관·면책</a> · <a href="/privacy">개인정보처리방침</a></p>
+
+<p class="src-note">데이터 출처: 공공데이터포털(data.go.kr) · 한국자산관리공사(캠코) 온비드 OpenAPI · 국토교통부 실거래가 공개자료 · 국토교통부 건축물대장(건축HUB) 표제부<br>물건 사진 출처: 한국자산관리공사 온비드(onbid.co.kr) 공고 원문</p>
+<nav class="bottom-nav five" aria-label="하단 메뉴">
+<a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>홈</a>
+<a href="/goods" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5V4a1 1 0 0 1 1-1h8.5L21 11.5 12.5 20z"/><circle cx="8" cy="8" r="1.5"/></svg>이색</a>
+<a href="/?tab=liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>관심</a>
+<a href="/guides/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg>가이드</a>
+<a href="/analysis/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg>분석</a>
+</nav>
+</div>
+<div class="fs-back" id="fsBack" hidden></div>
+<section class="fs-sheet" id="fsSheet" role="dialog" aria-modal="true" aria-labelledby="fsTitle" hidden>
+<div class="fs-head"><h2 id="fsTitle">필터</h2><button type="button" class="icon-btn" id="fsClose" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="fs-body">
+<fieldset class="fs-sec"><legend>지역 <small>여러 곳 고를 수 있어요</small></legend><div class="fs-chips" id="fsSido"></div></fieldset>
+<fieldset class="fs-sec"><legend>가격 (최저 입찰가) <b class="fs-pv" id="fsPriceTxt">전체</b></legend>
+<div class="fs-range"><label class="sr-only" for="fsPmin">최소 가격</label><input type="range" id="fsPmin" min="0" max="10" step="1" value="0"><label class="sr-only" for="fsPmax">최대 가격</label><input type="range" id="fsPmax" min="0" max="10" step="1" value="10"></div>
+<div class="fs-scale" aria-hidden="true"><span>0</span><span>1천만</span><span>1억</span><span>10억+</span></div></fieldset>
+<fieldset class="fs-sec"><legend>마감</legend><div class="fs-chips" id="fsEnd"><button type="button" class="chip" data-v="0">전체</button><button type="button" class="chip" data-v="3">3일 안</button><button type="button" class="chip" data-v="7">7일 안</button></div></fieldset>
+<fieldset class="fs-sec"><legend>유찰 횟수</legend><div class="fs-chips" id="fsFails"><button type="button" class="chip" data-v="0">상관없음</button><button type="button" class="chip" data-v="-1">처음 나온 것</button><button type="button" class="chip" data-v="1">1회 이상</button><button type="button" class="chip" data-v="3">3회 이상</button></div></fieldset>
+<label class="fs-tog"><span><b>위험 신호 있는 물건 빼기</b><small>지분·대항력 임차인·감정가 30% 미만 등</small></span><input type="checkbox" id="fsSafe"></label>
+</div>
+<div class="fs-foot"><button type="button" class="btn-outline" id="fsReset">초기화</button><button type="button" class="btn-primary" id="fsApply">물건 보기</button></div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="af-back" id="afBack" hidden></div>
+<section class="afford af-sheet" id="afford" role="dialog" aria-modal="true" aria-labelledby="affordTitle" hidden>
+<div class="af-grab" aria-hidden="true"></div>
+<div class="af-head"><div><span class="kicker">내 형편으로 계산</span><h2 id="affordTitle">내 돈으로 살 수 있는 물건</h2></div><button type="button" class="icon-btn af-x" id="afClose" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<form id="afForm" class="af-form" autocomplete="off">
+<label class="af-f"><span>쓸 수 있는 현금</span><span class="input-row sm"><input id="afCash" type="number" inputmode="numeric" min="0" placeholder="예: 8000"><span>만원</span></span></label>
+<label class="af-f"><span>연봉 (세전)</span><span class="input-row sm"><input id="afIncome" type="number" inputmode="numeric" min="0" placeholder="예: 5000"><span>만원</span></span></label>
+<details class="af-more" id="afMore"><summary>더 정확하게 (대출·집·금리)</summary>
+<label class="af-f"><span>지금 갚는 대출 (월)</span><span class="input-row sm"><input id="afDebt" type="number" inputmode="numeric" min="0" placeholder="0"><span>만원</span></span></label>
+<div class="af-f"><span>집이 있나요?</span><div class="chips" id="afHomes"><button type="button" class="chip" data-homes="none">없어요</button><button type="button" class="chip" data-homes="sell">1채, 팔 예정</button><button type="button" class="chip" data-homes="own">있어요</button></div></div>
+<label class="af-check" id="afFirstWrap"><input type="checkbox" id="afFirst"> 생애 처음 집을 사요 (대출 한도가 더 높아요)</label>
+<label class="af-check"><input type="checkbox" id="afCarLoan"> 차는 신용대출도 써서 살래요</label>
+<div class="af-rates"><span class="af-rl">대출 금리 (대출 종류별)</span>
+<label class="af-f sm"><span>집 잔금 대출</span><span class="input-row sm"><input id="afRate" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+<label class="af-f sm"><span>상가·토지 잔금 대출</span><span class="input-row sm"><input id="afRateN" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+<label class="af-f sm"><span>신용대출 (차)</span><span class="input-row sm"><input id="afRateC" type="number" step="0.1" min="0" inputmode="decimal"><span>%</span></span></label>
+</div>
+<p class="muted small" id="afRuleNote"></p>
+</details>
+<p class="muted small af-priv">입력값은 서버로 보내지 않고, 이 창을 닫으면 사라져요. 결과는 참고용 계산이에요.</p>
+<button type="button" class="link-btn af-reset" data-afreset="1">입력값 지우기</button>
+<button type="submit" class="btn-primary af-go" id="afGo">살 수 있는 물건 보기</button>
+</form>
+</section>
+<script>(function(){function o(){if(location.hash==="#alert"){var d=document.getElementById("alertFold");if(d){d.open=true;setTimeout(function(){document.getElementById("alert").scrollIntoView()},50);}}}window.addEventListener("hashchange",o);document.addEventListener("DOMContentLoaded",o);})();</script>
+<script src="cal.js" defer></script>
+<script src="afford-calc.js" defer></script>
+<script src="push.js" defer></script>
+<script src="condbar.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

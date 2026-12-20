@@ -527,7 +527,7 @@
       el.className = 'my-afford ' + (r.ok ? 'ok' : 'no');
       res.innerHTML = '<b>' + (bid > it.min ? won(bid) + '에 낙찰되면 ' : '최저가로 낙찰되면 ') + (r.ok ? '내 조건으로 계산상 살 수 있어요' : '내 조건으로는 ' + eok(r.short) + ' 부족해요') + '</b><span>' + detail + '</span>' +
         (!GOODS && !Q.income && !CAR ? '<span class="ma-hint">연봉을 넣으면 대출 한도(DSR)까지 계산해요.</span>' : '') +
-        (r.ok ? '' : '<a class="af-alt" href="' + (G ? '/' : '/realestate') + '?tab=afford">이 금액이면 살 수 있는 비슷한 물건 보기 →</a>') +
+        (r.ok ? '' : '<a class="af-alt" href="' + (G ? '/goods' : '/') + '?tab=afford">이 금액이면 살 수 있는 비슷한 물건 보기 →</a>') +
         (r.kind !== 'cash' ? '<em>실제 대출 한도와 금리는 금융회사 심사에 따라 달라요. 참고용 계산이에요.</em>' : '');
     }
     var t = 0;

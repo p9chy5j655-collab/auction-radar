@@ -257,7 +257,7 @@
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, legacy); else legacy();
   }
   function shareSite() {
-    var url = location.origin + (MODE === 'goods' ? '/' : '/realestate');
+    var url = location.origin + (MODE === 'goods' ? '/goods' : '/');
     var t = MODE === 'goods' ? '공매24 - 롤렉스·명품·차까지, 나라가 파는 반값 물건 구경하기' : '공매24 - 감정가 반값 아파트·땅 공매 물건 모아보기';
     if (window.arShareCount) window.arShareCount();
     if (navigator.share) { navigator.share({ title: t, text: t, url: url }).catch(function () {}); return; }
@@ -756,7 +756,7 @@
     var rN = homeStats ? homeStats.re : allItems.filter(function (i) { return !isGd(i); }).length;
     var soon = data.items.filter(function (i) { return !isRight(i) && hoursLeft(i) <= 48 && hoursLeft(i) > 0; }).length;
     $('facts').innerHTML = '<button data-go="top" data-gocat="all"><b>' + gN.toLocaleString('ko-KR') + '점</b><span>명품·차·금 등 동산</span></button>' +
-      '<a href="/realestate"><b>' + rN.toLocaleString('ko-KR') + '건</b><span>집·땅·상가</span></a>' +
+      '<a href="/"><b>' + rN.toLocaleString('ko-KR') + '건</b><span>집·땅·상가</span></a>' +
       '<button data-go="closing" data-gocat="all"><b>' + soon.toLocaleString('ko-KR') + '건</b><span>48시간 안에 마감</span></button>';
     var mes = document.getElementById('mapEntryS'); if (mes) mes.textContent = '집·땅·상가 ' + rN.toLocaleString('ko-KR') + '건의 위치를 한눈에';
     // 검색 예시는 실제 있는 이름으로
@@ -772,7 +772,7 @@
     var reN = RE_CATS.reduce(function (s0, g) { return s0 + (cnt[g[0]] || 0); }, 0);
     // 집·땅·상가는 '추천' 바로 다음(왼쪽)에 둬요 (2026-12-19)
     el.innerHTML = '<button class="cat2" data-circle="all" aria-current="true">추천</button>' +
-      (reN ? '<a class="cat2" href="/realestate"><i aria-hidden="true" style="background:' + TINT.apt + '">' + ART.apt + '</i>집·땅·상가 <em>' + reN.toLocaleString('ko-KR') + '</em></a>' : '') +
+      (reN ? '<a class="cat2" href="/"><i aria-hidden="true" style="background:' + TINT.apt + '">' + ART.apt + '</i>집·땅·상가 <em>' + reN.toLocaleString('ko-KR') + '</em></a>' : '') +
       gc.map(function (g) {
       var a = AK[g[0]] || 'box';
       return '<button class="cat2" data-circle="' + g[0] + '"><i aria-hidden="true" style="background:' + TINT[a] + '">' + ART[a] + '</i>' + esc(g[1]) + ' <em>' + cnt[g[0]].toLocaleString('ko-KR') + '</em></button>';
@@ -1005,7 +1005,7 @@
       dn[k] = 1; return true;
     }).slice(0, sparse ? 5 : 3);
     if (!list.length) { el.hidden = true; return; }
-    el.innerHTML = '<div class="section-head"><h2>감정가보다 많이 내려온 부동산</h2><a class="link-btn" href="/realestate?tab=half">반값 부동산 전체</a></div>' +
+    el.innerHTML = '<div class="section-head"><h2>감정가보다 많이 내려온 부동산</h2><a class="link-btn" href="/?tab=half">반값 부동산 전체</a></div>' +
       '<p class="section-sub">감정가의 60% 이하로 내려온 집·땅·상가 중 위험 신호가 없는 물건만 골랐어요.</p>' +
       list.map(function (it) {
         return '<a class="deal" href="' + itemUrl(it) + '">' + cover(it, 'deal-ph') +

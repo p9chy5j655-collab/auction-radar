@@ -121,7 +121,7 @@ term4: "등기필정보|등기가 끝났다는 증명"
 ## 공매24에서 이어서 보기
 
 - [공매가 처음이라면: 낙찰 후 절차](https://gongmae24.com/guide)
-- [부동산 공매 모아보기](https://gongmae24.com/realestate) — 물건별 납부 조건 확인
+- [부동산 공매 모아보기](https://gongmae24.com/) — 물건별 납부 조건 확인
 - [공매24 홈](https://gongmae24.com)
 
 ## 참고한 자료

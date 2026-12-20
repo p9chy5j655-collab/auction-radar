@@ -93,7 +93,7 @@ ${pager}
 <nav class="guide-links" aria-label="더 보기" style="margin:14px 16px 0">
 <a href="./">공매 분석 전체 보기${arrow}</a>
 <a href="/guides/">공매 가이드 전체 보기${arrow}</a>
-<a href="/realestate">부동산 공매 물건 보기${arrow}</a>
+<a href="/">부동산 공매 물건 보기${arrow}</a>
 <a href="/results">실제 낙찰 결과 보기 (달별·지역별)${arrow}</a>
 </nav>
 
@@ -181,8 +181,8 @@ export async function buildAnalysis({ ROOT, DIST, SITE, ASSET_V, guides }) {
   for (const a of list) await fs.writeFile(path.join(out, `${a.slug}.html`), detailPage(a, list, guideMap, { SITE, ASSET_V }));
   await fs.writeFile(path.join(out, 'index.html'), listPage(list, { SITE, ASSET_V }));
   // 첫 화면 '공매 분석' 칸: 최근 3편 (없으면 안내 문구 그대로)
-  try {
-    const fp = path.join(DIST, 'index.html');
+  for (const f of ['index.html', 'goods.html']) try {
+    const fp = path.join(DIST, f);
     let h = await fs.readFile(fp, 'utf8');
     if (list.length) h = h.replace(/<div class="an-row" id="anRow">[\s\S]*?<\/p><\/div>/, `<div class="an-row" id="anRow">${list.slice(0, 3).map(card).join('')}</div>`);
     await fs.writeFile(fp, h);
@@ -196,7 +196,7 @@ export async function buildAnalysis({ ROOT, DIST, SITE, ASSET_V, guides }) {
       `<span class="an-strip-k">${isNew ? '<em>NEW</em>' : ''}${a.date === kst ? '오늘의 공매 분석' : '공매 분석'}</span>` +
       `<b class="an-strip-t">${esc(a.title)}</b>` +
       `<span class="an-strip-m">약 ${a.readMin}분 · 읽기 ›</span></a>`;
-    for (const f of ['index.html', 'realestate.html']) {
+    for (const f of ['index.html', 'goods.html']) {
       try {
         const fp = path.join(DIST, f);
         const h = await fs.readFile(fp, 'utf8');

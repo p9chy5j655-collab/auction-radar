@@ -107,7 +107,7 @@ term4: "공실|아무도 안 써서 월세를 못 받는 빈 상태"
 ## 공매24에서 이어서 보기
 
 - [공매가 처음이라면: 명도와 경매의 차이](https://gongmae24.com/guide)
-- [부동산 공매 모아보기](https://gongmae24.com/realestate) — 명도 책임과 점유 관련 위험 신호 표시
+- [부동산 공매 모아보기](https://gongmae24.com/) — 명도 책임과 점유 관련 위험 신호 표시
 - [공매24 홈](https://gongmae24.com)
 
 ## 참고한 자료

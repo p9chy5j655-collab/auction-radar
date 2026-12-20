@@ -46,7 +46,7 @@
     var a = t.closest('a[href]');
     if (a && /^\/guides?(\/|$)/.test(location.pathname)) {
       var h = a.getAttribute('href') || '';
-      if (/^\/(c\/|realestate|item\/|\?|$)/.test(h)) arEv('guide:to-list');
+      if (/^\/(c\/|goods|item\/|\?|$)/.test(h)) arEv('guide:to-list');
     }
   }, true);
   // [data-copy] 버튼: 적힌 글(통계 요약+출처)을 그대로 복사
