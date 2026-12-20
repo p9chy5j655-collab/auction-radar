@@ -1020,6 +1020,10 @@ async function attachPhotos(list, { max = null, dtlOnly = false } = {}) {
   delete cache.__day;
   const dead = {};
   let calls = 0, found = 0, firstErr = '';
+  // 온비드가 응답 없이 오래 끌면 빌드 전체(30분 제한)가 취소돼요(12-21 실제로 발생). 이 단계는 시간 한도를 두고, 시간 초과가 3번 연달아 나면 이번 빌드에선 그만 불러요.
+  const BUDGET = Number(process.env.DETAIL_BUDGET_MS || 240000);
+  const t0 = Date.now();
+  let slowStreak = 0, outOfTime = false;
   const kindOf = (it) => (it.cat === 'goods' ? 'goods' : it.cat === 'car' ? 'car' : 're');
   // 사진은 한 번 찾으면 계속 쓰고, 공고 내용(유의사항·감정평가서)은 7일마다 다시 받아요.
   // 아직 공고 내용이 없는 물건을 먼저 부르고, 오래된 것은 남은 호출로 새로 받아요.
@@ -1030,6 +1034,7 @@ async function attachPhotos(list, { max = null, dtlOnly = false } = {}) {
     if (c && c.v === 3 && Date.now() - c.t < 7 * 864e5) continue;
     const k = kindOf(it);
     if (dead[k] || calls >= MAX || !DTL_URL[k] || (day.n[k] || 0) >= DAY_MAX) continue;
+    if (outOfTime || Date.now() - t0 > BUDGET) { outOfTime = true; continue; }
     const [mng, cdtn] = it.id.split('_');
     try {
       calls++; day.n[k] = (day.n[k] || 0) + 1;
@@ -1039,8 +1044,10 @@ async function attachPhotos(list, { max = null, dtlOnly = false } = {}) {
       cache[it.id] = { v: 3, t: Date.now(), p: urls, d };
       if (urls.length && !dtlOnly) { it.photos = urls; found++; }
       if (d) it.dtl = d;
+      slowStreak = 0;
     } catch (e) {
       if (!firstErr) firstErr = `${k}: ${e.message}`;
+      if (/TimeoutError|aborted|timeout/i.test(`${e.name} ${e.message}`) && ++slowStreak >= 3) outOfTime = true;
       if (/API 오류 4\d\d|SERVICE_KEY|SERVICE ACCESS|등록되지 않은|not found|\s(20|22|30|31|32|33)\s/i.test(e.message)) dead[k] = true;
     }
     await sleep(60);
@@ -1049,7 +1056,7 @@ async function attachPhotos(list, { max = null, dtlOnly = false } = {}) {
   for (const [id, c] of Object.entries(cache)) if (Date.now() - c.t > 60 * 864e5) delete cache[id];
   cache.__day = day;
   await fs.writeFile(file, JSON.stringify(cache));
-  log(`${dtlOnly ? '목록 밖 공고 내용' : '큰 사진'}: 상세 조회 ${calls}건, 공고 내용 있음 ${list.filter((x) => x.dtl).length}/${list.length}건, 사진 찾음 ${found}건${Object.keys(dead).length ? `, 사용 안 됨: ${Object.keys(dead).join(',')}` : ''}${firstErr ? ` (첫 오류: ${firstErr.slice(0, 160)})` : ''}`);
+  log(`${dtlOnly ? '목록 밖 공고 내용' : '큰 사진'}: 상세 조회 ${calls}건, 공고 내용 있음 ${list.filter((x) => x.dtl).length}/${list.length}건, 사진 찾음 ${found}건${outOfTime ? ', 시간 한도로 남은 조회는 다음 빌드로' : ''}${Object.keys(dead).length ? `, 사용 안 됨: ${Object.keys(dead).join(',')}` : ''}${firstErr ? ` (첫 오류: ${firstErr.slice(0, 160)})` : ''}`);
   if (Object.keys(dead).length) log('  → 공공데이터포털에서 "차세대 온비드 부동산/동산/차량 물건상세 조회서비스"를 활용신청하고, 주소가 다르면 ONBID_RLST_DTL_URL 등 변수로 알려 주세요.');
 }
 
