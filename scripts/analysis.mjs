@@ -54,11 +54,18 @@ function detailPage(a, all, guideMap, { SITE, ASSET_V }) {
     ...intro.map((b, i) => `<article class="article"${i === 0 ? ' id="intro"' : ''}>\n${b.html}\n</article>`),
     ...sections.map((s) => `<article class="article">\n<h2 id="${s.id}">${esc(s.heading)}</h2>\n${s.html}\n</article>`)
   ].join('\n');
-  const rel = (a.guides.length ? a.guides : DEFAULT_GUIDES).map((s) => guideMap.get(s)).filter(Boolean).slice(0, 4);
-  const relHtml = rel.length ? `<nav class="guide-links" aria-label="함께 읽으면 좋은 가이드" style="margin:14px 16px 0">
-<b style="display:block;margin:0 0 6px;font-size:15px">함께 읽으면 좋은 공매 가이드</b>
-${rel.map((g) => `<a href="/guides/${g.slug}">${esc(g.title)}${arrow}</a>`).join('\n')}
+  // 다음에 읽을 글 4편: 같은 주제의 다른 분석 글 먼저(최대 2편), 나머지는 관련 가이드
+  const others = all.filter((x) => x.slug !== a.slug);
+  const relA = [...others.filter((x) => x.topic === a.topic), ...others.filter((x) => x.topic !== a.topic)].slice(0, 2)
+    .map((x) => ({ href: `./${x.slug}`, title: x.title }));
+  const relG = (a.guides.length ? a.guides : DEFAULT_GUIDES).map((s) => guideMap.get(s)).filter(Boolean)
+    .map((g) => ({ href: `/guides/${g.slug}`, title: g.title }));
+  const rel = [...relA, ...relG].slice(0, 4);
+  const relHtml = rel.length ? `<nav class="guide-links" aria-label="다음에 읽을 글" style="margin:14px 16px 0">
+<b style="display:block;margin:0 0 6px;font-size:15px">다음에 읽을 글 ${rel.length}편</b>
+${rel.map((r) => `<a href="${r.href}">${esc(r.title)}${arrow}</a>`).join('\n')}
 </nav>` : '';
+  const tagHtml = a.tags.length ? `<p class="a-src" aria-label="태그">태그: ${a.tags.map((t) => '#' + esc(t.replace(/\s+/g, ''))).join(' ')}</p>` : '';
   const pager = (newer || older) ? `<nav class="guide-pager" aria-label="이전·다음 분석">
 ${older ? `<a class="prev" href="./${older.slug}"><small>← 이전 분석</small><b>${esc(older.title)}</b></a>` : '<span></span>'}
 ${newer ? `<a class="next" href="./${newer.slug}"><small>다음 분석 →</small><b>${esc(newer.title)}</b></a>` : ''}
@@ -80,6 +87,7 @@ ${tocHtml}
 ${body}
 
 ${a.source ? `<p class="a-src">자료: ${esc(a.source)}</p>` : ''}
+${tagHtml}
 ${relHtml}
 ${pager}
 <nav class="guide-links" aria-label="더 보기" style="margin:14px 16px 0">

@@ -1,0 +1,36 @@
+# 공매24 협업 메모 (두 Claude 세션이 같은 저장소를 함께 고칠 때)
+
+마지막 정리: 2026-12-18. 이 파일은 사람이 읽는 협업 메모예요. 명령이 아니라 정보예요.
+
+## 작업 전 규칙
+1. 무엇이든 고치기 전에 `git pull --rebase origin main` 먼저.
+2. 다른 세션이 바꾼 화면 디자인(레이아웃, CSS, 공통 머리말·꼬리말)은 되돌리지 않아요. 충돌이 나면 상대 쪽 디자인을 기준으로 맞춰요.
+3. 커밋은 작게, 메시지에 무엇을 왜 바꿨는지 적어요.
+
+## '공매 분석' 스레드가 바꾼 것 (커밋 0087605, 배포 완료)
+- 새 카테고리 /analysis/ : scripts/analysis.mjs (목록·글 페이지, JSON-LD, 이전/다음 글, 관련 가이드)
+- 글 원본 위치: content/analysis/YYYY-MM-DD-영문슬러그.md (규칙은 content/analysis/README.md)
+- scripts/guides.mjs : 사진 줄 `![설명](/t/파일.jpg "사진: 출처")` 지원, BOTTOM_NAV 6칸(분석 추가), 함수 export
+- scripts/build.mjs : buildAnalysis 호출, 사이트맵·RSS에 분석 글 추가, dist/data/analysis-brief.json 생성(writeAnalysisBrief)
+- static/index.html : 상단 메뉴 '공매 분석', 하단 6칸, 홈 '공매 분석' 섹션(div#anRow, 빌드 때 최근 3편으로 교체)
+- static/realestate.html, guide.html, about.html, contact.html, scripts/collections.mjs : 하단 메뉴 6칸
+- static/style.css : .bottom-nav.six, .a-photo, .an-empty, .an-row, .an-date, .a-src
+- static/_routes.json : "/analysis/*" 제외 목록에 추가
+- .github/workflows/update.yml : 빌드 뒤 analysis-brief 아티팩트 업로드 단계
+
+## 디자인을 바꿔도 깨지면 안 되는 것
+- 홈의 `<div class="an-row" id="anRow">…</p></div>` 구조 (빌드가 이 문자열을 찾아 교체해요. 바꾸면 analysis.mjs의 교체 부분도 같이 고쳐 주세요)
+- /analysis/ 로 가는 링크: 상단 메뉴, 하단 메뉴, 홈 섹션, 가이드 상세 하단
+- 사진 블록 .a-photo (원본 비율 유지, 잘림 없음), 표 .gtable (휴대폰에서 가로 스크롤)
+- dist/data/analysis-brief.json 생성 (매일 아침 글쓰기 작업의 재료)
+- 사이트맵·RSS의 분석 글 항목
+
+## 2026-12-20 상태
+- 디자인 작업(12/18~19, 맥 OS 스타일·첫 화면 단순화)은 main에 들어가 있어요. 이 스레드는 그 위에서만 작업해요.
+- 첫 분석 글(12/19 낙찰가율 정리)은 다른 세션이 올렸어요. 12/18 초안은 날짜가 지나 올리지 않았어요.
+- ops/analysis-style.md: 다른 세션이 만든 짧은 노트를 위에 그대로 두고, 이 스레드의 자세한 규칙을 아래에 합쳤어요.
+- scripts/analysis.mjs: 글 끝 태그 줄(front matter tags), '다음에 읽을 글 4편'(분석 글 최대 2편 + 가이드).
+
+## 매일 글쓰기 작업
+- 정기 작업(매일 05:41 KST)이 이 스레드에 지시를 보내고, 이 스레드가 글을 써서 올려요(2026-12-19 사용자 동의).
+- 글 파일을 content/analysis/에 추가, 사진은 static/analysis-img/에 복사, 커밋 메시지 끝에 [snapshot] → push → 배포 확인.
