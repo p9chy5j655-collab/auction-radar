@@ -103,7 +103,7 @@ def cards_for(g, c, total_guides):
 <div class="bub l" style="right:70px;bottom:{110 if len(terms) > 3 else 140}px">모르는 말은<br>돋보기로 콕!</div>
 ''', 'tight' if len(terms) > 3 else ''))
     # 3) 이 글에서 더 볼 것(목차) + 바로 가기
-    heads = [h for h in g['h2'] if not re.match(r'^(참고한 자료|자주 묻는 질문|목차|먼저 이것만|순서 한눈에|한눈에)', h)][:4]
+    heads = [re.sub(r'^\d+\.\s*', '', h) for h in g['h2'] if not re.match(r'^(참고한 자료|자주 묻는 질문|목차|먼저 이것만|순서 한눈에|한눈에)', h)][:4]
     hitems = ''.join(f'<div class="it solo"><em>{i+1}</em><b>{e(h)}</b></div>' for i, h in enumerate(heads))
     out.append(page(f'''{top(cat, 3, n)}
 <h1>더 자세한 건<br>글에서 읽어요</h1>
