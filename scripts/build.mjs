@@ -477,8 +477,13 @@ async function loadTrades(lawdCodes, kind = 'apt') {
   const budget = dayCap ? Math.max(0, Math.min(MAX_CALLS, dayCap - (dayRec.calls[kind] || 0))) : MAX_CALLS;
   if (dayCap) log(`실거래가(${KN}): 오늘 ${dayRec.calls[kind] || 0}건 부름 · 이번 빌드 한도 ${budget}건 (하루 상한 ${dayCap})`);
   let i = 0, tried = 0, ok = 0, fail = 0, limited = false;
+  // 국토부 API가 응답 없이 끊길 때(12-21·12-22 실제로 발생) 한 종류에 17분씩 쓰다 빌드가 30분 제한에 걸렸어요.
+  // 연달아 12번 실패하거나 3분이 지나면 이번 빌드는 보관 자료로 넘어가요.
+  const T0 = Date.now(), T_BUDGET = Number(process.env.TRADE_BUDGET_MS || 180000);
+  let streak = 0;
   async function worker() {
     while (!limited && i < Math.min(jobs.length, budget)) {
+      if (Date.now() - T0 > T_BUDGET) { limited = true; log(`실거래가(${KN}): 시간 한도(${Math.round(T_BUDGET / 1000)}초)로 남은 호출은 다음 빌드로 미뤄요`); break; }
       const [code, ym] = jobs[i++];
       tried++;
       try {
@@ -489,9 +494,10 @@ async function loadTrades(lawdCodes, kind = 'apt') {
           if (page * 1000 >= total) break;
         }
         store[`${KP}${code}:${ym}`] = { t: Date.now(), d: all.filter((t) => t.price && !t.cancel) };
-        ok++;
+        ok++; streak = 0;
       } catch (e) {
         fail++;
+        if (++streak >= 12 && !limited) { limited = true; log(`실거래가(${KN}): 연달아 ${streak}번 실패해서 이번 빌드는 보관 자료를 써요 (${e.message.slice(0, 60)})`); }
         if (/429|LIMITED_NUMBER|22\s/.test(e.message)) { limited = true; log(`실거래가(${KN}): 오늘 호출 한도에 걸려 남은 호출을 멈추고 보관 자료를 써요`); }
         else if (/SERVICE_KEY_IS_NOT_REGISTERED|SERVICE ACCESS DENIED|30\s|20\s|403/.test(e.message)) { limited = true; log(`실거래가(${KN}): 활용신청이 안 된 서비스예요 — data.go.kr에서 '국토교통부_${KN} 매매 실거래가' 활용신청 필요`); }
         else if (fail <= 3) log(`실거래가(${KN}) 실패`, code, ym, e.message.slice(0, 100));
