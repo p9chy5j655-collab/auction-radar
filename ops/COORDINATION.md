@@ -51,3 +51,4 @@
 - '나에게 맞는 물건 찾기'(#alert)는 한 줄씩 고르고 지역은 접어 둠. 늦게 뜨는 칸(#pick·지역 줄·#condBar)은 자리를 미리 비워 화면 밀림을 막음(높이를 바꾸면 style.css의 min-height·--near-h도 같이).
 - 리포트·모아보기·가이드·분석 목록은 상자 대신 줄(.rank-list·.cl-item·.glist .gcard). 물건 상세 '최근 낙찰'은 .item-page .deals 로 따로 둠(첫 화면 .deals 배치와 이름이 같아 PC에서 깨졌었음).
 - 같은 건물 묶기: app.js bldOf/groupBld/openBld. 호실을 뗀 이름+시군구+좌표가 모두 같으면 카드 하나, 누르면 호실 비교 창(#bldDlg). 관심·새로 온 물건 목록은 묶지 않음. 지역 줄(engage.js)은 건물당 하나만.
+- 스크롤 깊이감(#pick 사진 천천히 이동, #resViz 막대 자라남)은 CSS만 써요(animation-timeline). 실제 물건 사진만 쓰고 AI로 만든 집 그림은 넣지 않아요(물건을 속여 보일 수 있어서). 큰 사진은 app.js bigCover.

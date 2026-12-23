@@ -2088,10 +2088,10 @@ body[data-mode="re"] .home-tail .near-pick select{height:44px;border-radius:10px
 /* 목록 상자 안에서는 키보드 초점 테두리가 잘리지 않게 안쪽에 그려요 */
 .home-tail :is(a,button):focus-visible,body[data-mode="re"] .stat-tile:focus-visible{outline-offset:-3px}
 /* 늦게 들어오는 칸의 자리를 미리 비워 화면이 밀리지 않게 해요 */
-body[data-mode="re"] #pick:empty{min-height:472px}
+body[data-mode="re"] #pick:empty{min-height:456px}
 .home-tail:not(:has(.near)){padding-top:var(--near-h,244px)}
 body[data-mode="re"] #condBar:empty{min-height:318px}
-@media (min-width:960px){body[data-mode="re"] .re-top #pick:empty{min-height:500px;background:none}body[data-mode="re"] #condBar:empty{min-height:195px}}
+@media (min-width:960px){body[data-mode="re"] .re-top #pick:empty{min-height:484px;background:none}body[data-mode="re"] #condBar:empty{min-height:195px}}
 /* 누르면 살짝 눌리는 느낌만. 움직임을 줄인 기기에서는 끄고, 마우스가 있을 때만 올림 반응을 보여요 */
 @media (prefers-reduced-motion:no-preference){
   body[data-mode="re"] :is(.find-btn,.btn-primary,.btn-outline,.more,.chip,.mini2,.pick2,.report-cta,.near .rc){transition:transform 160ms cubic-bezier(.23,1,.32,1)}
@@ -2175,3 +2175,17 @@ body[data-mode="re"] #alert .cf-note{font-size:12px;line-height:1.5}
 /* 목록 카드 사이를 띄우고, 휴대폰에서는 사진을 안쪽으로 들여요 */
 body[data-mode="re"] .list{gap:12px}
 @media (max-width:767px){body[data-mode="re"] .card2 .card2-link{padding:14px 0 14px 14px}}
+
+/* 2026-12-23 스크롤 깊이감: 실제 물건 사진만 써요(만들어 낸 그림 없음). 사진은 화면보다 천천히 움직이고 가격 칸이 그 위로 올라와요.
+   지원하지 않는 브라우저·움직임 줄이기 설정에서는 그냥 멈춘 화면이에요. */
+body[data-mode="re"] #pick .pick2{overflow:clip}
+body[data-mode="re"] #pick .pick2-ph{overflow:clip}
+body[data-mode="re"] #pick .pick2-body{position:relative;z-index:1;margin-top:-16px;padding-top:16px;border-radius:16px 16px 0 0;background:#fff}
+@supports (animation-timeline:scroll()){
+  @media (prefers-reduced-motion:no-preference){
+    body[data-mode="re"] #pick .fgimg{height:118%;top:0;bottom:auto;transform-origin:50% 0;animation:ph-drift linear both;animation-timeline:scroll(root block);animation-range:0 640px}
+    body[data-mode="re"] #resViz .rv2-bar{transform-origin:50% 100%;animation:bar-up cubic-bezier(.23,1,.32,1) both;animation-timeline:view(block);animation-range:entry 0% cover 28%}
+  }
+}
+@keyframes ph-drift{from{transform:translateY(-12%) scale(1)}to{transform:translateY(0) scale(1.07)}}
+@keyframes bar-up{from{transform:scaleY(.04)}to{transform:none}}

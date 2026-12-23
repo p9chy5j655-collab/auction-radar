@@ -759,6 +759,14 @@
       '<span class="mini-title">' + esc(it.t) + '</span>' +
       '<span class="mini-price">' + won(it.min) + (it.rate != null && !lowball(it) ? ' <em>' + (MODE === 're' ? '감정가의 ' : '') + it.rate + '%</em>' : '') + '</span>' + (bldCount(it) > 1 ? '<span class="mini-same">이 건물에 ' + bldCount(it) + '건</span>' : '') + '</a>';
   }
+  // 첫 화면 큰 사진은 목록용 작은 사진(480px) 대신 원본 크기로. 큰 파일이 없거나 더 작으면 작은 사진으로 돌아가요.
+  function bigCover(it) {
+    var h = cover(it, 'pick2-ph'), sm = it.thumb || '';
+    if (!/_s\.webp$/.test(sm)) return h;
+    var i = h.lastIndexOf('<img class="fgimg"'); if (i < 0) return h;
+    return h.slice(0, i) + '<img class="fgimg" src="' + esc(sm.replace(/_s\.webp$/, '.webp')) + '" data-sm="' + esc(sm) + '" alt="' + esc(it.t || '') + '" loading="eager" fetchpriority="high"' +
+      ' onload="if(this.dataset.sm&&this.naturalWidth<480){var s=this.dataset.sm;this.dataset.sm=\'\';this.src=s}" onerror="var s=this.dataset.sm;this.dataset.sm=\'\';if(s)this.src=s;else this.remove()"></div>';
+  }
   function renderPick() {
     var base = data.items.filter(function (i) { return i.min != null && i.rate != null && !i.risk && !lowball(i) && !notStarted(i) && hoursLeft(i) > 6; });
     var it, label;
@@ -774,12 +782,14 @@
       // 첫 화면 약속이 '반값 집 구경'이라 감정가 70% 이하인 집을 먼저 골라요 (없으면 집 → 전체)
       var homes = base.filter(function (i) { return i.cat === 'home'; });
       var lowHomes = homes.filter(function (i) { return i.rate <= 70; });
-      it = (lowHomes.length ? lowHomes : homes.length ? homes : base).sort(function (a, b) { return score(b) - score(a); })[0]; label = '오늘 먼저 볼 집';
+      // 크게 보여 주는 자리라 선명한 원본 사진이 있는 집(_s.webp)을 먼저 골라요
+      var sharp = function (i) { return /_s\.webp$/.test(i.thumb || '') ? 1 : 0; };
+      it = (lowHomes.length ? lowHomes : homes.length ? homes : base).sort(function (a, b) { return sharp(b) - sharp(a) || score(b) - score(a); })[0]; label = '오늘 먼저 볼 집';
     }
     if (!it) { $('pick').hidden = true; return; }
     var big = MODE === 'goods';
     $('pick').innerHTML = '<div class="pick-label">' + label + '</div>' +
-      '<a class="pick2' + (big ? ' big' : '') + '" href="' + itemUrl(it) + '">' + cover(it, 'pick2-ph') +
+      '<a class="pick2' + (big ? ' big' : '') + '" href="' + itemUrl(it) + '">' + (big ? cover(it, 'pick2-ph') : bigCover(it)) +
       '<div class="pick2-body"><div class="badges"><span class="kicker">' + esc(catLabel(it)) + '</span>' + badgesOf(it) + '</div>' +
       '<div class="pick-title">' + esc(it.t) + '</div>' +
       '<div class="pick-price"><b>' + won(it.min) + '</b><span class="rate-chip">감정가의 ' + it.rate + '%</span></div>' +
