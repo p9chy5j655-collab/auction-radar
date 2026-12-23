@@ -1437,9 +1437,9 @@ function reportPage(items, results, demo, updatedAt) {
   // '이번 주' = 앞으로 7일 안에 입찰이 마감하는 물건을 먼저 골라요(3건이 안 되면 전체에서 채움)
   const wk = (list, n, sort) => { const a = list.filter((it) => it.en && new Date(it.en).getTime() - now <= 7 * 864e5).sort(sort); const b = list.filter((it) => !a.includes(it)).sort(sort); return (a.length >= 3 ? a : [...a, ...b]).slice(0, n); };
   const half = wk(clean.filter((it) => ['home', 'shop', 'land'].includes(it.cat) && it.rate >= 30), 5, (a, b) => a.rate - b.rate);
-  // '시세보다 싼 아파트·주택'에는 집만 넣어요. 시·군·구로 넓힌 추정은 오차가 커서 빼고, 시세의 40% 미만은 비교가 틀렸을 가능성이 커서 빼요 (2026-12-23 논·밭이 섞이던 문제)
-  const cheap = wk(clean.filter((it) => it.cat === 'home' && it.mkt && it.mkt.ratio >= 40 && it.mkt.ratio <= 85 && (!it.mkt.est || it.mkt.scope === 'dong')), 3, (a, b) => (a.mkt.est ? 1 : 0) - (b.mkt.est ? 1 : 0) || a.mkt.ratio - b.mkt.ratio);
-  const mktLabel = (it) => `${it.mkt.est ? '같은 동 시세(추정)' : '같은 단지 시세'}의 ${it.mkt.ratio}%`;
+  // '시세보다 싼 아파트·주택'에는 집만 넣어요. 동네 평균으로 어림한 추정(est)은 다른 단지와 견주는 값이라 빼고 같은 단지 실거래만 써요. 시세의 40% 미만은 비교가 틀렸을 가능성이 커서 빼요 (2026-12-23 논·밭이 섞이던 문제)
+  const cheap = wk(clean.filter((it) => it.cat === 'home' && it.mkt && it.mkt.ratio >= 40 && it.mkt.ratio <= 85 && !it.mkt.est), 3, (a, b) => a.mkt.ratio - b.mkt.ratio);
+  const mktLabel = (it) => `같은 단지 실거래의 ${it.mkt.ratio}%`;
   const ODD_SUBS = ['luxury', 'gold', 'elec', 'living', 'car', 'heavy'];
   const odd = wk(clean.filter((it) => ODD_SUBS.includes(it.sub) && it.rate >= 30), 5, (a, b) => (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || a.rate - b.rate);
   const fresh = clean.filter((it) => it.st && now - new Date(it.st).getTime() <= 7 * 864e5 && it.thumb && !half.includes(it) && !odd.includes(it)).sort((a, b) => String(b.st).localeCompare(String(a.st))).slice(0, 5);
@@ -1450,7 +1450,7 @@ function reportPage(items, results, demo, updatedAt) {
     `[공매24] 이번 주 주목할 공매 (${week})`,
     ...(odd.length ? ['', '■ 이번 주 가장 신기한 공매 물건', ...odd.map(line)] : []),
     '', '■ 감정가 대비 가장 싼 부동산 TOP 5', ...half.map(line),
-    ...(cheap.length ? ['', '■ 주변 시세보다 싼 아파트·주택', ...cheap.map((it, i) => line({ ...it, t: `${it.t} · ${mktLabel(it)}` }, i))] : []),
+    ...(cheap.length ? ['', '■ 같은 단지 실거래보다 싼 아파트', ...cheap.map((it, i) => line({ ...it, t: `${it.t} · ${mktLabel(it)}` }, i))] : []),
     '', `데이터: 한국자산관리공사 온비드(${kdate(updatedAt)} 기준). 입찰 전 온비드 원문 공고를 꼭 확인하세요.`,
     SITE ? `자세히 보기: ${SITE}/report` : '',
     (() => { const ks = Object.keys(GUIDES); const k = ks[Math.floor(Date.now() / (7 * 864e5)) % ks.length]; return SITE ? `\n■ 이번 주 공매 학교: ${GUIDES[k]}\n${SITE}/guides/${k}` : ''; })()
@@ -1484,7 +1484,7 @@ ${demo ? '<div class="demo-bar">예시 데이터로 만든 리포트예요.</div
 <header class="report-hero"><span>${esc(week)} · ${esc(kdate(updatedAt))} 기준</span><h1>이번 주<br>주목할 공매</h1><p>온비드에 올라온 공매 물건 ${items.length.toLocaleString('ko-KR')}건 중 앞으로 7일 안에 마감하는 물건을 먼저, 감정가 대비 싼 순서로 자동으로 골랐어요. 매주 바뀌어요. 공유지분·최저가 비공개·감정가 30% 미만 물건은 뺐어요.</p><button type="button" class="btn-outline share-btn" data-share="이번 주 주목할 공매 — 7일 안 마감·감정가 대비 싼 물건">이번 주 목록 공유하기</button></header>
 ${block('이번 주 가장 신기한 공매 물건', odd, (it) => `감정가의 ${it.rate}%`)}
 ${block('감정가 대비 가장 싼 부동산 TOP 5', half, (it) => `감정가의 ${it.rate}%`)}
-${block('주변 시세보다 싼 아파트·주택', cheap, mktLabel)}
+${block('같은 단지 실거래보다 싼 아파트', cheap, mktLabel)}
 <section class="card-block"><h2>우리 동네 새 공매, 알림으로 받기</h2><p class="muted small">지역과 예산만 고르면 조건에 맞는 새 물건이 나올 때 알려 드려요. 무료이고 가입이 필요 없어요.</p><a class="btn-primary" href="/#alert">내 동네 알림 받기</a></section>
 ${block('이번 주 새로 올라온 물건', fresh, (it) => `감정가의 ${it.rate}%`)}
 ${results.length ? `<section class="card-block"><h2>최근 이렇게 낙찰됐어요</h2>${results.slice(0, 5).map((r) => `<div class="result-row"><b>${esc(r.t)}</b><span>감정 ${won(r.appr)} → <strong>${won(r.price)}</strong> · ${r.rate}%${r.bidders ? ` · ${r.bidders}명 경쟁` : ''}</span></div>`).join('')}<p class="muted small"><a href="/results">낙찰 결과 전체 보기 (달별·지역별, 실제 낙찰가)</a></p></section>` : ''}

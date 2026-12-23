@@ -137,7 +137,7 @@
   function lowball(it) { return !!it.trap || (it.rate != null && it.rate < 30); }
   function cheapOdd(it) { return isOdd(it) && it.min != null && it.min <= 1000000 && !it.risk && !lowball(it); }
   function isHalf(it) { return it.rate != null && it.rate <= 50 && !lowball(it); }
-  function isCheap(it) { return it.cat === 'home' && it.mkt && (!it.mkt.est || it.mkt.scope === 'dong') && it.mkt.ratio <= 85 && it.mkt.ratio >= 40 && !lowball(it); }
+  function isCheap(it) { return it.cat === 'home' && it.mkt && !it.mkt.est && it.mkt.ratio <= 85 && it.mkt.ratio >= 40 && !lowball(it); }
   function isGd(i) { return i.cat === 'goods' || i.cat === 'car'; }
   // 검색: 띄어쓰기·대소문자 무시, 흔한 다른 표기도 함께 찾아요
   var SYN = [['그랜저', '그랜져'], ['아이폰', 'iphone'], ['벤츠', 'benz', 'mercedes'], ['bmw', '비엠더블유', '비엠'], ['롤렉스', 'rolex'], ['샤넬', 'chanel'], ['구찌', 'gucci'], ['루이비통', 'louis', 'vuitton'], ['에르메스', 'hermes'], ['까르띠에', 'cartier'], ['오메가', 'omega'], ['맥북', 'macbook'], ['아이패드', 'ipad'], ['갤럭시', 'galaxy'], ['삼성', 'samsung'], ['애플', 'apple'], ['포르쉐', 'porsche'], ['아우디', 'audi'], ['제네시스', 'genesis'], ['쏘나타', '소나타'], ['스타렉스', '스타랙스'], ['아파트', 'apt'], ['오피스텔', '오피스탤'], ['금', '골드', 'gold'], ['노트북', '랩탑', 'laptop']];
@@ -281,7 +281,7 @@
         { id: 'top', label: '주목', head: '주목할 물건', sub: '할인 폭, 지역, 주변 시세와의 차이를 함께 따져 골랐어요.' },
         { id: 'rank', label: '온비드 인기', head: '온비드에서 관심 많은 물건', sub: '온비드에서 일주일간 관심 저장이 많았던 순위예요.' },
         { id: 'half', label: '반값', head: '감정가 50% 이하 물건', sub: '여러 번 유찰돼 값이 많이 내려간 물건이에요.', hidden: true },
-        { id: 'cheap', label: '시세보다 싼', head: '주변 시세보다 싼 아파트·주택', sub: '최저가가 같은 단지나 같은 동 실거래로 본 시세의 85% 이하예요. 같은 동 값은 추정이에요.' },
+        { id: 'cheap', label: '시세보다 싼', head: '같은 단지 실거래보다 싼 아파트', sub: '최저가가 같은 단지 비슷한 면적 실거래 중간값의 85% 이하예요.' },
         { id: 'new', label: '새 물건', head: '새로 올라온 물건', sub: '최근 48시간 안에 입찰이 시작됐거나 바뀐 물건이에요.', hidden: true },
         { id: 'closing', label: '마감 임박', head: '48시간 안에 마감', sub: '입찰 마감이 가까운 순서예요.', hidden: true },
       ];
@@ -850,7 +850,7 @@
       if (under1.length) reS.push({ title: '1억 이하로 시작하는 집', sub: '아파트·주택', go: 'under1', cat: 'all', list: under1, top: lab });
       var metro = reAll.filter(function (i) { return /서울|경기|인천/.test(i.sd) && (i.cat === 'home' || i.cat === 'shop') && i.rate != null && i.rate <= 80; }).sort(function (a, b) { return a.rate - b.rate; }).slice(0, 40);
       if (metro.length) reS.push({ title: '수도권 집·상가, 감정가 80% 이하', sub: '서울·경기·인천', go: 'metro', cat: 'all', list: metro, top: function (i) { return '<span class="badge">' + esc(shortSido(i.sd)) + '</span>'; } });
-      var mk = reAll.filter(function (i) { return isCheap(i) && !i.mkt.est; }).sort(function (a, b) { return a.mkt.ratio - b.mkt.ratio; }).slice(0, 40);
+      var mk = reAll.filter(isCheap).sort(function (a, b) { return a.mkt.ratio - b.mkt.ratio; }).slice(0, 40);
       if (mk.length) reS.push({ title: '같은 단지 실거래가보다 낮게 시작하는 아파트', sub: '실거래가 비교', go: 'cheap', cat: 'all', list: mk, top: function (i) { return '<span class="badge badge-blue">시세의 ' + i.mkt.ratio + '%</span>'; } });
       reS.forEach(function (x) { x.re = true; });
       // 동산 모음이 2개 이상이면 부동산 줄은 첫 화면에서 빼요 (부동산은 아래 카드와 부동산 탭에서)
