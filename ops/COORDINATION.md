@@ -53,3 +53,4 @@
 - 같은 건물 묶기: app.js bldOf/groupBld/openBld. 호실을 뗀 이름+시군구+좌표가 모두 같으면 카드 하나, 누르면 호실 비교 창(#bldDlg). 관심·새로 온 물건 목록은 묶지 않음. 지역 줄(engage.js)은 건물당 하나만.
 - 스크롤 깊이감(#pick 사진 천천히 이동, #resViz 막대 자라남)은 CSS만 써요(animation-timeline). 실제 물건 사진만 쓰고 AI로 만든 집 그림은 넣지 않아요(물건을 속여 보일 수 있어서). 큰 사진은 app.js bigCover.
 - 로고(2026-12-23): 레이더 마크를 빼고 직접 그린 '공매24' 글자 로고로 바꿈(.logo2 .wm). 탭·홈 화면 아이콘은 같은 글자체의 '24'(icon.svg·icon-192·icon-512). 공유 카드는 scripts/wordmark.png 사용. 그림 마크·두 색 글자로 되돌리지 말아 주세요.
+- 공유 카드: og.png·og-home.png(검은 바탕 글자 카드, 첫 화면은 카톡이 옛 그림을 붙들지 않게 새 이름 사용), og-goods.png(이색 공매 전용).
