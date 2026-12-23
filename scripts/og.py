@@ -18,7 +18,7 @@ CACHE = os.path.join(ROOT, '.cache', 'og')
 OUT = os.path.join(ROOT, 'dist', 'og')
 W, H = 1200, 630
 WALL, INK, INK2, MUTED, HAMMER, LINE = (243, 239, 231), (21, 23, 28), (59, 63, 72), (107, 111, 120), (232, 89, 12), (226, 220, 207)
-VERSION = 'v1'
+VERSION = 'v2'
 
 
 def find_font(env, names):
@@ -93,15 +93,20 @@ def photo_panel(thumb, size):
     return panel
 
 
+def won(v):
+    # 빌드가 넘겨주는 값에 이미 '원'이 붙어 있으면 또 붙이지 않아요
+    v = str(v or '').strip()
+    return v if not v or v.endswith('원') else v + '원'
+
+
 def draw_card(job, path):
     im = Image.new('RGB', (W, H), WALL)
     im.paste(photo_panel(job.get('thumb'), (500, H)), (0, 0))
     d = ImageDraw.Draw(im)
     x, maxw = 548, W - 548 - 56
     # 상단: 로고·종류
-    d.rounded_rectangle((x, 56, x + 40, 96), 10, fill=INK)
-    d.ellipse((x + 9, 65, x + 31, 87), outline=(255, 185, 138), width=3)
-    d.text((x + 54, 76), '공매24', font=font(BOLD, 30), fill=INK, anchor='lm')
+    wm = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wordmark.png')).convert('RGBA').resize((132, 40), Image.LANCZOS)
+    im.paste(wm, (x, 56), wm)
     kind = job.get('kind') or '공매'
     kf = font(BOLD, 24)
     kw = d.textlength(kind, font=kf)
@@ -117,7 +122,7 @@ def draw_card(job, path):
     # 가격
     y = max(y + 24, 330)
     pf = font(BOLD, 76)
-    price = f"{job.get('min', '')}원부터"
+    price = won(job.get('min')) + '부터'
     d.text((x, y), price, font=pf, fill=INK)
     y += 100
     if job.get('rate'):
@@ -127,9 +132,9 @@ def draw_card(job, path):
         d.rounded_rectangle((x, y, x + rw + 32, y + 52), 12, fill=HAMMER)
         d.text((x + 16, y + 26), rt, font=rf, fill=(255, 255, 255), anchor='lm')
         if job.get('appr'):
-            d.text((x + rw + 52, y + 26), f"감정가 {job['appr']}원", font=font(REG, 28), fill=MUTED, anchor='lm')
+            d.text((x + rw + 52, y + 26), '감정가 ' + won(job['appr']), font=font(REG, 28), fill=MUTED, anchor='lm')
     elif job.get('appr'):
-        d.text((x, y + 26), f"감정가 {job['appr']}원", font=font(REG, 30), fill=MUTED, anchor='lm')
+        d.text((x, y + 26), '감정가 ' + won(job['appr']), font=font(REG, 30), fill=MUTED, anchor='lm')
     # 하단
     foot = '출처: 온비드 · gongmae24.com' + (f" · {job['end']} 마감" if job.get('end') else '')
     d.text((x, H - 56), foot, font=font(REG, 24), fill=MUTED, anchor='ls')

@@ -1,6 +1,6 @@
 // 공매24 서비스워커: 화면은 빠르게, 데이터는 항상 최신으로
 // 알림(웹 푸시)은 화면을 열지 않아도 여기서 받아요.
-const CACHE = 'ar-v5';
+const CACHE = 'ar-v6';
 const SHELL = ['./', './guide', './icon.svg', './manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

@@ -2189,3 +2189,6 @@ body[data-mode="re"] #pick .pick2-body{position:relative;z-index:1;margin-top:-1
 }
 @keyframes ph-drift{from{transform:translateY(-12%) scale(1)}to{transform:translateY(0) scale(1.07)}}
 @keyframes bar-up{from{transform:scaleY(.04)}to{transform:none}}
+/* 공매24 글자 로고 (2026-12-23): 한 굵기의 선으로 직접 그린 글자. 원본 그림은 index.html·goods.html 안 SVG, 공유 카드용은 scripts/wordmark.png */
+.logo2 .wm{display:block;height:22px;width:auto;color:var(--ink)}
+.logo2{min-height:44px}
