@@ -84,6 +84,16 @@ const fb = await get(`${SITE}/api/feedback`);
 let like = null;
 if (fb?.react) { const up = Object.values(fb.react).reduce((a, x) => a + x.up, 0), dn = Object.values(fb.react).reduce((a, x) => a + x.down, 0); like = up + dn ? Math.round((up / (up + dn)) * 100) : null; }
 const sharesTotal = typeof fb?.shares === 'number' ? fb.shares : null;
+// 6) 체류 시간(2026-12-23부터): 반응(스크롤·터치·클릭)이 있던 화면만 센 하루 합계
+let dwell = null;
+{
+  const d = fb?.dwell?.[day];
+  if (d) {
+    const pv = Object.values(d.pv || {}).reduce((a, x) => a + x, 0), sec = Object.values(d.sec || {}).reduce((a, x) => a + x, 0);
+    const byType = {}; for (const t of Object.keys(d.pv || {})) byType[t] = { pv: d.pv[t], avg: d.pv[t] ? Math.round((d.sec?.[t] || 0) / d.pv[t]) : null };
+    dwell = { pv, sec, perPage: pv ? Math.round(sec / pv) : null, sessions: d.s1 || 0, perSession: d.s1 ? Math.round(sec / d.s1) : null, bounce: d.s1 ? Math.max(0, Math.round((1 - (d.s2 || 0) / d.s1) * 100)) : null, noAct: d.na || 0, byType };
+  }
+}
 
 await fs.mkdir(OUT, { recursive: true });
 const actFile = path.join(OUT, 'actuals.json');
@@ -92,7 +102,7 @@ try { act = JSON.parse(await fs.readFile(actFile, 'utf8')); } catch { /* 처음 
 const prev = act[day] || {};
 const prevDay = kst(s.getTime() - 864e5 + 12 * 3600e3);
 const shareClicks = sharesTotal != null && act[prevDay]?.sharesTotal != null ? Math.max(0, sharesTotal - act[prevDay].sharesTotal) : null;
-act[day] = { ...prev, visits, views, search, naver, google, src: refs ? src : undefined, sharesTotal, shareClicks, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, at: new Date().toISOString() };
+act[day] = { ...prev, visits, views, search, naver, google, src: refs ? src : undefined, sharesTotal, shareClicks, dwell, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, at: new Date().toISOString() };
 await fs.writeFile(actFile, JSON.stringify(act, null, 1));
 
 // 점수표: 어제 실적 vs 어제 목표, 7일 평균 vs 7일 평균 목표, 빨간불 연속 일수
@@ -131,11 +141,14 @@ lines.push(`| 빌드 성공률 | 100% | ${build ?? '-'}% | ${light(build)} | | |
 lines.push(`분야 순위 계산: 월 방문 환산 ${month.toLocaleString('ko-KR')} · 경쟁 ${comp.sites.length}곳 중 추정치 없는 곳 ${unknown}곳은 우리보다 크다고 봄${above ? ` · 바로 위: ${above.name} 월 ${above.monthly.toLocaleString('ko-KR')}` : ''}`);
 lines.push(`검색 유입 내역: 네이버 ${naver}, 구글 ${google} · 페이지뷰 ${views ?? '-'}`);
 lines.push(`유입 경로별 방문: ${refs ? `검색 ${src.search} · 공유(카톡·카페·SNS) ${src.share} · 직접 ${src.direct} · 기타 ${src.other}` : '⚪ 측정 못함'} · 공유 버튼 클릭: ${shareClicks != null ? `${shareClicks}회` : sharesTotal != null ? `누적 ${sharesTotal}회(전날 값이 없어 하루 수는 내일부터)` : '⚪ 측정 못함'}`);
+const mmss = (x) => (x == null ? '-' : x >= 60 ? `${Math.floor(x / 60)}분 ${x % 60}초` : `${x}초`);
+const TN = { home: '첫 화면', item: '물건', analysis: '분석 글', guide: '가이드', list: '목록·통계', other: '기타' };
+lines.push(`체류 시간(사람만): ${dwell ? `방문 ${dwell.sessions}번 · 방문당 ${mmss(dwell.perSession)} · 페이지당 ${mmss(dwell.perPage)} · 한 페이지만 보고 나감 ${dwell.bounce ?? '-'}% · 반응 없는 화면 ${dwell.noAct}건 제외 · ${Object.entries(dwell.byType).map(([t, x]) => `${TN[t] || t} ${mmss(x.avg)}(${x.pv})`).join(', ')}` : '⚪ 아직 기록 없음(2026-12-23부터 측정)'}`);
 const ms = rowOf(day)?.milestone, msNext = plan.rows.find((r) => r.date > day && r.milestone);
 if (ms) lines.push(`오늘 마일스톤: ${ms}`);
 if (msNext) lines.push(`다음 마일스톤: ${msNext.date} ${msNext.milestone}`);
 const worst = Object.entries(summary).filter(([, x]) => x.p != null && x.p < 100).sort((a, b) => a[1].p - b[1].p).map(([k]) => KEYS.find((x) => x[0] === k)[1]);
 lines.push('', `가장 뒤처진 지표: ${worst.slice(0, 2).join(', ') || '없음'}`);
 await fs.writeFile(path.join(OUT, 'scorecard.md'), lines.join('\n') + '\n');
-await fs.writeFile(path.join(OUT, 'summary.json'), JSON.stringify({ day, ...summary, build, like, src: refs ? src : null, shareClicks, sharesTotal }, null, 1));
+await fs.writeFile(path.join(OUT, 'summary.json'), JSON.stringify({ day, ...summary, build, like, src: refs ? src : null, shareClicks, sharesTotal, dwell }, null, 1));
 console.log(lines.join('\n'));

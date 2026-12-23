@@ -4,6 +4,7 @@
 // - POST {kind:'open', ev:'share:click'} → 공유 버튼 누른 횟수(누적)
 // - POST {kind:'open', ev:'notice:shown'|'notice:open'} → '공고 내용 펼쳐보기'가 보인 횟수(10명 중 1명만 셈)·누른 횟수
 // - POST {kind:'ev', ev:'like:add'|'result:view'|'guide:to-list'} → 90일 계획 측정 이벤트(날짜별 숫자만, 2026-12-14)
+// - POST {kind:'dwell', t, s, f, i, a} → 체류 시간(초)을 페이지 종류별 하루 합계로만 세요(2026-12-23, 누가 봤는지는 남기지 않음)
 //   알림 신청(alert:sub)은 push-subscribe·email-alert 서버에서 직접 세요(버튼 클릭이 아니라 실제 신청 성공만).
 // - GET  ?stats=1 → 반응 수(👍/👎)와 펼쳐보기 비율, 최근 14일 측정 이벤트만 공개
 // 이름·전화번호는 받지 않아요. 같은 접속(IP 해시)에서 10분에 5번까지만 받아요.
@@ -11,6 +12,7 @@ import { sendMail } from './email-alert.js';
 
 const KINDS = ['불편해요', '기능 제안', '정보 오류', '기타'];
 const TARGETS = ['insight', 'afford'];
+const DWELL_TYPES = ['home', 'item', 'analysis', 'guide', 'list', 'other'];
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
@@ -43,6 +45,28 @@ export async function onRequestPost(context) {
     const ua = request.headers.get('User-Agent') || '';
     if (/bot|crawl|spider|slurp|Yeti|preview/i.test(ua)) return json({ ok: true, skipped: 'bot' });
     await countEvent(kv, b.ev);
+    return json({ ok: true });
+  }
+
+  // 체류 시간: 하루 합계 하나(dw:날짜)에 더해요. 봇 이름이 든 접속은 버리고, 아무 반응이 없던 화면은 건수(na)만 세요.
+  if (b.kind === 'dwell') {
+    const ua = request.headers.get('User-Agent') || '';
+    if (/bot|crawl|spider|slurp|Yeti|Daum|preview|Headless|Lighthouse|PhantomJS|Playwright|Puppeteer|Selenium/i.test(ua)) return json({ ok: true, skipped: 'bot' });
+    const t = DWELL_TYPES.includes(b.t) ? b.t : 'other';
+    const sec = Math.max(0, Math.min(1800, Math.round(Number(b.s) || 0)));
+    const f = b.f === 1, a = b.a === 1, i = [1, 2, 3].includes(b.i) ? b.i : 3;
+    if (!f && !sec) return json({ ok: true });
+    const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const k = 'dw:' + day;
+    let d = null;
+    try { d = JSON.parse((await kv.get(k)) || 'null'); } catch { d = null; }
+    if (!d) d = { pv: {}, sec: {}, s1: 0, s2: 0, na: 0 };
+    if (f && !a) d.na++;
+    if (a) {
+      if (f) { d.pv[t] = (d.pv[t] || 0) + 1; if (i === 1) d.s1++; if (i === 2) d.s2++; }
+      d.sec[t] = (d.sec[t] || 0) + sec;
+    }
+    try { await kv.put(k, JSON.stringify(d), { expirationTtl: 120 * 86400 }); } catch { /* 측정 실패는 무시 */ }
     return json({ ok: true });
   }
 
@@ -115,5 +139,11 @@ export async function onRequestGet(context) {
       if (v) events[ev][day] = v;
     }
   }
-  return json({ ok: true, react: out, shares, events, noticeOpen: { shownEst: shown, opened, rate: shown ? Math.round((opened / shown) * 1000) / 10 : null } });
+  // 최근 14일 체류 시간 (날짜별 하루 합계)
+  const dwell = {};
+  for (let i = 0; i < 14; i++) {
+    const day = new Date(Date.now() + 9 * 3600e3 - i * 864e5).toISOString().slice(0, 10);
+    try { const v = JSON.parse((await kv.get('dw:' + day)) || 'null'); if (v) dwell[day] = v; } catch { /* 없음 */ }
+  }
+  return json({ ok: true, react: out, shares, events, dwell, noticeOpen: { shownEst: shown, opened, rate: shown ? Math.round((opened / shown) * 1000) / 10 : null } });
 }

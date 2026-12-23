@@ -120,3 +120,44 @@
   window.ARFeedback = { open: open };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
+
+/* 체류 시간 재기 (2026-12-23)
+ * 쿠키·개인정보 없이, 화면이 실제로 떠 있던 시간만 페이지 종류별 하루 합계로 보내요.
+ * 스크롤·터치·클릭·키 입력이 한 번도 없던 화면(자동 접속일 가능성)은 시간에 넣지 않고 건수만 따로 세요.
+ * 이 탭에서 몇 번째 페이지인지만 탭 안(sessionStorage)에 잠깐 기억해요(탭을 닫으면 지워져요).
+ */
+(function () {
+  'use strict';
+  try {
+    var ua = navigator.userAgent || '';
+    if (navigator.webdriver || /bot|crawl|spider|slurp|Yeti|Daum|preview|Headless|Lighthouse|PhantomJS|Playwright|Puppeteer|Selenium/i.test(ua)) return;
+    var p = location.pathname;
+    var type = p === '/' ? 'home' : /^\/item\//.test(p) ? 'item' : /^\/analysis\//.test(p) ? 'analysis' : /^\/guides?\//.test(p) ? 'guide' : /^\/(c|stats|results?|goods)(\/|$)/.test(p) ? 'list' : 'other';
+    var idx = 1;
+    try { idx = (parseInt(sessionStorage.getItem('ar_pv') || '0', 10) || 0) + 1; sessionStorage.setItem('ar_pv', String(idx)); } catch (e) { /* 무시 */ }
+    var acc = 0, since = document.visibilityState === 'visible' ? Date.now() : 0, sentSec = 0, pvSent = false, naSent = false, act = false;
+    var mark = function () { act = true; };
+    ['scroll', 'pointerdown', 'touchstart', 'keydown', 'mousemove', 'wheel'].forEach(function (ev) { addEventListener(ev, mark, { passive: true, once: true, capture: true }); });
+    var send = function (o) {
+      var body = JSON.stringify(o);
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/feedback', new Blob([body], { type: 'application/json' }));
+      else fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true });
+    };
+    var flush = function (final) {
+      if (since) { acc += Date.now() - since; since = 0; }
+      if (act) {
+        var delta = Math.min(1800, Math.round(acc / 1000)) - sentSec;
+        if (pvSent && delta < 1) return;
+        send({ kind: 'dwell', t: type, s: Math.max(0, delta), f: pvSent ? 0 : 1, i: idx > 2 ? 3 : idx, a: 1 });
+        pvSent = true; sentSec += Math.max(0, delta);
+      } else if (final === true && !naSent && !pvSent) {
+        naSent = true; send({ kind: 'dwell', t: type, s: 0, f: 1, i: idx > 2 ? 3 : idx, a: 0 });
+      }
+    };
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') flush(); else if (!since) since = Date.now();
+    });
+    addEventListener('pagehide', function () { flush(true); });
+    addEventListener('pageshow', function (e) { if (e.persisted && !since && document.visibilityState === 'visible') since = Date.now(); });
+  } catch (e) { /* 측정 실패는 무시 */ }
+})();
