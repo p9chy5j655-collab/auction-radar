@@ -678,7 +678,7 @@
     return '<a class="mini2" href="' + itemUrl(it) + '">' + cover(it, 'mini2-ph') +
       '<span class="mini2-top">' + top + '</span>' +
       '<span class="mini-title">' + esc(it.t) + '</span>' +
-      '<span class="mini-price">' + won(it.min) + (it.rate != null && !lowball(it) ? ' <em>' + it.rate + '%</em>' : '') + '</span></a>';
+      '<span class="mini-price">' + won(it.min) + (it.rate != null && !lowball(it) ? ' <em>' + (MODE === 're' ? '감정가의 ' : '') + it.rate + '%</em>' : '') + '</span></a>';
   }
   function renderPick() {
     var base = data.items.filter(function (i) { return i.min != null && i.rate != null && !i.risk && !lowball(i) && !notStarted(i) && hoursLeft(i) > 6; });
@@ -695,7 +695,7 @@
       // 첫 화면 약속이 '반값 집 구경'이라 감정가 70% 이하인 집을 먼저 골라요 (없으면 집 → 전체)
       var homes = base.filter(function (i) { return i.cat === 'home'; });
       var lowHomes = homes.filter(function (i) { return i.rate <= 70; });
-      it = (lowHomes.length ? lowHomes : homes.length ? homes : base).sort(function (a, b) { return score(b) - score(a); })[0]; label = '오늘의 픽';
+      it = (lowHomes.length ? lowHomes : homes.length ? homes : base).sort(function (a, b) { return score(b) - score(a); })[0]; label = '오늘 먼저 볼 집';
     }
     if (!it) { $('pick').hidden = true; return; }
     var big = MODE === 'goods';
@@ -706,7 +706,7 @@
       '<div class="pick-price"><b>' + won(it.min) + '</b><span class="rate-chip">감정가의 ' + it.rate + '%</span></div>' +
       afBadge(it) +
       '<div class="pick-plain">' + (it.appr ? '감정가 ' + wonU(it.appr) + '짜리가 ' + wonU(it.min) + '부터 시작해요. ' + (it.rate != null && it.rate > 100 ? '감정가보다 높게 정해진 물건이에요. 이유는 공고문에서 확인하세요.' : it.fails ? (it.rate != null && it.rate < 100 ? it.fails + '번 유찰돼(안 팔려서) 값이 내려왔어요.' : it.fails + '번 유찰됐지만 값은 그대로예요.') : (it.rate != null && it.rate < 100 ? '최저가가 감정가보다 낮게 정해진 물건이에요.' : '처음 나온 물건이에요.')) : '') + (MODE === 're' && isCheap(it) ? ' · 주변 시세의 ' + it.mkt.ratio + '%' : '') + '</div>' +
-      '<span class="pick-cta">' + (big ? '이 물건 자세히 보기 →' : '낙찰 도우미로 따져보기 →') + '</span></div></a>';
+      '<span class="pick-cta">' + (big ? '이 물건 자세히 보기 →' : '시세와 예상 낙찰가 따져보기') + '</span></div></a>';
   }
   // 첫 화면: 회전 낱말 + 진열장(실제 물건) + 사실 띠
   var rotTimer = null;
@@ -782,7 +782,7 @@
     }).join('');
   }
   function shelfHtml(sh) {
-    return '<section class="shelf' + (sh.re ? ' shelf-re' : '') + '"><div class="section-head"><h2>' + (sh.re ? '<span class="re-tag">부동산</span>' : '') + esc(sh.title) + '</h2><button class="link-btn" data-go="' + sh.go + '"' + (sh.cat ? ' data-gocat="' + sh.cat + '"' : '') + '>' + esc(sh.sub) + ' · 전체</button></div>' +
+    return '<section class="shelf' + (sh.re ? ' shelf-re' : '') + '"><div class="section-head"><h2>' + (sh.re ? '<span class="re-tag">부동산</span>' : '') + esc(sh.title) + '</h2><button class="link-btn" data-go="' + sh.go + '"' + (sh.cat ? ' data-gocat="' + sh.cat + '"' : '') + '>' + (MODE === 're' ? '모두 보기' : esc(sh.sub) + ' · 전체') + '</button></div>' +
       '<div class="scroller">' + sh.list.map(function (i) { return miniHtml(i, sh.top(i)); }).join('') + '</div></section>';
   }
 
@@ -1120,10 +1120,10 @@
 
   function renderStatic() {
     var items = data.items;
-    $('sNew').innerHTML = items.filter(function (i) { return i.isNew; }).length + '<small>건</small>';
+    $('sNew').innerHTML = items.filter(function (i) { return i.isNew; }).length.toLocaleString('ko-KR') + '<small>건</small>';
     var closing = items.filter(function (i) { return hoursLeft(i) <= 48 && hoursLeft(i) > 0; }).sort(function (a, b) { return hoursLeft(a) - hoursLeft(b); });
-    $('sClosing').innerHTML = closing.length + '<small>건</small>';
-    $('sHalf').innerHTML = items.filter(isHalf).length + '<small>건</small>';
+    $('sClosing').innerHTML = closing.length.toLocaleString('ko-KR') + '<small>건</small>';
+    $('sHalf').innerHTML = items.filter(isHalf).length.toLocaleString('ko-KR') + '<small>건</small>';
     // 0건인 요약 칸은 눌러도 빈 목록이라 누를 수 없게 해요
     ['sNew', 'sClosing', 'sHalf'].forEach(function (id) { var el = $(id), b = el && el.closest('button'); if (b) b.disabled = parseInt(el.textContent, 10) === 0; });
     renderHero(); renderCircles(); renderPick(); renderQuiz(); renderShelves(closing); renderDeals(); renderResults();
@@ -1140,7 +1140,7 @@
     var hot = Object.keys(sgg).sort(function (a, b) { return sgg[b] - sgg[a]; }).slice(0, 4).map(function (s) { return s.split(' ').pop(); });
     if (MODE === 'goods') { hot.unshift('100만원 이하'); if (data.hasGoods) hot.unshift('명품'); }
     hot.push('반값 아파트');
-    $('hot').innerHTML = hot.map(function (w) { return '<button data-hot="' + esc(w) + '">#' + esc(w) + '</button>'; }).join('');
+    $('hot').innerHTML = hot.map(function (w) { return '<button data-hot="' + esc(w) + '">' + (MODE === 're' ? '' : '#') + esc(w) + '</button>'; }).join('');
 
     var d = data.updatedAt ? new Date(data.updatedAt) : null;
     $('updated').textContent = (MODE === 'goods' ? '지금 공매 중 ' + (homeStats ? homeStats.total : allItems.length).toLocaleString('ko-KR') + '건' : '부동산 공매 ' + items.length.toLocaleString('ko-KR') + '건') +

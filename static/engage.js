@@ -146,7 +146,7 @@
   var SHORT = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전남광주통합특별시': '전남·광주', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주', '경기도': '경기' };
   var short = function (sd) { return SHORT[sd] || sd || ''; };
   function nearRow() {
-    var anchor = document.getElementById('heroTail') || document.getElementById('afEntry');
+    var anchor = document.getElementById('heroTail') || document.getElementById('reTail') || document.getElementById('afEntry');
     if (!anchor || anchor.closest('.quick-grid') || document.querySelector('.near')) return;
     var RE = document.body.getAttribute('data-mode') === 're';
     var saved = ls('ar_region', '');
@@ -167,7 +167,8 @@
         sec.querySelector('select').addEventListener('change', function (e) { lsSet('ar_region', e.target.value); paint(e.target.value); });
       };
       paint(SDS.indexOf(sd) >= 0 ? sd : '');
-      if (anchor.id === 'heroTail') { var me = anchor.querySelector('.map-entry'); if (me) me.parentNode.insertBefore(sec, me); else anchor.appendChild(sec); }
+      if (anchor.id === 'reTail') anchor.insertBefore(sec, anchor.firstChild);
+      else if (anchor.id === 'heroTail') { var me = anchor.querySelector('.map-entry'); if (me) me.parentNode.insertBefore(sec, me); else anchor.appendChild(sec); }
       else anchor.parentNode.insertBefore(sec, anchor.nextSibling);
     }).catch(function () { /* 없이 */ });
   }

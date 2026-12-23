@@ -40,3 +40,9 @@
 - static/realestate.html → static/index.html (/, data-mode="re"), 예전 static/index.html → static/goods.html (/goods, '이색 공매', data-mode="goods")
 - /realestate 는 functions/_middleware.js 에서 / 로 301 (쿼리 유지). 새 링크는 / (부동산), /goods (동산·차량)로 써요.
 - 빌드: 동산 첫 화면 미리 그림·공매 학교 줄은 goods.html, 부동산 미리 그림은 index.html. 하단 메뉴 '부동산' 칸은 '이색' 칸(/goods)으로 바뀜.
+
+## 2026-12-23 첫 화면(부동산) 정리: 'AI 티' 빼기 (사용자 요청)
+- 순서: 제목·검색 → 오늘 먼저 볼 집(#pick) → 바로 가기 묶음(#reTail: 우리 지역·지도·예산·이색·알림·오늘의 분석) → 숫자 요약 → 진열대 → 조건 알림(#condBar) → 낙찰 결과. 빠진 칸 없음, 자리만 옮김.
+- 배지(NEW·초록 점)·해시태그·화살표·₩ 아이콘 상자를 뺐어요. 다시 넣지 말아 주세요.
+- 첫 화면 전용 스타일은 style.css 맨 아래 body[data-mode="re"]·.home-tail 묶음. /goods 디자인은 그대로예요.
+- 지역 줄(engage.js nearRow)은 #reTail 맨 앞에 들어가요. #heroTail 은 /goods 전용이에요.

@@ -1999,3 +1999,76 @@ a{color:var(--accent)}
 /* 2026-12-20 첫 화면(부동산)에서 이색 공매로 가는 한 줄 */
 .goods-link{display:block;margin:10px 0 0;padding:10px 14px;border-radius:14px;background:var(--bg-2,#F2F2F7);color:var(--ink-2);font-size:13.5px;text-decoration:none;word-break:keep-all}
 .goods-link b{color:var(--ink)}
+
+/* 2026-12-23 첫 화면(부동산): 겹쳐 쌓인 둥근 상자·배지·화살표를 걷어내고 집 사진을 먼저 보여 줘요. 칸은 하나도 빼지 않고 자리만 옮겼어요. */
+body[data-mode="re"] .re-hero{padding:20px 16px 12px}
+body[data-mode="re"] .re-hero h1{margin:0 0 8px;font-size:30px;line-height:1.24;letter-spacing:-.035em}
+body[data-mode="re"] .re-hero .lede{font-size:15px;line-height:1.55}
+body[data-mode="re"] .re-hero .search2{margin-top:16px}
+body[data-mode="re"] .hot2{gap:4px 18px;margin:4px 0 0;padding:0;flex-wrap:nowrap}
+body[data-mode="re"] .hot2 button{height:44px;padding:0;border:0!important;border-radius:0;background:none!important;box-shadow:none!important;color:var(--ink2);font-size:14px;font-weight:500}
+body[data-mode="re"] .hot2 button:hover{color:var(--accent)}
+body[data-mode="re"] .re-hero .src{margin:2px 0 0;line-height:1.55;color:var(--muted)}
+body[data-mode="re"] #pick{padding:0 16px;margin:4px 0 0}
+body[data-mode="re"] #pick:empty{min-height:400px}
+body[data-mode="re"] .pick-label{margin:0 0 8px;font-size:17px;font-weight:700;color:var(--ink)!important}
+body[data-mode="re"] .pick2{border-radius:14px;box-shadow:var(--ring)}
+body[data-mode="re"] .pick2-ph{height:230px}
+body[data-mode="re"] .pick2-ph > img.fgimg{object-fit:cover}
+body[data-mode="re"] .pick2-ph > img.bgimg{display:none}
+/* 바로 가기 묶음: 상자 여러 개 대신 줄로 나눈 목록 하나 */
+.home-tail{margin:16px 16px 4px;background:#fff;border-radius:14px;box-shadow:var(--ring);overflow:hidden}
+.home-tail>*{border-top:1px solid var(--line)!important}
+.home-tail>:first-child{border-top:0!important}
+.home-tail .near{margin:0;padding:6px 0 10px}
+.home-tail .near-empty{margin:0}
+.home-tail .map-entry,.home-tail .af-entry,.home-tail .goods-link,.home-tail .an-strip{box-sizing:border-box;width:100%;max-width:none;min-height:64px;margin:0!important;padding:12px 16px!important;border-radius:0!important;border-width:1px 0 0!important;box-shadow:none!important;background:none!important}
+.home-tail a:hover,.home-tail .af-entry:hover{background:var(--soft)!important}
+.home-tail .goods-link{display:flex;flex-direction:column;justify-content:center;gap:2px;color:var(--muted);font-size:13px}
+.home-tail .goods-link b,.home-tail .map-et b,.home-tail .af-et b{font-size:15.5px;font-weight:650;color:var(--ink)}
+.home-tail .map-entry{flex-direction:row-reverse;justify-content:space-between}
+.home-tail .an-strip{display:block}
+.home-tail .an-strip[hidden]{display:none}
+.home-tail .an-strip-k{color:var(--muted);font-size:13px;font-weight:500}
+.home-tail .an-strip-k em,.home-tail .an-strip-m{display:none}
+.home-tail .an-strip-t{margin-top:2px;font-weight:650}
+/* 숫자 요약: 카드 3개 대신 한 줄 */
+body[data-mode="re"] .stats{gap:0;margin:16px 16px 0;padding:0;background:#fff;border-radius:14px;box-shadow:var(--ring);overflow:hidden}
+body[data-mode="re"] .stat-tile{border-radius:0!important;box-shadow:none!important;padding:12px 14px;background:none!important}
+body[data-mode="re"] .stat-tile+.stat-tile{border-left:1px solid var(--line)!important}
+body[data-mode="re"] .stat-tile b{font-size:20px;font-weight:700;color:var(--ink)!important;font-variant-numeric:tabular-nums}
+/* 진열대: 제목과 첫 카드의 왼쪽 줄을 맞춰요 */
+body[data-mode="re"] #shelves .scroller{padding:2px 16px 8px!important;scroll-padding-left:16px}
+body[data-mode="re"] #shelves .mini-price{line-height:1.35}
+body[data-mode="re"] #shelves .mini-price em{display:block;font-weight:500}
+body[data-mode="re"] #shelves .link-btn{font-weight:500}
+body[data-mode="re"] .condbar{margin:24px 16px 0;max-width:none;border:0;border-radius:14px;box-shadow:var(--ring);scroll-margin-top:72px}
+body[data-mode="re"] .condbar select{background-color:var(--soft)}
+body[data-mode="re"] .condbar .cb-head span{padding:0;background:none;color:var(--muted);font-weight:500;font-size:13px}
+body[data-mode="re"] #resViz,body[data-mode="re"] #resHi{margin-left:16px;margin-right:16px}
+body[data-mode="re"] .report-cta{background:#fff!important;box-shadow:var(--ring)!important}
+body[data-mode="re"] .report-cta span{color:var(--muted)!important}
+@media (min-width:960px){
+  body[data-mode="re"] .re-top{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 40px;padding:32px 32px 0}
+  body[data-mode="re"] .re-top>*{grid-column:1/-1}
+  body[data-mode="re"] .re-top>.re-hero{grid-column:1;grid-row:1;padding:12px 0 0}
+  body[data-mode="re"] .re-top>#pick{grid-column:2;grid-row:1;padding:0;margin:0}
+  body[data-mode="re"] .re-hero h1{font-size:46px;line-height:1.18;margin-bottom:14px}
+  body[data-mode="re"] .re-hero .lede{font-size:17px;max-width:27em}
+  body[data-mode="re"] .re-hero .search2{margin-top:24px}
+  body[data-mode="re"] .pick2-ph{height:300px}
+  .home-tail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:28px 32px 0}
+  .home-tail .near,.home-tail .an-strip{grid-column:1/-1}
+  .home-tail .map-entry+.af-entry,.home-tail .af-entry+.goods-link,.home-tail .goods-link+.goods-link{border-left:1px solid var(--line)!important}
+  body[data-mode="re"] .stats,body[data-mode="re"] .condbar{margin-left:32px;margin-right:32px}
+  body[data-mode="re"] #resViz,body[data-mode="re"] #resHi,body[data-mode="re"] .report-cta{margin-left:32px;margin-right:32px}
+  body[data-mode="re"] #shelves .section-head{padding-left:32px;padding-right:32px}
+  body[data-mode="re"] #shelves .scroller{padding:2px 32px 8px!important;scroll-padding-left:32px}
+  body[data-mode="re"] .re-top>.re-hero{align-self:center}
+  body[data-mode="re"] #resultsWrap .section-head,body[data-mode="re"] .app>.section-head{padding-left:32px;padding-right:32px}
+  body[data-mode="re"] #resultsWrap .more,body[data-mode="re"] #alert{margin-left:32px;margin-right:32px;width:auto}
+  body[data-mode="re"] #resultsWrap .more{width:calc(100% - 64px)}
+  body[data-mode="re"] #stale,body[data-mode="re"] #demo{margin:12px 32px 0;border-radius:14px}
+}
+@media (max-width:480px){body[data-mode="re"] #resViz{padding-left:10px;padding-right:10px}body[data-mode="re"] #resViz *{letter-spacing:-.04em}}
+.home-tail .near .scroller{padding-left:16px!important;padding-right:16px!important;scroll-padding-left:16px}
