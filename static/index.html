@@ -93,15 +93,11 @@
 
 <section class="block" id="alert">
 <h2>나에게 맞는 물건 찾기</h2>
-<p class="muted small">세 가지만 고르면 맞춤 물건을 먼저 보여드려요. 다시 들어오면 조건에 맞는 새 물건이 몇 건인지 맨 위에 보여드려요. 고른 조건은 이 기기에만 저장돼요. 알림을 켤 때만 조건(예산·지역·목적)이 서버로 가고, 이름·연락처는 받지 않아요.</p>
 <div id="condForm">
-<div class="label" style="margin-bottom:8px">1. 어떤 목적으로 보세요?</div>
-<div class="chips" id="condPurpose"></div>
-<div class="label" style="margin:14px 0 8px">2. 예산(최저 입찰가 기준)</div>
-<div class="chips" id="condPrice"></div>
-<div class="label" style="margin:14px 0 8px">3. 관심 지역 (여러 곳, 안 고르면 전국)</div>
-<div class="chips" id="condSido"></div>
-<div style="display:flex;margin-top:16px"><button class="btn-primary" id="condSave">맞춤 물건 보기</button></div>
+<div class="cf-row"><span class="label" id="cfl1">목적</span><div class="chips" id="condPurpose" role="group" aria-labelledby="cfl1"></div></div>
+<div class="cf-row"><span class="label" id="cfl2">예산</span><div class="chips" id="condPrice" role="group" aria-labelledby="cfl2"></div></div>
+<details class="cf-row cf-sido"><summary><span class="label" id="cfl3">지역</span><b id="condSidoSum">전국</b><span class="cf-chg">바꾸기</span></summary><div class="chips" id="condSido" role="group" aria-labelledby="cfl3"></div></details>
+<button class="btn-primary" id="condSave">맞춤 물건 보기</button>
 </div>
 <div class="ok-box" id="condDone" hidden>
 <b>맞춤 조건을 저장했어요</b>
@@ -112,11 +108,11 @@
 </div>
 </div>
 <div class="push-box" id="pushBox">
-<div class="push-head"><b>조건에 맞는 새 물건, 알림으로 받을까요?</b><span class="push-free">무료 · 광고 없음</span></div>
-<p class="muted small">매시간 새로 올라온 물건 중 내 조건에 맞는 것만 골라 브라우저 알림으로 알려드려요. 조건은 언제든 바꾸거나 끌 수 있어요.</p>
+<b>조건에 맞는 새 물건, 알림으로도 받기</b>
 <button type="button" class="btn-outline" id="pushToggle" aria-pressed="false">새 물건 알림 받기</button>
 <span class="muted small push-msg" id="pushMsg" hidden></span>
 </div>
+<p class="muted small cf-note">고른 조건은 이 기기에만 저장돼요. 알림을 켤 때만 조건(예산·지역·목적)이 서버로 가고, 이름·연락처는 받지 않아요. 알림은 무료이고 언제든 끌 수 있어요.</p>
 </section>
 
 <div class="section-head" style="padding-top:28px"><h2>전체 물건 둘러보기</h2></div>

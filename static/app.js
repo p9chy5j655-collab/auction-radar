@@ -541,6 +541,85 @@
       '</div></a>' + dup +
       '<button class="heart" data-like="' + esc(it.id) + '" aria-pressed="' + isLiked + '" aria-label="관심 등록">' + HEART + '</button></article>';
   }
+  // ---------- 같은 건물 묶기 (2026-12-23) ----------
+  // 한 건물의 호실 수십 개가 비슷한 사진으로 줄줄이 나오면 중복처럼 보여서, 건물 하나를 카드 하나로 묶어요.
+  // 이름에서 '105동 202호 62㎡' 같은 호실 부분을 뗀 이름 + 시군구 + 좌표가 모두 같을 때만 같은 건물로 봐요.
+  var UNIT_RE = /\s+((?:제?\s*(?:\d+|[A-Za-z]|[가-하])동\s+)?(?:제?\s*[\d,~-]+층\s*)?제?\s*(?:지하|비)?[\dA-Za-z,~-]+호)(?=\s|$|\().*$/;
+  function bldOf(it) {
+    if (isGd(it)) return null;
+    var t = String(it.t || ''), m = t.match(UNIT_RE); if (!m) return null;
+    var name = t.slice(0, m.index).trim(); if (!name) return null;
+    return { name: name, unit: m[1].replace(/\s+/g, ' ').trim(), key: name + '|' + (it.sgg || '') + '|' + (it.lat || '') + ',' + (it.lng || '') };
+  }
+  var BLD_N = null, BLD = {};
+  function bldCount(it) {
+    if (!BLD_N) { BLD_N = {}; allItems.forEach(function (i) { var b = bldOf(i); if (b) BLD_N[b.key] = (BLD_N[b.key] || 0) + 1; }); }
+    var b = bldOf(it); return b ? BLD_N[b.key] : 1;
+  }
+  function areaOf(it) { var m = String(it.t || '').match(/([\d.,]+)\s*㎡/); return m ? parseFloat(m[1].replace(/,/g, '')) : null; }
+  function span(list, f, fmt) {
+    var v = list.map(f).filter(function (x) { return x != null; }); if (!v.length) return '';
+    var a = Math.min.apply(null, v), b = Math.max.apply(null, v); return a === b ? fmt(a) : fmt(a) + ' ~ ' + fmt(b);
+  }
+  function rateSpan(list) {
+    var r = list.filter(function (i) { return i.rate != null && !lowball(i); }).map(function (i) { return i.rate; }); if (!r.length) return '';
+    var a = Math.min.apply(null, r), b = Math.max.apply(null, r); return '감정가의 ' + (a === b ? a : a + '~' + b) + '%';
+  }
+  function bldCardHtml(g, idx) {
+    var it = g.list[0], n = g.list.length;
+    var soon = g.list.slice().sort(function (a, b) { return hoursLeft(a) - hoursLeft(b); })[0], h = hoursLeft(soon);
+    var region = [catLabel(it), it.sd ? shortSido(it.sd) + (MODE === 're' && it.sgg ? ' ' + it.sgg : '') : ''].filter(Boolean).join(' · ');
+    var risky = g.list.filter(function (i) { return i.risk || i.jb || lowball(i); }).length;
+    return '<article class="card2 card2-bld"><button type="button" class="card2-link" data-bld="' + esc(g.key) + '" aria-haspopup="dialog">' +
+      cover(it, 'card2-ph' + (idx < 4 && st.shown === PAGE ? ' eager' : '')) +
+      '<span class="card2-body"><span class="card-meta card-kicker">' + esc(region) + '</span>' +
+      '<span class="card-title">' + esc(g.name) + '</span>' +
+      '<span class="price2"><b>' + esc(span(g.list, function (i) { return i.min; }, won) || '가격 비공개') + '</b></span>' +
+      '<span class="s-appr">' + esc(rateSpan(g.list)) + '</span>' +
+      '<span class="s-spec">' + esc(span(g.list, areaOf, function (x) { return x + '㎡'; })) + '</span>' +
+      '<span class="slots"><span class="' + (notStarted(soon) ? 's-dd up' : h <= 72 ? 's-dd urg' : 's-dd') + '">' + esc(ddShort(soon)) + (g.list.some(function (i) { return ddShort(i) !== ddShort(soon); }) ? '부터' : '') + '</span>' + (risky ? '<span class="s-risk">위험 신호 ' + risky + '건</span>' : '') + '</span>' +
+      '<span class="bld-more">호실 ' + n + '개 비교하기</span></span></button></article>';
+  }
+  function openBld(key) {
+    var g = BLD[key]; if (!g) return;
+    var d = document.getElementById('bldDlg');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'bldDlg'; d.className = 'bld-dlg'; d.setAttribute('aria-labelledby', 'bldT'); document.body.appendChild(d);
+      d.addEventListener('click', function (e) {
+        if (e.target === d || e.target.closest('.bld-x')) { d.close(); return; }
+        var s = e.target.closest('[data-bsort]'); if (s) paintBld(d, d._g, s.dataset.bsort);
+      });
+      d.addEventListener('close', function () { document.body.classList.remove('fs-lock'); });
+    }
+    d._g = g; paintBld(d, g, 'low'); document.body.classList.add('fs-lock'); d.showModal(); d.querySelector('.bld-list').scrollTop = 0;
+  }
+  function paintBld(d, g, sort) {
+    var inf = function (x) { return x == null ? Infinity : x; };
+    var l = g.list.slice().sort(function (a, b) {
+      return (sort === 'rate' ? inf(a.rate) - inf(b.rate) : sort === 'area' ? (areaOf(b) || 0) - (areaOf(a) || 0) : sort === 'end' ? hoursLeft(a) - hoursLeft(b) : 0) || inf(a.min) - inf(b.min) || String(a.t).localeCompare(String(b.t), 'ko', { numeric: true });
+    });
+    d.innerHTML = '<div class="bld-head"><div><h2 id="bldT">' + esc(g.name) + '</h2><p>한 건물에서 나온 서로 다른 호실 ' + l.length + '개예요.</p></div>' +
+      '<button type="button" class="icon-btn bld-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<div class="bld-sort" role="group" aria-label="정렬">' + [['low', '가격 낮은 순'], ['rate', '감정가 대비 싼 순'], ['area', '넓은 순'], ['end', '마감 빠른 순']].map(function (s) { return '<button type="button" class="chip" data-bsort="' + s[0] + '" aria-pressed="' + (s[0] === sort) + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+      '<ul class="bld-list">' + l.map(function (i) {
+        var b = bldOf(i), ar = areaOf(i), warn = i.risk || i.jb || lowball(i);
+        return '<li><a href="' + itemUrl(i) + '"><span class="bl-u"><b>' + esc(b ? b.unit : i.t) + '</b><small>' + esc([ar ? ar + '㎡' : '', i.fails ? '유찰 ' + i.fails + '회' : '처음 나옴', ddShort(i)].filter(Boolean).join(' · ')) + (warn ? ' · <em>위험 신호</em>' : '') + '</small></span>' +
+          '<span class="bl-p"><b>' + won(i.min) + '</b><small>' + (i.rate != null && !lowball(i) ? '감정가의 ' + i.rate + '%' : '') + '</small></span></a></li>';
+      }).join('') + '</ul>';
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-bld]'); if (b) openBld(b.dataset.bld); });
+  // 목록을 '건물 묶음 또는 물건 하나'의 줄로 바꿔요. 관심·새로 온 물건 목록은 하나씩 봐야 해서 묶지 않아요.
+  function groupBld(list) {
+    BLD = {};
+    if (st.tab === 'liked' || st.tab === 'since') return list;
+    var out = [];
+    list.forEach(function (it) {
+      var b = bldOf(it); if (!b) { out.push(it); return; }
+      if (BLD[b.key]) { BLD[b.key].list.push(it); return; }
+      BLD[b.key] = { key: b.key, name: b.name, list: [it] }; out.push(BLD[b.key]);
+    });
+    return out.map(function (x) { return x.key && x.list && x.list.length === 1 ? x.list[0] : x; });
+  }
   // 같은 이름·같은 값·같은 지역 물건(한 기관이 같은 물건 여러 개를 올린 경우)은 카드 하나로 묶어요
   var DUP = {};
   function groupDup(list) {
@@ -648,15 +727,15 @@
     $('sub').textContent = st.tab === 'cond' && cond ? condText(cond) : cur.sub;
     $('count').textContent = list.length.toLocaleString('ko-KR') + '건';
     afStrip(); likedBar(list);
-    var glist = groupDup(list);
+    var glist = groupBld(groupDup(list));
     var lim = homeCap() ? 12 : st.shown;
     var shown = glist.slice(0, lim);
     var ex = extraHtml(list);
     if (ex) $('count').textContent = list.length.toLocaleString('ko-KR') + '건 + 다른 물건';
-    if (shown.length) $('list').innerHTML = shown.map(cardHtml).join('') + ex;
+    if (shown.length) $('list').innerHTML = shown.map(function (x, i) { return x.list ? bldCardHtml(x, i) : cardHtml(x, i); }).join('') + ex;
     else $('list').innerHTML = (ex || emptyHtml());
     $('more').hidden = glist.length <= lim;
-    $('more').textContent = '더 보기 (' + (glist.length - lim).toLocaleString('ko-KR') + '건 남음)';
+    $('more').textContent = '더 보기 (' + (glist.length - lim).toLocaleString('ko-KR') + (glist.length < list.length ? '곳 남음)' : '건 남음)');
     var fn = fsActive(), fe2 = document.getElementById('fsN');
     if (fe2) { fe2.hidden = !fn; fe2.textContent = fn; }
     var fo = document.getElementById('fsOpen'); if (fo) fo.setAttribute('aria-pressed', fn ? 'true' : 'false');
@@ -678,7 +757,7 @@
     return '<a class="mini2" href="' + itemUrl(it) + '">' + cover(it, 'mini2-ph') +
       '<span class="mini2-top">' + top + '</span>' +
       '<span class="mini-title">' + esc(it.t) + '</span>' +
-      '<span class="mini-price">' + won(it.min) + (it.rate != null && !lowball(it) ? ' <em>' + (MODE === 're' ? '감정가의 ' : '') + it.rate + '%</em>' : '') + '</span></a>';
+      '<span class="mini-price">' + won(it.min) + (it.rate != null && !lowball(it) ? ' <em>' + (MODE === 're' ? '감정가의 ' : '') + it.rate + '%</em>' : '') + '</span>' + (bldCount(it) > 1 ? '<span class="mini-same">이 건물에 ' + bldCount(it) + '건</span>' : '') + '</a>';
   }
   function renderPick() {
     var base = data.items.filter(function (i) { return i.min != null && i.rate != null && !i.risk && !lowball(i) && !notStarted(i) && hoursLeft(i) > 6; });
@@ -1167,6 +1246,8 @@
     $('condSido').innerHTML = sidos.map(function (s) {
       return '<button class="chip" data-csido="' + esc(s) + '" aria-pressed="' + (draft.sidos.indexOf(s) !== -1) + '">' + esc(sdLabel(s)) + '</button>';
     }).join('');
+    var sum = document.getElementById('condSidoSum');
+    if (sum) sum.textContent = !draft.sidos.length ? '전국' : draft.sidos.slice(0, 3).map(sdLabel).join(', ') + (draft.sidos.length > 3 ? ' 외 ' + (draft.sidos.length - 3) + '곳' : '');
     $('condPurpose').innerHTML = PURPOSES.map(function (p) {
       return '<button class="chip" data-cpurpose="' + p.id + '" aria-pressed="' + (draft.purpose === p.id) + '">' + p.label + '</button>';
     }).join('');

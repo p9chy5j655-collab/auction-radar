@@ -155,8 +155,9 @@
       var sd = v[0], items = (v[1].items || []).filter(function (x) { return x.sd && x.min && (!RE || /home|shop|land/.test(x.cat)); });
       var sec = document.createElement('section'); sec.className = 'near'; sec.setAttribute('aria-label', '우리 지역 공매');
       var paint = function (sd) {
-        var list = items.filter(function (x) { return x.sd === sd; })
-          .sort(function (a, b) { return (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || String(a.en).localeCompare(String(b.en)); }).slice(0, 12);
+        var seenB = {}, list = items.filter(function (x) { return x.sd === sd; })
+          .sort(function (a, b) { return (b.thumb ? 1 : 0) - (a.thumb ? 1 : 0) || String(a.en).localeCompare(String(b.en)); })
+          .filter(function (x) { var k = String(x.t || '').replace(/\s+(?:제?\s*(?:\d+|[A-Za-z]|[가-하])동\s+)?제?\s*(?:지하|비)?[\dA-Za-z,~-]+호(?=\s|$|\().*$/, '') + '|' + (x.lat || ''); if (seenB[k]) return false; seenB[k] = 1; return true; }).slice(0, 12); // 같은 건물은 하나만
         sec.innerHTML = '<div class="recent-h"><b>' + (sd ? esc(short(sd)) + ' 공매' : '우리 지역 공매') + (sd ? ' <span class="near-n">' + list.length + (list.length >= 12 ? '+' : '') + '</span>' : '') + '</b>' +
           '<label class="near-pick"><span class="sr-only">지역 바꾸기</span><select>' + (sd ? '' : '<option value="">지역 고르기</option>') + SDS.map(function (x) { return '<option value="' + x + '"' + (x === sd ? ' selected' : '') + '>' + esc(short(x)) + '</option>'; }).join('') + '</select></label></div>' +
           (sd ? (list.length ? '<div class="scroller recent-row">' + list.map(function (x) {

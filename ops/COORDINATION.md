@@ -46,3 +46,8 @@
 - 배지(NEW·초록 점)·해시태그·화살표·₩ 아이콘 상자를 뺐어요. 다시 넣지 말아 주세요.
 - 첫 화면 전용 스타일은 style.css 맨 아래 body[data-mode="re"]·.home-tail 묶음. /goods 디자인은 그대로예요.
 - 지역 줄(engage.js nearRow)은 #reTail 맨 앞에 들어가요. #heroTail 은 /goods 전용이에요.
+
+## 2026-12-23 2차: 화면 다듬기·같은 건물 묶기
+- '나에게 맞는 물건 찾기'(#alert)는 한 줄씩 고르고 지역은 접어 둠. 늦게 뜨는 칸(#pick·지역 줄·#condBar)은 자리를 미리 비워 화면 밀림을 막음(높이를 바꾸면 style.css의 min-height·--near-h도 같이).
+- 리포트·모아보기·가이드·분석 목록은 상자 대신 줄(.rank-list·.cl-item·.glist .gcard). 물건 상세 '최근 낙찰'은 .item-page .deals 로 따로 둠(첫 화면 .deals 배치와 이름이 같아 PC에서 깨졌었음).
+- 같은 건물 묶기: app.js bldOf/groupBld/openBld. 호실을 뗀 이름+시군구+좌표가 모두 같으면 카드 하나, 누르면 호실 비교 창(#bldDlg). 관심·새로 온 물건 목록은 묶지 않음. 지역 줄(engage.js)은 건물당 하나만.

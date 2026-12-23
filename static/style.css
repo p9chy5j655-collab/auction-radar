@@ -192,7 +192,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .check .ct{font-size:14px;font-weight:700}.check .cd{font-size:12px;color:var(--muted)}
 .bottom-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;z-index:10;background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px}
 .bottom-bar .btn-outline{flex:none;width:124px}
-.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:90%}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s cubic-bezier(.23,1,.32,1);z-index:20;max-width:90%}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* 가이드 */
@@ -2072,3 +2072,106 @@ body[data-mode="re"] .report-cta span{color:var(--muted)!important}
 }
 @media (max-width:480px){body[data-mode="re"] #resViz{padding-left:10px;padding-right:10px}body[data-mode="re"] #resViz *{letter-spacing:-.04em}}
 .home-tail .near .scroller{padding-left:16px!important;padding-right:16px!important;scroll-padding-left:16px}
+
+/* 2026-12-23 첫 화면 다듬기: 글자 단계 줄이기 · 간격 · 화면 밀림 · 누름 반응 */
+body[data-mode="re"] .re-hero h1{font-weight:800}
+body[data-mode="re"] :is(#pick,.home-tail,.stats,#shelves,#condBar,#resultsWrap,.report-cta) :is(b,strong,h2,.pick-title,.mini-title,.mini-price,.pick-cta,.badge,.link-btn){font-weight:700}
+body[data-mode="re"] #shelves .mini-title,body[data-mode="re"] .home-tail .near .rc-t{font-size:13px;font-weight:500;line-height:1.4}
+body[data-mode="re"] #shelves :is(.link-btn,.mini-price em){font-weight:500}
+body[data-mode="re"] .home-tail :is(.goods-link b,.map-et b,.af-et b,.an-strip-t){font-size:15px;font-weight:700}
+body[data-mode="re"] .home-tail :is(.map-et span,.af-et>span,.goods-link span){font-size:13px;color:var(--muted)}
+body[data-mode="re"] #condBar .cb-head b{font-size:17px}
+body[data-mode="re"] #shelves .section-head{padding-top:28px;padding-bottom:10px}
+body[data-mode="re"] #resultsWrap>.section-head{padding-top:32px;padding-bottom:10px}
+body[data-mode="re"] #condBar{margin-top:28px}
+body[data-mode="re"] .home-tail .near-pick select{height:44px;border-radius:10px;font-size:14px}
+/* 목록 상자 안에서는 키보드 초점 테두리가 잘리지 않게 안쪽에 그려요 */
+.home-tail :is(a,button):focus-visible,body[data-mode="re"] .stat-tile:focus-visible{outline-offset:-3px}
+/* 늦게 들어오는 칸의 자리를 미리 비워 화면이 밀리지 않게 해요 */
+body[data-mode="re"] #pick:empty{min-height:472px}
+.home-tail:not(:has(.near)){padding-top:var(--near-h,244px)}
+body[data-mode="re"] #condBar:empty{min-height:318px}
+@media (min-width:960px){body[data-mode="re"] .re-top #pick:empty{min-height:500px;background:none}body[data-mode="re"] #condBar:empty{min-height:195px}}
+/* 누르면 살짝 눌리는 느낌만. 움직임을 줄인 기기에서는 끄고, 마우스가 있을 때만 올림 반응을 보여요 */
+@media (prefers-reduced-motion:no-preference){
+  body[data-mode="re"] :is(.find-btn,.btn-primary,.btn-outline,.more,.chip,.mini2,.pick2,.report-cta,.near .rc){transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+  body[data-mode="re"] :is(.find-btn,.btn-primary,.btn-outline,.more,.chip,.near .rc):active{transform:scale(.97)}
+  body[data-mode="re"] :is(.mini2,.pick2,.report-cta):active{transform:scale(.985)}
+}
+.home-tail :is(a,button):active,body[data-mode="re"] .stat-tile:active{background:var(--soft)!important}
+@media (hover:none){.home-tail :is(a,.af-entry):hover:not(:active){background:none!important}}
+@media (hover:hover) and (pointer:fine){body[data-mode="re"] :is(.mini2,.pick2):hover :is(.mini-title,.pick-title){color:var(--accent)}}
+/* 나에게 맞는 물건 찾기: 고르는 칸을 한 줄씩으로 줄이고 지역은 접어 둬요 */
+body[data-mode="re"] #alert{padding:18px 16px;gap:12px}
+body[data-mode="re"] #condForm:not([hidden]){display:grid;gap:8px}
+.cf-row{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:0 10px}
+.cf-row .label{font-size:13px;font-weight:500;color:var(--muted);margin:0}
+.cf-row>.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px;gap:6px}
+.cf-row>.chips::-webkit-scrollbar{display:none}
+.cf-row .chip{flex:none;padding:0 13px;font-size:14px}
+.cf-sido{display:block}
+.cf-sido summary{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:44px;cursor:pointer;list-style:none;font-size:14px}
+.cf-sido summary::-webkit-details-marker{display:none}
+.cf-chg{color:var(--accent);font-size:13px}
+.cf-sido[open] .cf-chg{font-size:0}.cf-sido[open] .cf-chg::after{content:"접기";font-size:13px}
+.cf-sido>.chips{flex-wrap:wrap;margin:4px 0;padding:0;overflow:visible}
+body[data-mode="re"] #alert .push-box{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;margin:0;padding:12px 0 0;background:none!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important}
+body[data-mode="re"] #alert .push-box>b{font-size:14px;line-height:1.4;word-break:keep-all}
+body[data-mode="re"] #alert .push-box .push-msg{grid-column:1/-1}
+body[data-mode="re"] #alert .cf-note{font-size:12px;line-height:1.5}
+@media (min-width:960px){body[data-mode="re"] #condSave{justify-self:start;min-width:240px}}
+
+/* 2026-12-23 나머지 화면도 첫 화면과 같은 기준으로 */
+/* PC 물건 상세: '최근 낙찰' 표가 첫 화면용 3칸 배치(.deals)를 물려받아 찌그러지던 문제 */
+.item-page .deals{display:block;padding:0}
+.item-page .deals .rounds-h{display:block;margin-bottom:8px}
+/* 목록: 상자 속 상자와 색 번호표 대신 줄로 나눠요 */
+.rank-list,.cl-list{gap:0}
+.rank-list a{padding:14px 0 14px 32px;border:0;border-radius:0}
+.rank-list li+li a{border-top:1px solid var(--line)}
+.rank-list a::before{left:0;top:13px;width:auto;height:auto;border-radius:0;background:none!important;color:var(--muted)!important;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.rank-list .rl-price{font-weight:700}
+.rank-list em{font-size:13px;font-weight:500;color:var(--benefit)}
+.cl-item{padding:12px 0;border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important}
+.cl-list>li+li .cl-item{border-top:1px solid var(--line)!important}
+.glist{gap:0!important}
+.glist .gcard{padding:16px 0;background:none!important;box-shadow:none!important;border-radius:0!important;border-bottom:1px solid var(--line)!important}
+.glist .gnum{width:22px;height:auto;border-radius:0;background:none!important;color:var(--muted)!important;font-size:17px;font-weight:700;place-items:start;line-height:1.4}
+.gcard-cat{font-weight:500;color:var(--muted)}
+.gcard-title{font-weight:700}
+.glist .gcard.done .gnum{color:var(--green)!important}
+.glist .gcard:hover .gcard-title,.rank-list a:hover b,.cl-item:hover b{color:var(--accent)}
+.coll-hero>:first-child:not(h1),.report-hero>span:first-child{color:var(--muted)!important;font-weight:500}
+.an-strip-k em{display:none}
+.live .dot,.hero-simple .dot{display:none}
+@media (min-width:960px){.cl-list{column-gap:28px}.cl-list>li+li .cl-item{border-top:0!important}.cl-list>li{border-bottom:1px solid var(--line)}}
+.glist .glist-h{padding-left:0;padding-right:0;margin-left:0}
+.glist>.pdfcard{margin-left:0;margin-right:0}
+/* 같은 건물 묶음 카드와 호실 비교 창 */
+.card2-bld .card2-link{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.card2-bld .card2-body>span:not(.slots):not(.price2){display:block}
+.card2-bld .card-title{display:-webkit-box!important}
+.bld-more{margin-top:8px;color:var(--accent);font-size:14px;font-weight:700}
+.mini-same{padding:0 10px 10px;margin-top:-6px;font-size:12px;color:var(--muted)}
+.bld-dlg{width:100%;max-width:560px;max-height:86vh;margin:auto auto 0;padding:0;border:0;border-radius:18px 18px 0 0;background:#fff;color:var(--ink);overflow:hidden}
+.bld-dlg[open]{display:flex;flex-direction:column}
+.bld-dlg::backdrop{background:rgba(20,20,24,.45)}
+.bld-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 8px 8px 18px}
+.bld-head h2{margin:0;font-size:18px;line-height:1.35;word-break:keep-all}
+.bld-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.bld-sort{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 18px 12px;flex:none}
+.bld-sort::-webkit-scrollbar{display:none}
+.bld-sort .chip{flex:none;font-size:13px;padding:0 12px}
+.bld-list{list-style:none;margin:0;padding:0 18px calc(18px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+.bld-list li{border-top:1px solid var(--line)}
+.bld-list a{display:flex;justify-content:space-between;gap:12px;padding:12px 0;color:inherit;text-decoration:none}
+.bld-list b{display:block;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.bld-list small{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
+.bld-list em{font-style:normal;color:var(--risk)}
+.bl-p{flex:none;text-align:right}.bl-p small{color:var(--benefit)}
+@media (min-width:960px){.bld-dlg{margin:auto;border-radius:18px;max-height:80vh}}
+@media (hover:hover) and (pointer:fine){.bld-list a:hover b{color:var(--accent)}}
+@media (prefers-reduced-motion:no-preference){.bld-dlg[open]{transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s ease}@starting-style{.bld-dlg[open]{transform:translateY(40px);opacity:0}}}
+/* 목록 카드 사이를 띄우고, 휴대폰에서는 사진을 안쪽으로 들여요 */
+body[data-mode="re"] .list{gap:12px}
+@media (max-width:767px){body[data-mode="re"] .card2 .card2-link{padding:14px 0 14px 14px}}
