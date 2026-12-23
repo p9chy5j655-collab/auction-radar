@@ -207,6 +207,7 @@ ${index.sidos.map((s) => `<tr><td><a href="/results/${esc(s.slug)}">${esc(s.name
 <p class="muted small">시·도를 알 수 없는 동산·차량 낙찰 ${num(Math.max(0, index.total - index.sidos.reduce((n, s) => n + s.n, 0)))}건은 달별 목록에 들어 있어요.</p></section>
 ${index.high.length ? `<section class="card-block"><h2>감정가보다 비싸게 팔린 낙찰</h2>${listHtml(index.high)}<p class="muted small">감정가의 100%가 넘는 값에 낙찰된 물건이에요. 경쟁이 몰리면 이렇게 팔리기도 해요.</p></section>` : ''}
 ${index.low.length ? `<section class="card-block"><h2>감정가 절반 아래로 팔린 낙찰</h2>${listHtml(index.low)}<p class="muted small">여러 번 유찰돼 최저가가 내려간 물건이 많아요. 싸게 산 만큼 명도·수리 비용이 들 수 있어요.</p></section>` : ''}
+<section class="card-block"><h2>우리 동네 새 공매, 알림으로 받기</h2><p class="muted small">지역과 예산만 고르면 조건에 맞는 새 물건이 나올 때 알려 드려요. 무료이고 가입이 필요 없어요.</p><a class="btn-primary" href="/#alert">내 동네 알림 받기</a></section>
 <section class="card-block"><h2>이 목록은 이렇게 만들었어요</h2>
 <ul class="muted small" style="padding-left:18px;line-height:1.7">
 <li>한국자산관리공사 온비드의 공개 입찰결과를 매시간 받아 정리해요. 낙찰된 것만 넣고, 유찰된 물건은 넣지 않아요.</li>
