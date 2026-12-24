@@ -9,6 +9,10 @@ on:
         description: '자동 재실행 표시 (실패 뒤 다시 돌린 실행이면 1)'
         required: false
         default: '0'
+      snapshot:
+        description: '점검용 사본(snapshot 브랜치)도 새로 만들기 (1이면 만듦, 아침 글쓰기 작업이 최신 자료를 받을 때 사용)'
+        required: false
+        default: '0'
   push:
     branches: [main]
 
@@ -119,7 +123,7 @@ jobs:
           python3 scripts/og.py
 
       - name: 점검용 사본 (커밋 메시지에 [snapshot]이 있을 때만 snapshot 브랜치에 올림)
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[snapshot]')
+        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[snapshot]')) || github.event.inputs.snapshot == '1'
         continue-on-error: true   # 점검용 사본이 실패해도 사이트 배포는 계속해요
         run: |
           cd dist

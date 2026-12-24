@@ -24,7 +24,9 @@ async function cf(dims, limit) {
 }
 const SEARCH = /(^|\.)(google\.[a-z.]+|naver\.com|daum\.net|bing\.com|yahoo\.[a-z.]+|zum\.com|duckduckgo\.com)$/;
 const refs = await cf('refererHost', 100);
-const paths = await cf('requestPath', 10);
+const paths = await cf('requestPath', 1000);
+// 12-25: 글별 조회(분석 글·가이드) → 다음 주 주제를 고르는 근거로 날마다 남겨요
+const posts = paths ? Object.fromEntries(paths.filter((p) => /^\/(analysis|guides)\/[^/]+/.test(p.dimensions.requestPath)).map((p) => [p.dimensions.requestPath.replace(/\/$/, ''), p.count])) : undefined;
 // 12-12: 유입 경로별 방문(검색·공유·직접·기타). 카페·블로그·밴드·카톡·SNS는 '공유'로, 우리 주소·빈 값은 '직접'으로 세요.
 const SHARE = /(^|\.)((cafe|blog|m\.cafe|m\.blog)\.(naver\.com|daum\.net)|kakao\.com|kakaocdn\.net|daum\.net\.kakao|band\.us|facebook\.com|fb\.com|instagram\.com|threads\.net|t\.co|twitter\.com|x\.com|line\.me|telegram\.org|t\.me|reddit\.com|clien\.net|dcinside\.com|ppomppu\.co\.kr|fmkorea\.com|theqoo\.net|ruliweb\.com)$/;
 const src = { search: 0, share: 0, direct: 0, other: 0 };
@@ -102,7 +104,7 @@ try { act = JSON.parse(await fs.readFile(actFile, 'utf8')); } catch { /* 처음 
 const prev = act[day] || {};
 const prevDay = kst(s.getTime() - 864e5 + 12 * 3600e3);
 const shareClicks = sharesTotal != null && act[prevDay]?.sharesTotal != null ? Math.max(0, sharesTotal - act[prevDay].sharesTotal) : null;
-act[day] = { ...prev, visits, views, search, naver, google, src: refs ? src : undefined, sharesTotal, shareClicks, dwell, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, at: new Date().toISOString() };
+act[day] = { ...prev, visits, views, search, naver, google, src: refs ? src : undefined, sharesTotal, shareClicks, dwell, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, posts: posts ?? prev.posts, at: new Date().toISOString() };
 await fs.writeFile(actFile, JSON.stringify(act, null, 1));
 
 // 점수표: 어제 실적 vs 어제 목표, 7일 평균 vs 7일 평균 목표, 빨간불 연속 일수
@@ -144,6 +146,16 @@ lines.push(`유입 경로별 방문: ${refs ? `검색 ${src.search} · 공유(�
 const mmss = (x) => (x == null ? '-' : x >= 60 ? `${Math.floor(x / 60)}분 ${x % 60}초` : `${x}초`);
 const TN = { home: '첫 화면', item: '물건', analysis: '분석 글', guide: '가이드', list: '목록·통계', other: '기타' };
 lines.push(`체류 시간(사람만): ${dwell ? `방문 ${dwell.sessions}번 · 방문당 ${mmss(dwell.perSession)} · 페이지당 ${mmss(dwell.perPage)} · 한 페이지만 보고 나감 ${dwell.bounce ?? '-'}% · 반응 없는 화면 ${dwell.noAct}건 제외 · ${Object.entries(dwell.byType).map(([t, x]) => `${TN[t] || t} ${mmss(x.avg)}(${x.pv})`).join(', ')}` : '⚪ 아직 기록 없음(2026-12-23부터 측정)'}`);
+// 최근 28일 글별 조회 합계(12-25부터 전체 기록, 그 전 날짜는 하루 상위 5개만 남아 있어 실제보다 적어요)
+{
+  const sum = {};
+  for (const d of Object.keys(act).filter((x) => x <= day).sort().slice(-28)) {
+    const rows = act[d].posts ? Object.entries(act[d].posts) : (act[d].top || []).filter(([u]) => /^\/(analysis|guides)\/[^/]+/.test(u));
+    for (const [u, n] of rows) sum[u] = (sum[u] || 0) + n;
+  }
+  const topPosts = Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  lines.push('', '### 글별 조회 (최근 28일 상위 10개)', ...(topPosts.length ? topPosts.map(([u, n]) => `- ${u} · ${n}회`) : ['- 아직 기록 없음']), '');
+}
 const ms = rowOf(day)?.milestone, msNext = plan.rows.find((r) => r.date > day && r.milestone);
 if (ms) lines.push(`오늘 마일스톤: ${ms}`);
 if (msNext) lines.push(`다음 마일스톤: ${msNext.date} ${msNext.milestone}`);
