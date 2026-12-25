@@ -20,6 +20,9 @@ show('유입(리퍼러)', await q(base('refererHost', 'count_DESC', 25), v));
 show('국가', await q(base('countryName', 'count_DESC', 15), v));
 show('기기', await q(base('deviceType', 'count_DESC', 5), v));
 show('브라우저', await q(base('userAgentBrowser', 'count_DESC', 8), v));
+// 12-25: 급증한 날이 사람인지 자동 접속인지 가르기 — 날짜×국가×브라우저×기기, 날짜×유입
+show('날짜별 국가·브라우저·기기', await q(base('date countryName userAgentBrowser deviceType', 'date_ASC', 400), v));
+show('날짜별 유입', await q(base('date refererHost', 'date_ASC', 200), v));
 show('시간대(UTC)', await q(base('datetimeHour', 'datetimeHour_ASC', 400), v));
 
 // 검색로봇이 실제로 사이트를 받아 가는지(차단·확인 화면에 걸리는지) — 숫자만 출력해요
