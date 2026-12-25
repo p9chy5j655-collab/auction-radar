@@ -105,6 +105,40 @@ const prev = act[day] || {};
 const prevDay = kst(s.getTime() - 864e5 + 12 * 3600e3);
 const shareClicks = sharesTotal != null && act[prevDay]?.sharesTotal != null ? Math.max(0, sharesTotal - act[prevDay].sharesTotal) : null;
 act[day] = { ...prev, visits, views, search, naver, google, src: refs ? src : undefined, sharesTotal, shareClicks, dwell, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, posts: posts ?? prev.posts, at: new Date().toISOString() };
+// 12-25: 국내·해외 방문을 나눠 세요. 해외(특히 중국) 데스크톱 자동 접속이 '일 방문'을 부풀려서예요.
+// 최근 25일 중 기록이 없는 날도 하루씩 다시 채워요(하루 단위로 불러야 숫자가 뭉뚱그려지지 않아요).
+{
+  const cfDay = async (d, dims) => {
+    const a0 = new Date(`${d}T00:00:00+09:00`), a1 = new Date(a0.getTime() + 864e5);
+    const query = `query($a: String!, $s: Time, $e: Time) { viewer { accounts(filter: { accountTag: $a }) {
+      rumPageloadEventsAdaptiveGroups(filter: { datetime_geq: $s, datetime_lt: $e, AND: [{ bot: 0 }] }, limit: 1000, orderBy: [count_DESC]) { count sum { visits } dimensions { ${dims} } } } } }`;
+    try {
+      const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: `Bearer ${process.env.CF_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { a: process.env.CF_ACCOUNT, s: a0.toISOString(), e: a1.toISOString() } }) });
+      return (await r.json()).data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups || null;
+    } catch { return null; }
+  };
+  for (const d of Object.keys(act).filter((x) => x <= day).sort().slice(-25)) {
+    if (act[d].geo && d !== day) continue;
+    const rows = await cfDay(d, 'countryName deviceType userAgentBrowser refererHost requestPath');
+    if (!rows) continue;
+    const g = { kr: 0, krViews: 0, countries: {}, krSrc: {}, krDev: {}, krPages: {}, ovPages: 0 };
+    const ov = new Set();
+    for (const r of rows) {
+      const x = r.dimensions, n = r.sum.visits, c = x.countryName || '?';
+      g.countries[c] = (g.countries[c] || 0) + n;
+      if (c !== 'KR') { ov.add(x.requestPath); continue; }
+      g.kr += n; g.krViews += r.count;
+      if (n) { const h = x.refererHost || '직접'; g.krSrc[h] = (g.krSrc[h] || 0) + n; const b = `${x.deviceType}/${x.userAgentBrowser}`; g.krDev[b] = (g.krDev[b] || 0) + n; }
+      g.krPages[x.requestPath] = (g.krPages[x.requestPath] || 0) + r.count;
+    }
+    g.krPages = Object.fromEntries(Object.entries(g.krPages).sort((m, n) => n[1] - m[1]).slice(0, 15));
+    g.ovPages = ov.size;
+    // 되불러온 합계가 그날 기록과 크게 다르면(보관 기간이 지났거나 표본 추출) 믿을 수 없다고 표시해요
+    const tot = Object.values(g.countries).reduce((m, n) => m + n, 0);
+    g.total = tot; g.ok = act[d].visits != null && Math.abs(tot - act[d].visits) <= Math.max(3, act[d].visits * 0.15);
+    act[d].geo = g;
+  }
+}
 await fs.writeFile(actFile, JSON.stringify(act, null, 1));
 
 // 점수표: 어제 실적 vs 어제 목표, 7일 평균 vs 7일 평균 목표, 빨간불 연속 일수
@@ -141,6 +175,11 @@ for (const [k, name] of KEYS) {
 }
 lines.push(`| 빌드 성공률 | 100% | ${build ?? '-'}% | ${light(build)} | | |`, `| 👍 비율(누적) | 80% | ${like ?? '-'}% | ${like == null ? '⚪' : light(Math.round(like / 0.8))} | | |`, '');
 lines.push(`분야 순위 계산: 월 방문 환산 ${month.toLocaleString('ko-KR')} · 경쟁 ${comp.sites.length}곳 중 추정치 없는 곳 ${unknown}곳은 우리보다 크다고 봄${above ? ` · 바로 위: ${above.name} 월 ${above.monthly.toLocaleString('ko-KR')}` : ''}`);
+{
+  const g = act[day].geo, w = days7.map((d) => act[d]?.geo).filter((x) => x?.ok);
+  const krAvg = w.length ? w.reduce((m, x) => m + x.kr, 0) / w.length : null;
+  lines.push(`국내·해외: ${g?.ok ? `한국 ${g.kr}명(화면 ${g.krViews}번) · 해외 ${g.total - g.kr}명(${Object.entries(g.countries).filter(([c, n]) => c !== 'KR' && n).sort((m, n) => n[1] - m[1]).slice(0, 3).map(([c, n]) => `${c} ${n}`).join(', ') || '없음'})` : '⚪ 측정 못함'}${krAvg != null ? ` · 한국 최근 ${w.length}일 평균 ${krAvg.toFixed(1)}명 → 월 약 ${Math.round(krAvg * 30)}명` : ''} (위 '일 방문'과 순위 계산에는 해외 자동 접속으로 보이는 방문도 섞여 있어요)`);
+}
 lines.push(`검색 유입 내역: 네이버 ${naver}, 구글 ${google} · 페이지뷰 ${views ?? '-'}`);
 lines.push(`유입 경로별 방문: ${refs ? `검색 ${src.search} · 공유(카톡·카페·SNS) ${src.share} · 직접 ${src.direct} · 기타 ${src.other}` : '⚪ 측정 못함'} · 공유 버튼 클릭: ${shareClicks != null ? `${shareClicks}회` : sharesTotal != null ? `누적 ${sharesTotal}회(전날 값이 없어 하루 수는 내일부터)` : '⚪ 측정 못함'}`);
 const mmss = (x) => (x == null ? '-' : x >= 60 ? `${Math.floor(x / 60)}분 ${x % 60}초` : `${x}초`);
