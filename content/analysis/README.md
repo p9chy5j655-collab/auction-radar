@@ -64,6 +64,7 @@ draft: true                 # 아직 올리지 않을 글만 (올릴 땐 줄을 
 - GitHub Actions 산출물: 워크플로 "데이터 업데이트 및 배포"의 `analysis-brief` (3일 보관)
   - `gh api "repos/OWNER/REPO/actions/artifacts?name=analysis-brief&per_page=1"` → `archive_download_url`을 받아 압축을 풀어요.
 - 지난 7일 낙찰 결과(`results7Days`)가 0건으로 비어 있으면, 결과 보관소 `data/arc/00.json`~`63.json`(물건번호별 `r` = [낙찰가, 감정가 대비 %, 유효 입찰자 수, 개찰일, 유찰이면 1])에서 직접 세요. snapshot 브랜치에 있어요.
+- **건수를 셀 때는 `data/items.json`이나 `analysis-brief.json`으로 세지 않아요.** 두 파일은 화면용으로 2,500건까지만 담겨서 실제보다 적게 나와요(2026-12-25 기준 수도권 오피스텔 목록 151건, 전체 255건). snapshot 브랜치의 `item/*.html` 전체를 읽어 세요. 페이지마다 물건 정보 JSON(`{"id":…`)이 들어 있어요.
 - 들어 있는 것: 지금 올라온 물건 수, 7일 안에 마감하는 부동산, 시세보다 싼 물건, 2회 이상 유찰된 물건, 서울 아파트, 지난 7일 낙찰 결과. 각 물건에 상세 주소(`url`), 사진(`photo`), 감정가·최저가·유찰 횟수·마감 시각(UTC)이 있어요.
 - 물건 하나를 더 보려면 `https://gongmae24.com/item/물건번호` 페이지를 확인해요.
 
