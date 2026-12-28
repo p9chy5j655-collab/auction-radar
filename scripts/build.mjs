@@ -560,9 +560,11 @@ function attachMarket(items, trades, months) {
     let addrN = String(it.addr || '');
     for (const w of [it.sd, it.sgg, it.emd, stem(it.emd), stem(it.sgg)]) if (w) addrN = addrN.split(w).join(' ');
     const nameKey = aptKey(addrN);
+    // 읍·면은 실거래 자료의 지역 이름에 '리'까지 붙어 있어요('공도읍 진사리'). 앞 이름이 같고 물건 주소에 그 '리'가 있을 때만 같은 곳으로 봐요. (2026-12-29)
+    const samePlace = (e) => e === it.emd || (/[읍면]$/.test(it.emd || '') && String(e || '').startsWith(`${it.emd} `) && String(it.addr || '').includes(e.slice(it.emd.length + 1)));
     const near = pool.filter((t) => {
       const k = aptKey(t.apt);
-      return t.emd === it.emd && t.area && Math.abs(t.area - it.bld) <= tol && k.length >= 2 && k !== aptKey(stem(it.emd)) && nameKey.includes(k);
+      return samePlace(t.emd) && k !== aptKey(stem(String(t.emd || '').split(' ').pop())) && t.area && Math.abs(t.area - it.bld) <= tol && k.length >= 2 && k !== aptKey(stem(it.emd)) && nameKey.includes(k);
     });
     if (near.length < 2) continue;
     const med = median(near.map((t) => t.price));
