@@ -15,6 +15,21 @@ import { SRC_KO, SRC_MARK, PHOTO_CREDIT } from './sources.mjs';
 import { attachBldRgst } from './bldrgst.mjs';
 import { buildStats } from './stats.mjs';
 import { buildResultsHub } from './results-hub.mjs';
+// 공고 원문·물건 이름에 나오는 개인 이름(채무자·소유자·공유자·임차인 등)을 가려요. 예: '채무자 김도연' → '채무자 김○○' (2026-12-28 사용자 요청)
+// 회사 이름(성씨로 시작하지 않거나 뒤에 경계가 없는 이름)과 '임차인 안내'처럼 이름이 아닌 말은 그대로 둬요.
+const SURNAMES = '김이박최정강조윤장임한오서신권황안송전홍유고문양손배백허남심노하곽성차주우구민류나진지엄채원천방공현함변염여추도소석선설마길연위표명기반라왕금옥육인맹제모탁국어은편용예경봉사부';
+const NAME_STOP = ['안내', '현황', '신고', '유무', '명도', '명의', '사무실', '성명', '주식', '연락', '전원', '모두', '본인', '가족', '대표', '공동', '공유', '지분', '변경', '확인', '정보', '조사', '부담', '책임', '요청', '문의', '동의', '거주', '점유', '우선', '배당', '배분', '보증', '전입', '이외', '이전', '일부', '전부', '현재', '각자', '상호', '관련', '소재', '사용', '임대', '변제', '부인', '형제', '자매', '배우', '상속', '사망', '사업', '법인', '회사', '조합', '재단', '미상', '불명', '외에', '등의', '등이', '등은', '측의', '측과', '인도', '이사', '연체', '체납', '주소', '주민', '신원', '성함', '기재', '표시', '명칭', '고지', '권리', '경매', '공매', '매각', '매수', '전세', '월세', '계약', '해지', '반환', '청구', '소송', '판결', '결정', '신청', '제출', '등기', '구분', '전용', '공용', '지상', '부속', '건물', '토지', '주택', '가옥', '해당', '당해', '모든', '각각', '다수', '일체', '정보', '부재', '사정', '본건'];
+const NAME_RE = new RegExp(`((?:파산)?채무자|파산자|소유자|피상속인|임차인|점유자|채권자|매도인|공유자)((?:\\s|:|：)+)((?:황보|남궁|제갈|선우|독고|사공)[가-힣]{1,2}|[${SURNAMES}][가-힣]{1,2})(?=의|\\s|[(),.·/:<&]|님|씨|단독|외|$)`, 'g');
+function maskNames(s) {
+  if (s == null) return s;
+  return String(s).replace(NAME_RE, (m, role, sep, name) => (NAME_STOP.some((w) => name.startsWith(w)) ? m : role + sep + name[0] + '○'.repeat(name.length - 1)));
+}
+function maskDtl(d) {
+  if (!d) return d;
+  const o = { ...d };
+  for (const k of ['note', 'loc', 'use', 'etc', 'qual', 'cond', 'place', 'rent']) if (o[k]) o[k] = maskNames(o[k]);
+  return o;
+}
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -342,7 +357,7 @@ function normalize(r, kind) {
   const land0 = num(r.landSqms), bld0 = num(r.bldSqms);
   return {
     id, key: String(r.cltrMngNo || ''), sub: sub0 || undefined,
-    t: friendlyTitle(r, cat0, land0, bld0) || '이름 없는 물건',
+    t: maskNames(friendlyTitle(r, cat0, land0, bld0)) || '이름 없는 물건',
     addr: normTitle((r.onbidCltrNm || '').replace(/\(\s*\(/g, '(').replace(/\)\s*\)/g, ')').replace(/\s+\)/g, ')').replace(/\s{2,}/g, ' ').trim()),
     plate: kind === 'car' ? findPlate(r.onbidCltrNm, r.cltrNm, ...Object.values(r).filter((v) => typeof v === 'string' && v.length < 400)) : undefined,
     sd: r.lctnSdnm || '', sgg: r.lctnSggnm || '', emd: r.lctnEmdNm || '',
@@ -755,7 +770,7 @@ async function fetchResults() {
           const reg = regionFromName(r.onbidCltrNm || r.cltrNm);
           out.push({
             id: r.cltrMngNo && r.pbctCdtnNo != null ? `${r.cltrMngNo}_${r.pbctCdtnNo}`.replace(/[^A-Za-z0-9_-]/g, '-') : undefined,
-            t: friendlyTitle({ ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm || '' }, cat0, num(r.landSqms), num(r.bldSqms)), sd: SD_SHORT(r.lctnSdnm) || reg.sd, sgg: r.lctnSggnm || reg.sgg,
+            t: maskNames(friendlyTitle({ ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm || '' }, cat0, num(r.landSqms), num(r.bldSqms))), sd: SD_SHORT(r.lctnSdnm) || reg.sd, sgg: r.lctnSggnm || reg.sgg,
             cat: cat0, appr, price,
             sub: (cat0 === 'goods' || cat0 === 'car') ? subOf({ ...r, onbidCltrNm: r.onbidCltrNm || r.cltrNm || '' }, cat0) : undefined,
             rate: Math.round((price / appr) * 100), bidders: pickBidders(r), dt: parseKst(r.opbdDt || r.opbdDtm || r.cltrOpbdDt || ''),
@@ -819,7 +834,7 @@ async function fetchBackfill() {
       const dt = parseKst(r.cltrOpbdDt || r.opbdDt || '') || `${st.d.slice(0, 4)}-${st.d.slice(4, 6)}-${st.d.slice(6, 8)}`;
       BACKFILL.push({
         id: `${r.cltrMngNo}_${r.pbctCdtnNo}`.replace(/[^A-Za-z0-9_-]/g, '-'),
-        a: { t: String(friendlyTitle(rr, cat, num(r.landSqms), num(r.bldSqms))).slice(0, 40), c: cat, s: (cat === 'goods' || cat === 'car') ? subOf(rr, cat) : undefined,
+        a: { t: String(maskNames(friendlyTitle(rr, cat, num(r.landSqms), num(r.bldSqms)))).slice(0, 40), c: cat, s: (cat === 'goods' || cat === 'car') ? subOf(rr, cat) : undefined,
           sd: SD_SHORT(r.lctnSdnm) || reg.sd || undefined, sg: r.lctnSggnm || reg.sgg || undefined, ap: appr, mn: num(r.lowstBidPrcIndctCont) || undefined,
           u: r.cltrUsgSclsCtgrNm || r.cltrUsgMclsCtgrNm || undefined, ar: num(r.bldSqms) || num(r.landSqms) || undefined, fl: num(r.usbdNft) || undefined,
           r: [price, rate, pickBidders(r) || 0, String(dt).slice(0, 10), 0], bf: 1 }
@@ -1036,7 +1051,7 @@ async function attachPhotos(list, { max = null, dtlOnly = false } = {}) {
   const order = [...list].sort((a, b) => (cache[a.id] && cache[a.id].d ? 1 : 0) - (cache[b.id] && cache[b.id].d ? 1 : 0));
   for (const it of order) {
     const c = cache[it.id] && cache[it.id].v >= 2 ? cache[it.id] : null;
-    if (c) { if (c.p.length && !dtlOnly) it.photos = c.p; if (c.d) it.dtl = c.d; }
+    if (c) { if (c.p.length && !dtlOnly) it.photos = c.p; if (c.d) it.dtl = maskDtl(c.d); }
     if (c && c.v === 3 && Date.now() - c.t < 7 * 864e5) continue;
     const k = kindOf(it);
     if (dead[k] || calls >= MAX || !DTL_URL[k] || (day.n[k] || 0) >= DAY_MAX) continue;
@@ -1049,7 +1064,7 @@ async function attachPhotos(list, { max = null, dtlOnly = false } = {}) {
       const d = pickDetail(json);
       cache[it.id] = { v: 3, t: Date.now(), p: urls, d };
       if (urls.length && !dtlOnly) { it.photos = urls; found++; }
-      if (d) it.dtl = d;
+      if (d) it.dtl = maskDtl(d);
       slowStreak = 0;
     } catch (e) {
       if (!firstErr) firstErr = `${k}: ${e.message}`;
