@@ -1682,7 +1682,7 @@ function keySpecs(it, place) {
     push('사용승인', b.a ? `${b.a.slice(0, 4)}년` : '');
     push('건물 층수', b.gf ? `지상 ${b.gf}층` : '');
   }
-  push('유찰', it.fails ? `${it.fails}회` : '처음 나옴');
+  push('유찰', it.fails ? `${it.fails}회` : it.appr && it.min < it.appr ? '횟수 자료 없음' : '처음 나옴');
   if (G) push('보관 장소', sp.place || place || [SD_SHORT(it.sd), it.sgg].filter(Boolean).join(' '));
   else push('지역', [SD_SHORT(it.sd), it.sgg].filter(Boolean).join(' '));
   return c.slice(0, 4);
@@ -1960,7 +1960,7 @@ ${it.rank ? `<span class="badge badge-hot">온비드 관심 ${it.rank}위</span>
 <span class="badge badge-red" data-dday="${esc(it.en || '')}">${it.en ? esc(kdate(it.en)) + ' 마감' : '마감일 확인'}</span>
 </div>
 <h1 class="item-title">${esc(it.t)}</h1>
-<p class="muted">${G ? esc(place ? `보관: ${place}` : (it.sd || '')) : esc(it.addr && it.addr !== it.t ? it.addr : region)} ${it.fails ? ` · 유찰 ${it.fails}회` : ' · 첫 회차'}${it.st && new Date(it.st).getTime() > Date.now() ? ` · 입찰 시작 ${esc(kdate(it.st))}` : ''}</p>
+<p class="muted">${G ? esc(place ? `보관: ${place}` : (it.sd || '')) : esc(it.addr && it.addr !== it.t ? it.addr : region)} ${it.fails ? ` · 유찰 ${it.fails}회` : it.appr && it.min < it.appr ? '' : ' · 첫 회차'}${it.st && new Date(it.st).getTime() > Date.now() ? ` · 입찰 시작 ${esc(kdate(it.st))}` : ''}</p>
 <div class="price-box">
 <div class="price-main">
 <div><span class="muted small">최저 입찰가</span><strong class="price-big">${won(it.min)}</strong></div>
@@ -2340,6 +2340,23 @@ async function main() {
     log(`동산·차량 ${goodsAll.length}건, 부동산 ${reAll.length}건`);
   }
   log(`정리된 물건 ${items.length}건`);
+  // 유찰 횟수 보정(2026-12-30): 온비드 자료에 유찰 횟수가 비어 있거나 적게 오는 물건이 있어요(감정가 30%인데 '첫 회차'로 보임).
+  // 결과 보관소에 남은 같은 물건(관리번호와 감정가가 같음)의 유찰 회차 수가 더 많으면 그 수를 써요. 새 데이터 호출 없음.
+  if (!demo) try {
+    const old = JSON.parse(await fs.readFile(path.join(CACHE, 'archive.json'), 'utf8'));
+    const cnt = new Map();
+    for (const [id, a] of Object.entries(old)) {
+      if (!a.r || !a.r[4] || !a.ap) continue;
+      const k = `${id.split('_')[0]}|${a.ap}`; if (!cnt.has(k)) cnt.set(k, new Set()); cnt.get(k).add(id);
+    }
+    let nF = 0;
+    for (const it of items) {
+      const c = it.appr && cnt.get(`${it.id.split('_')[0]}|${it.appr}`); if (!c) continue;
+      const n = c.size - (c.has(it.id) ? 1 : 0);
+      if (n > (it.fails || 0)) { it.fails = n; nF++; }
+    }
+    log(`유찰 횟수 보정: ${nF}건 (결과 보관소 기록 기준)`);
+  } catch (e) { log('유찰 횟수 보정 건너뜀', e.message); }
   // 분류 점검(2026-12-11): 유형 코드를 분류로 바꿀 때 생기는 오분류를 빌드마다 세어 기록해요.
   { const VEH = /년식|승용|승합|화물|버스|이륜|오토바이|자동차|세단|경차|SUV|트럭/i;
     let misCar = 0, misGoods = 0;

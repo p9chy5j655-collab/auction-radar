@@ -1684,7 +1684,7 @@
       ['최저 입찰가', function (i) { return hit(i.min === best.min && items.length > 1, wonU(i.min)); }],
       ['감정가', function (i) { return i.appr ? wonU(i.appr) : '비공개'; }],
       ['감정가 대비', function (i) { return i.rate == null ? '-' : hit(i.rate === best.rate && items.length > 1, i.rate + '%' + (i.rate === 100 ? ' (그대로)' : '')); }],
-      ['유찰', function (i) { return i.fails ? i.fails + '번' : '첫 회차'; }],
+      ['유찰', function (i) { return i.fails ? i.fails + '번' : i.rate != null && i.rate < 100 ? '자료 없음' : '첫 회차'; }],
       ['마감', function (i) { var h = hoursLeft(i); return h === Infinity ? '-' : h <= 0 ? '마감됨' : (h < 48 ? '<b class="cmp-warn">' : '') + kdateS(i.en) + ' (' + (h < 24 ? Math.max(1, Math.round(h)) + '시간 남음' : 'D-' + Math.ceil(h / 24)) + ')' + (h < 48 ? '</b>' : ''); }],
       ['주변 시세 대비', function (i) { return i.mkt ? hit(i.mkt.ratio === best.mkt && items.length > 1, i.mkt.ratio + '%') : '-'; }],
       ['위험 신호', function (i) { var n = (i.risk || 0) + (lowball(i) ? 1 : 0); return n ? '<b class="cmp-warn">' + n + '개</b>' : '없음'; }]
