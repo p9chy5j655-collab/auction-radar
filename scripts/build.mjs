@@ -1986,7 +1986,7 @@ ${whyCard(it)}
 <div><dt>유찰</dt><dd>아무도 입찰하지 않아 팔리지 않은 거예요. 유찰될 때마다 최저 입찰가가 내려가요.</dd></div>
 ${G ? '<div><dt>인도</dt><dd>낙찰 뒤 대금을 다 내고 물건을 넘겨받는 일이에요. 보통 보관 장소에서 직접 받아 와요.</dd></div>' : '<div><dt>명도</dt><dd>낙찰 뒤 살고 있는 사람을 내보내고 집을 넘겨받는 일이에요.</dd></div>'}
 <div><dt>수의계약</dt><dd>입찰 없이 정해진 가격에 바로 계약할 수 있는 상태예요.</dd></div>
-</dl></details>
+</dl><p class="small"><a href="/guides/gongmae-glossary">공매 용어 40개 더 보기</a></p></details>
 </section>
 
 <section class="card-block" id="riskSec">
