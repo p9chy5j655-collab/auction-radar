@@ -35,7 +35,11 @@ async function cfOnce(dims, limit) {
 const SEARCH = /(^|\.)(google\.[a-z.]+|naver\.com|daum\.net|bing\.com|yahoo\.[a-z.]+|zum\.com|duckduckgo\.com)$/;
 let refs = await cf('refererHost', 100);
 const paths = await cf('requestPath', 1000);
-if (refs && !refs.length && paths?.length) refs = null; // 페이지 조회는 있는데 유입만 비었으면 0이 아니라 '측정 못함'
+// 유입만 조회하면 비어 올 때가 있어요. 국내·해외 집계와 같은 묶음으로 한 번 더 물어보고, 그래도 비면 0이 아니라 '측정 못함'이에요.
+if (!refs?.length) {
+  const alt = await cf('countryName deviceType userAgentBrowser refererHost requestPath', 1000);
+  if (alt?.length) refs = alt; else if (paths?.length || !refs) refs = null;
+}
 // 12-25: 글별 조회(분석 글·가이드) → 다음 주 주제를 고르는 근거로 날마다 남겨요
 const posts = paths ? Object.fromEntries(paths.filter((p) => /^\/(analysis|guides)\/[^/]+/.test(p.dimensions.requestPath)).map((p) => [p.dimensions.requestPath.replace(/\/$/, ''), p.count])) : undefined;
 // 12-12: 유입 경로별 방문(검색·공유·직접·기타). 카페·블로그·밴드·카톡·SNS는 '공유'로, 우리 주소·빈 값은 '직접'으로 세요.
@@ -113,9 +117,12 @@ const actFile = path.join(OUT, 'actuals.json');
 let act = {};
 try { act = JSON.parse(await fs.readFile(actFile, 'utf8')); } catch { /* 처음 */ }
 const prev = act[day] || {};
+// 다시 돌렸을 때 측정에 실패하면 먼저 받아 둔 정상값을 지워 버리지 않아요
+let keepSrc;
+if (!refs && prev.visits > 0) { ({ visits, views, search, naver, google } = prev); keepSrc = prev.src; }
 const prevDay = kst(s.getTime() - 864e5 + 12 * 3600e3);
 const shareClicks = sharesTotal != null && act[prevDay]?.sharesTotal != null ? Math.max(0, sharesTotal - act[prevDay].sharesTotal) : null;
-act[day] = { ...prev, visits, views, search, naver, google, src: refs ? src : undefined, sharesTotal, shareClicks, dwell, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, posts: posts ?? prev.posts, at: new Date().toISOString() };
+act[day] = { ...prev, visits, views, search, naver, google, src: refs ? src : keepSrc, sharesTotal, shareClicks, dwell, pages, results, build, like, top: paths ? paths.slice(0, 5).map((p) => [p.dimensions.requestPath, p.count]) : undefined, posts: posts ?? prev.posts, at: new Date().toISOString() };
 // 12-25: 국내·해외 방문을 나눠 세요. 해외(특히 중국) 데스크톱 자동 접속이 '일 방문'을 부풀려서예요.
 // 최근 25일 중 기록이 없는 날도 하루씩 다시 채워요(하루 단위로 불러야 숫자가 뭉뚱그려지지 않아요).
 {
