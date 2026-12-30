@@ -735,6 +735,10 @@ function ymdKst(offsetDays) {
   return d.toISOString().slice(0, 10).replace(/-/g, '');
 }
 const SOLD_RAW = new Map();
+function isAwaiting(price, bidders, opened, stat) {
+  if (price || !(bidders > 0) || !opened || /취소/.test(stat)) return false;
+  return new Date(new Date(opened).getTime() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '') >= ymdKst(0);
+}
 let ARC_SOLD = [], ARC_CARS = [], ARC_GOODS = [], ARC_IDSET = new Set(), ARC_ALL = [];
 let STATS = { urls: [], rss: [] }; // 공매 낙찰 통계 리포트(/stats)
 let RHUB = { urls: [] }; // 낙찰 결과 허브(/results) 주소 목록 — 화면은 functions/results가 그려요
@@ -759,7 +763,8 @@ async function fetchResults() {
           const appr = num(r.apslEvlAmt);
           const stat = `${r.pbctStatNm || ''}${r.bidRsltNm || ''}${r.pbctStatCd || ''}`;
           // 관심·예측 물건 결과 알림용: 물건마다 낙찰/유찰을 따로 기억해요 (아래 공고 단위 중복 제거와 상관없이)
-          if (r.cltrMngNo && r.pbctCdtnNo != null) SOLD_RAW.set(`${r.cltrMngNo}_${r.pbctCdtnNo}`, { p: price || 0, a: appr || 0, b: pickBidders(r) || 0, d: parseKst(r.opbdDt || r.opbdDtm || r.cltrOpbdDt || ''), f: !price || /유찰|취소|0011|0012/.test(stat) });
+          // 개찰 대기(2026-12-31): 입찰자가 있는데 낙찰가가 아직 없고 개찰일이 오늘 이후면 '유찰'이 아니라 결과를 기다리는 물건이에요(새벽 자료에 이렇게 와요).
+          if (r.cltrMngNo && r.pbctCdtnNo != null) SOLD_RAW.set(`${r.cltrMngNo}_${r.pbctCdtnNo}`, { p: price || 0, a: appr || 0, b: pickBidders(r) || 0, d: parseKst(r.opbdDt || r.opbdDtm || r.cltrOpbdDt || ''), f: !price || /유찰|취소|0011|0012/.test(stat), w: isAwaiting(price, pickBidders(r), parseKst(r.opbdDt || r.opbdDtm || r.cltrOpbdDt || ''), stat) });
           if (!price || !appr || /유찰|취소|0011|0012/.test(stat)) continue;
           const rate0 = Math.round((price / appr) * 100);
           if (rate0 < 20 || rate0 > 300) continue;
@@ -2508,7 +2513,7 @@ async function main() {
     await fs.writeFile(seenFile, JSON.stringify(seen));
     const sold = {};
     for (const [id, r] of SOLD_RAW) {
-      if (!seen[id]) continue;
+      if (!seen[id] || r.w) continue;
       sold[id] = r.f ? [0, r.a, 0, 0, r.d ? r.d.slice(0, 10) : '', seen[id][0], 1] : [r.p, r.a, r.a ? Math.round(r.p / r.a * 100) : 0, r.b, r.d ? r.d.slice(0, 10) : '', seen[id][0]];
     }
     await fs.mkdir(path.join(DIST, 'data'), { recursive: true });
@@ -2545,6 +2550,7 @@ async function main() {
     let nRes = 0;
     for (const [id, r] of SOLD_RAW) {
       const a = arc[id]; if (!a) continue;
+      if (r.w) { if (a.r && a.r[4]) delete a.r; continue; } // 개찰 대기: '결과를 기다리고 있어요'로 보여요
       if (!a.r || a.r[3] !== (r.d ? r.d.slice(0, 10) : '')) nRes++;
       a.r = r.f ? [0, 0, r.b || 0, r.d ? r.d.slice(0, 10) : '', 1] : [r.p, (r.a || a.ap) ? Math.round(r.p / (r.a || a.ap) * 100) : 0, r.b || 0, r.d ? r.d.slice(0, 10) : '', 0];
       if (r.a && !a.ap) a.ap = r.a;

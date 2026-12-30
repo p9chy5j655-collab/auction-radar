@@ -13,7 +13,17 @@ const s = new Date(`${day}T00:00:00+09:00`), e = new Date(s.getTime() + 864e5 - 
 const get = async (u, j = true) => { try { const r = await fetch(u, { headers: { 'User-Agent': 'gongmae24-kpi' } }); return r.ok ? (j ? r.json() : r.text()) : null; } catch { return null; } };
 
 // 1) 방문·검색 유입
+// 12-31: 조회 하나가 순간적으로 빈 결과를 돌려줘 방문이 0으로 적힌 일이 있어, 비어 있으면 5초 쉬고 최대 3번까지 다시 물어봐요.
 async function cf(dims, limit) {
+  let r = null;
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise((ok) => setTimeout(ok, 5000));
+    r = await cfOnce(dims, limit);
+    if (r?.length) return r;
+  }
+  return r;
+}
+async function cfOnce(dims, limit) {
   const query = `query($a: String!, $s: Time, $e: Time) { viewer { accounts(filter: { accountTag: $a }) {
     rumPageloadEventsAdaptiveGroups(filter: { datetime_geq: $s, datetime_leq: $e, AND: [{ bot: 0 }, { requestHost: "gongmae24.com" }] }, limit: ${limit}, orderBy: [count_DESC]) { count sum { visits } dimensions { ${dims} } } } } }`;
   try {
@@ -23,8 +33,9 @@ async function cf(dims, limit) {
   } catch { return null; }
 }
 const SEARCH = /(^|\.)(google\.[a-z.]+|naver\.com|daum\.net|bing\.com|yahoo\.[a-z.]+|zum\.com|duckduckgo\.com)$/;
-const refs = await cf('refererHost', 100);
+let refs = await cf('refererHost', 100);
 const paths = await cf('requestPath', 1000);
+if (refs && !refs.length && paths?.length) refs = null; // 페이지 조회는 있는데 유입만 비었으면 0이 아니라 '측정 못함'
 // 12-25: 글별 조회(분석 글·가이드) → 다음 주 주제를 고르는 근거로 날마다 남겨요
 const posts = paths ? Object.fromEntries(paths.filter((p) => /^\/(analysis|guides)\/[^/]+/.test(p.dimensions.requestPath)).map((p) => [p.dimensions.requestPath.replace(/\/$/, ''), p.count])) : undefined;
 // 12-12: 유입 경로별 방문(검색·공유·직접·기타). 카페·블로그·밴드·카톡·SNS는 '공유'로, 우리 주소·빈 값은 '직접'으로 세요.
