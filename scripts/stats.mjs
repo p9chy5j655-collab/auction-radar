@@ -134,12 +134,14 @@ ${SRC_KO}
 </body>
 </html>`;
 
+  // 2027-01-01: 한쪽 기간만 유찰까지 모은 자료면(예: 26년 12월 vs 낙찰만 있는 11월) '결과 건수' 증감이 부풀어 보여서 비교하지 않아요
+  let cmpN = true;
   const pct = (v) => (v == null ? '<span class="st-eq">표본 적음</span>' : `${v}%`);
   const num = (v) => (v == null ? '<span class="st-eq">-</span>' : `${v}`);
   // 12-13: 유찰 자료가 없는 기간(거슬러 받은 낙찰만 있는 달)은 '표본 적음'만 줄줄이 보이지 않게 유찰률 칸을 빼요
   const table = (title, cur, prevMap, prevLabel) => { const hasFail = cur.filter((g) => g.fail != null).length * 2 >= cur.length; return `<section class="card-block"><h2>${esc(title)}</h2><div class="st-wrap"><table class="st-table"><thead><tr><th>구분</th><th>결과 건수</th><th>낙찰가율</th><th>경쟁률</th>${hasFail ? '<th>유찰률</th>' : ''}</tr></thead><tbody>
-${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? p0 : {}; return `<tr><td>${esc(g.name)}</td><td>${g.n.toLocaleString('ko-KR')}건<br>${diff(g.n, p.n, '건')}</td><td>${pct(g.rate)}<br>${diff(g.rate, p.rate, '%p')}</td><td>${g.bid == null ? num(null) : `${g.bid}명`}<br>${diff(g.bid, p.bid, '명')}</td>${hasFail ? `<td>${pct(g.fail)}<br>${diff(g.fail, p.fail, '%p')}</td>` : ''}</tr>`; }).join('\n')}
-</tbody></table></div>${hasFail ? '' : '<p class="muted small">이 기간은 유찰 자료가 모자라 유찰률 칸을 뺐어요.</p>'}<p class="muted small">${prevMap.size ? `아래 작은 글씨는 ${esc(prevLabel)} 대비 변화예요.` : `${esc(prevLabel)} 자료가 덜 차서 비교하지 않았어요.`}</p></section>`; };
+${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? p0 : {}; return `<tr><td>${esc(g.name)}</td><td>${g.n.toLocaleString('ko-KR')}건<br>${cmpN ? diff(g.n, p.n, '건') : ''}</td><td>${pct(g.rate)}<br>${diff(g.rate, p.rate, '%p')}</td><td>${g.bid == null ? num(null) : `${g.bid}명`}<br>${diff(g.bid, p.bid, '명')}</td>${hasFail ? `<td>${pct(g.fail)}<br>${diff(g.fail, p.fail, '%p')}</td>` : ''}</tr>`; }).join('\n')}
+</tbody></table></div>${hasFail ? '' : '<p class="muted small">이 기간은 유찰 자료가 모자라 유찰률 칸을 뺐어요.</p>'}<p class="muted small">${prevMap.size ? `아래 작은 글씨는 ${esc(prevLabel)} 대비 변화예요.${cmpN ? '' : ` ${esc(prevLabel)}은 낙찰 결과만 모아서 결과 건수는 비교하지 않았어요.`}` : `${esc(prevLabel)} 자료가 덜 차서 비교하지 않았어요.`}</p></section>`; };
 
   // 이 기간 낙찰 사례: 낙찰 결과 페이지가 있는 것만 링크(최근 순 30건) — '공매 낙찰가' 검색과 결과 페이지 발견용
   const wonK = (v) => { v = Number(v) || 0; if (v >= 1e8) { const e = Math.floor(v / 1e8), m = Math.round((v % 1e8) / 1e4); return `${e}억${m ? ' ' + m.toLocaleString('ko-KR') + '만' : ''}원`; } return v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString('ko-KR')}만원` : `${v.toLocaleString('ko-KR')}원`; };
@@ -166,6 +168,7 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
     const prev = rows.filter((x) => x.d >= P.pStart && x.d <= P.pEnd);
     if (prev.length < 30) prev.length = 0; // 비교 기간 자료가 너무 적으면 '변화'를 보이지 않아요
     const all = summarize(cur), pall = prev.length ? summarize(prev) : {};
+    cmpN = !prev.length || (all.fail == null) === (pall.fail == null);
     const lastEmpty = (a) => [...a.filter((g) => g.k), ...a.filter((g) => !g.k)]; // 분류 정보 없는 줄은 맨 아래로
     const byCat = lastEmpty(groupBy(cur, (x) => x.c, catName)), pCat = new Map(groupBy(prev, (x) => x.c, catName).map((g) => [g.k, g]));
     const bySd = lastEmpty(groupBy(cur, (x) => x.sd, sdName).filter((g, i, arr) => !g.k || arr.filter((h) => h.k).indexOf(g) < 12)), pSd = new Map(groupBy(prev, (x) => x.sd, sdName).map((g) => [g.k, g]));
@@ -189,7 +192,7 @@ ${cur.map((g) => { const p0 = prevMap.get(g.k); const p = p0 && p0.n >= MIN_N ? 
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <header class="report-hero"><span>${esc(P.kind)}판 · ${esc(P.start)} ~ ${esc(P.end)}</span><h1>${esc(P.title)}<br>${esc(P.label)}</h1><p>온비드 공개 입찰결과(공매24에 올라왔던 물건과 온비드에서 받아 온 지난 낙찰 결과)를 모아 계산했어요.</p><button type="button" class="btn-outline share-btn" data-share="${esc(P.title)} ${esc(P.label)} — 공매24 집계">이 통계 공유하기</button></header>
 <section class="card-block"><h2>한눈에 보기 (인용용 요약)</h2><ol class="st-sum">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
-<div class="st-kpi"><div>결과 건수<b>${all.n.toLocaleString('ko-KR')}건</b>${diff(all.n, pall.n, '건')}</div><div>낙찰가율<b>${all.rate == null ? '-' : all.rate + '%'}</b>${diff(all.rate, pall.rate, '%p')}</div><div>경쟁률<b>${all.bid == null ? '-' : all.bid + '명'}</b>${diff(all.bid, pall.bid, '명')}</div><div>유찰률<b>${all.fail == null ? '-' : all.fail + '%'}</b>${diff(all.fail, pall.fail, '%p')}</div></div>
+<div class="st-kpi"><div>결과 건수<b>${all.n.toLocaleString('ko-KR')}건</b>${cmpN ? diff(all.n, pall.n, '건') : ''}</div><div>낙찰가율<b>${all.rate == null ? '-' : all.rate + '%'}</b>${diff(all.rate, pall.rate, '%p')}</div><div>경쟁률<b>${all.bid == null ? '-' : all.bid + '명'}</b>${diff(all.bid, pall.bid, '명')}</div><div>유찰률<b>${all.fail == null ? '-' : all.fail + '%'}</b>${diff(all.fail, pall.fail, '%p')}</div></div>
 <p class="st-cite">인용하실 때: “출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${esc(P.start)}~${esc(P.end)}”</p><button type="button" class="btn-outline share-btn" data-copy="${esc(lines.map((l, i) => `${i + 1}. ${l}`).join('\n') + `\n출처: 공매24 집계(gongmae24.com), 온비드 공개 입찰결과 기준 · ${P.start}~${P.end}`)}">요약 3줄 + 출처 복사하기</button></section>
 ${table('종류별', byCat, pCat, P.prevLabel)}
 ${table('지역별 (결과 많은 순 12곳)', bySd, pSd, P.prevLabel)}
