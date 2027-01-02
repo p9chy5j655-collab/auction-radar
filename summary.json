@@ -1,0 +1,82 @@
+{
+ "day": "2027-01-01",
+ "rank": {
+  "t": 18,
+  "v": 21,
+  "p": 86,
+  "p7": 94,
+  "red": 0
+ },
+ "visits": {
+  "t": 150,
+  "v": 498,
+  "p": 332,
+  "p7": 144,
+  "red": 0
+ },
+ "search": {
+  "t": 17,
+  "v": 0,
+  "p": 0,
+  "p7": 2,
+  "red": 31
+ },
+ "pages": {
+  "t": 4190,
+  "v": 13149,
+  "p": 314,
+  "p7": 333,
+  "red": 0
+ },
+ "results": {
+  "t": 1610,
+  "v": 10365,
+  "p": 644,
+  "p7": 720,
+  "red": 0
+ },
+ "kw10": {
+  "t": 2,
+  "v": 0,
+  "p": 0,
+  "p7": 0,
+  "red": 1
+ },
+ "build": 100,
+ "like": 100,
+ "src": {
+  "search": 0,
+  "share": 0,
+  "direct": 497,
+  "other": 1
+ },
+ "shareClicks": 0,
+ "sharesTotal": 0,
+ "dwell": {
+  "pv": 13,
+  "sec": 264,
+  "perPage": 20,
+  "sessions": 8,
+  "perSession": 33,
+  "bounce": 75,
+  "noAct": 2,
+  "byType": {
+   "home": {
+    "pv": 7,
+    "avg": 21
+   },
+   "list": {
+    "pv": 1,
+    "avg": 1
+   },
+   "analysis": {
+    "pv": 2,
+    "avg": 4
+   },
+   "item": {
+    "pv": 3,
+    "avg": 37
+   }
+  }
+ }
+}
